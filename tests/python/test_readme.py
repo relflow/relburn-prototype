@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-README = (ROOT / "README.md").read_text().split("\n### Try it\n", 1)[1].split("\n### ", 1)[0]
-PAGE = (ROOT / "python" / "README.md").read_text()
+README = (ROOT / "README.md").read_text(encoding="utf-8").split("\n### Try it\n", 1)[1].split("\n### ", 1)[0]
+PAGE = (ROOT / "python" / "README.md").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(

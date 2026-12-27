@@ -111,6 +111,8 @@ async fn find(store: Arc<dyn ObjectStore>, path: Path) -> Result<Vec<Object>> {
         match store.head(&path).await {
             Ok(found) => return Ok(vec![object(found)]),
             Err(object_store::Error::NotFound { .. }) => {}
+            // Windows opens no folder as a file, and calls that a lack of rights.
+            Err(object_store::Error::Generic { store: "LocalFileSystem", .. }) => {}
             Err(error) => return Err(error).with_context(|| format!("cannot find '{path}'")),
         }
     }
