@@ -22,8 +22,15 @@ jobs:
       run:
         shell: powershell  # its image has no other but the one of WSL, which has no Linux
     steps:
-      - name: The card and its driver
-        run: nvidia-smi
+      # The image's own is of 2021 (471.11), and CUDA 13, whose functions the wheel calls, asks for 580 or newer.
+      - name: Install a driver
+        env:
+          DRIVER: https://us.download.nvidia.com/tesla/582.99/582.99-data-center-tesla-desktop-winserver-2022-2025-dch-international.exe
+        run: |
+          curl.exe -sSfL -o driver.exe $env:DRIVER
+          $setup = Start-Process ./driver.exe -ArgumentList '-s', '-noreboot', '-clean' -PassThru -Wait
+          "the installer ended with $($setup.ExitCode)"
+          nvidia-smi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
