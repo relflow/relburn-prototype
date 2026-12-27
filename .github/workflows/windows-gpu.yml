@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 40
     defaults:
       run:
-        shell: bash
+        shell: powershell  # its image has no other but the one of WSL, which has no Linux
     steps:
       - name: The card and its driver
         run: nvidia-smi
@@ -32,14 +32,17 @@ jobs:
           python-version: "3.12"
       - name: The run that built the wheel
         id: built
-        run: echo "run=${GITHUB_REF_NAME#gpu/}" | sed "s#^run=.*[^0-9].*#run=$GITHUB_RUN_ID#" >> "$GITHUB_OUTPUT"
+        run: |
+          $run = $env:GITHUB_REF_NAME -replace '^gpu/', ''
+          if ($run -notmatch '^\d+$') { $run = $env:GITHUB_RUN_ID }
+          "run=$run" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: wheel-windows
           path: dist
           run-id: ${{ steps.built.outputs.run }}
           github-token: ${{ github.token }}
+      - name: Install
+        run: python -m pip install -q (Get-Item dist/*.whl).FullName
       - name: Test
-        run: |
-          python -m pip install -q dist/*.whl
-          python scripts/compat/check.py cuda:0 20000 speed memory
+        run: python scripts/compat/check.py cuda:0 20000 speed memory
