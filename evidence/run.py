@@ -42,7 +42,9 @@ FOLDER = Path(__file__).resolve().parent
 
 def header(path):
     """The front matter of a file: the YAML between its first two `# ---` lines."""
-    return yaml.safe_load("\n".join(line[2:] for line in path.read_text().split("# ---\n")[1].splitlines()))
+    return yaml.safe_load(
+        "\n".join(line[2:] for line in path.read_text(encoding="utf-8").split("# ---\n")[1].splitlines())
+    )
 
 
 def load(path):
@@ -113,7 +115,7 @@ def measure(path, seeds, steps=None, pool=None):
         "started_at": started.isoformat(),
         "duration_seconds": round(sum(seconds for _, _, seconds, _ in runs), 3),
         "accelerator": "cpu" if rf.training.settle("auto") == "cpu" else "gpu",
-        "threads": len(os.sched_getaffinity(0)),
+        "threads": len(cores()),
         "checks": holds,
         "metrics": {"checks": found},
         "provenance": {
@@ -166,9 +168,15 @@ def tables(runs):
     return "\n".join(lines)
 
 
-def alone(cores):
-    """Keep a process and every thread it starts to one core."""
-    os.sched_setaffinity(0, {cores.get()})
+def cores():
+    """The cores this process may use: all there are, where the system does not say."""
+    return sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else list(range(os.cpu_count() or 1))
+
+
+def alone(free):
+    """Keep a process and every thread it starts to one core, where the system lets it."""
+    if hasattr(os, "sched_setaffinity"):
+        os.sched_setaffinity(0, {free.get()})
     for name in ("RAYON_NUM_THREADS", "POLARS_MAX_THREADS", "OMP_NUM_THREADS"):
         os.environ[name] = "1"
 
@@ -185,10 +193,10 @@ def main():
     pool = None
     if given.jobs > 1:
         context = multiprocessing.get_context("spawn")
-        cores = context.Queue()
-        for core in sorted(os.sched_getaffinity(0))[: given.jobs]:
-            cores.put(core)
-        pool = concurrent.futures.ProcessPoolExecutor(given.jobs, context, alone, (cores,))
+        free = context.Queue()
+        for core in cores()[: given.jobs]:
+            free.put(core)
+        pool = concurrent.futures.ProcessPoolExecutor(given.jobs, context, alone, (free,))
     runs = {}
     files = [
         path for path in sorted((FOLDER / "experiments").glob("P*.py")) if not given.names or path.stem in given.names
@@ -208,9 +216,9 @@ def main():
         given.json.write_text(json.dumps(record | {"results": results}, indent=1, allow_nan=False))
     if given.readme:
         readme = FOLDER / "README.md"
-        parts = re.split(r"(<!-- results -->\n|<!-- end of results -->\n)", readme.read_text())
+        parts = re.split(r"(<!-- results -->\n|<!-- end of results -->\n)", readme.read_text(encoding="utf-8"))
         parts[2] = tables(runs) + "\n"
-        readme.write_text("".join(parts))
+        readme.write_text("".join(parts), encoding="utf-8")
     failed = [path.stem for path, run in runs.items() if run["outcome"] != "met"]
     print(f"\n{len(runs) - len(failed)} of {len(runs)} hold." + (f" Not: {', '.join(failed)}." if failed else ""))
     sys.exit(bool(failed))

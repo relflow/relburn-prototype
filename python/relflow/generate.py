@@ -141,12 +141,12 @@ def main() -> None:
     stubs = {STUB: written(DESCRIPTIONS), SETTINGS: grouped()}
     if parser.parse_args().check:
         for path, text in stubs.items():
-            if path.read_text() != text:
+            if path.read_text(encoding="utf-8") != text:
                 name = path.relative_to(STUB.parent)
                 sys.exit(f"{name} is out of date. Write it again with: python -m relflow.generate")
         return
     for path, text in stubs.items():
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":
