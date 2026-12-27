@@ -1,0 +1,126 @@
+[package]
+name = "relflow"
+version = "0.8.0-rc.1"
+edition = "2024"
+rust-version = "1.98"
+license = "Apache-2.0"
+description = "Relationship Flow: schema-first models for hierarchical, nested, and sequence data"
+publish = false
+
+[workspace]
+
+[lib]
+name = "relflow"
+crate-type = ["cdylib", "rlib"]
+
+[[example]]
+name = "curve"
+required-features = ["serve"]
+
+[[example]]
+name = "profile"
+required-features = ["serve"]
+
+[features]
+default = ["cloud"]
+# Read Parquet from s3://, gs://, az:// and https:// as well as local files.
+cloud = ["dep:bytes", "dep:futures", "dep:glob", "dep:object_store", "dep:tokio", "dep:url", "parquet/async"]
+cuda = ["gpu", "burn/cuda"]
+wgpu = ["gpu", "burn/wgpu"]
+# What the two share, which the code asks for: not a feature to build with by itself. CubeCL's compiled kernels and
+# autotune results are kept between processes (src/nn/gpu.rs), so a second fit skips most of what the first one
+# compiled.
+gpu = [
+    "burn/autotune", "burn/fusion", "burn/persistence",
+    "dep:burn-cubecl", "dep:cubecl", "dep:cubecl-environment", "dep:toml",
+]
+python = ["dep:arrow-data", "dep:mimalloc", "dep:pyo3", "arrow/pyarrow"]
+# Answer requests over HTTP.
+serve = [
+    "dep:actix-web", "dep:num_cpus", "dep:tokio", "dep:utoipa", "dep:utoipa-swagger-ui", "serde_json/raw_value",
+    "tokio/sync",
+]
+
+[dependencies]
+actix-web = { version = "4.24", default-features = false, optional = true }
+anyhow = "1"
+arrow = { version = "60.2", default-features = false, features = ["chrono-tz", "ipc", "ipc_compression", "json", "ffi"] }
+arrow-data = { version = "60.2", optional = true }
+burn = { version = "=0.22.1", default-features = false, features = ["std", "autodiff", "extension", "flex", "rayon", "simd", "x86-v4"] }
+# Kernels of our own on a card (src/nn/attention/card.rs): the versions burn's CUDA and WGPU backends use.
+burn-cubecl = { version = "=0.22.1", default-features = false, optional = true }
+cubecl = { version = "=0.11.4", default-features = false, optional = true }
+# The store in which CubeCL keeps the kernels it compiled (src/nn/gpu.rs).
+cubecl-environment = { version = "=0.11.4", default-features = false, features = ["persistence"], optional = true }
+# Reads Burn's configuration files for a [cubecl] section, as CubeCL does (src/nn/gpu.rs).
+toml = { version = "1", optional = true }
+bytemuck = "1"
+bytes = { version = "1", optional = true }
+chrono = { version = "0.4", default-features = false }
+futures = { version = "0.3", optional = true }
+# Limits of settings, beside their types.
+garde = { version = "0.23", default-features = false, features = ["derive"] }
+glob = { version = "0.3", optional = true }
+hashbrown = "0.16"
+hex = { version = "0.4", features = ["serde"] }
+indexmap = { version = "2", features = ["serde"] }
+itertools = "0.15"
+# Its thread-locals dynamic: with static ones, its default, glibc wants the whole extension's in the little room it keeps
+# for libraries loaded late, where a CUDA build's do not fit ("cannot allocate memory in static TLS block").
+mimalloc = { version = "0.1", default-features = false, features = ["local_dynamic_tls"], optional = true }
+multiversion = "0.9"
+ndarray = "0.17"
+num_cpus = { version = "1", optional = true }
+object_store = { version = "0.14", features = ["aws", "azure", "gcp", "http"], optional = true }
+parking_lot = "0.12"
+pest = "2.9"
+pest_derive = "2.9"
+parquet = { version = "60.2", default-features = false, features = ["arrow", "lz4", "snap", "zstd"] }
+pyo3 = { version = "0.29", features = ["abi3-py312", "anyhow", "extension-module"], optional = true }
+rand = "0.9"
+rand_distr = "0.5"
+rayon = "1"
+safetensors = "0.8"
+# What settings are, told to Python: their types, defaults and doc comments.
+schemars = { version = "1.2", features = ["indexmap2", "preserve_order"] }
+serde = { version = "1", features = ["derive"] }
+serde_path_to_error = "0.1"
+strsim = "0.11"
+strum = { version = "0.26", features = ["derive"] }
+tdigest = { version = "1.1", features = ["serde"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread"], optional = true }
+# Text's WordPiece tokenizer: only what bert-base-uncased's tokenizer.json names, so no serde and no thread pool
+# of its own (the encoders already run on rayon).
+tokenizers = { version = "1.0.0", default-features = false, features = ["wordpiece", "normalizers"] }
+url = { version = "2", optional = true }
+# The document of the server's routes, and Swagger UI to show it, whose files it packs into the program.
+utoipa = { version = "6", features = ["preserve_order"], optional = true }
+utoipa-swagger-ui = { version = "10", default-features = false, features = ["actix-web", "gzip", "vendored"], optional = true }
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+# Fat, as thin LTO under rustc 1.100.1 drops generic methods that binaries and tests then fail to link
+# ("rust-lld: undefined hidden symbol <&mut ChunksExactMut<u8> as Iterator>::size_hint"). Training is no
+# slower: 1,068 and 3,369 rows/s on two schemas of lists, against 1,000 and 3,187 with thin.
+lto = "fat"
+codegen-units = 4
+debug = "line-tables-only"
+
+# What wheels are built with (`maturin build --profile dist`): release without debug information. It takes the
+# CUDA library from 919 MB to 181 and its wheel from 169 MB to 61; the CPU wheel is 16 MB. Symbols stay, so a
+# panic's backtrace still names its functions. `release` keeps its line tables for profiling.
+[profile.dist]
+inherits = "release"
+debug = false
+strip = "debuginfo"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

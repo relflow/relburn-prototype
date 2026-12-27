@@ -1,0 +1,530 @@
+//! A number read at many scales at once, and predicted on a logarithmic scale or the original one: everything of
+//! Number, Duration and Ordinal but how each reads its cells as numbers and writes numbers as its values, which it says
+//! as a [`Numeric`].
+
+use anyhow::Result;
+use arrow::array::{ArrayRef, Float32Array, Float64Array};
+use arrow::datatypes::{DataType as Arrow, Field as ArrowField};
+use burn::tensor::Tensor;
+use rand::RngCore;
+use serde::{Deserialize, Serialize};
+use std::f64::consts::PI;
+use std::sync::Arc;
+
+use super::classes;
+use super::digest::Digest;
+use super::drift::{self, Drift};
+use super::errors;
+use super::hurdle::{Hurdle, Side};
+use super::moments::Moments;
+use super::objective::Objective;
+use crate::leaftypes::{
+    Cells, Classes, Column, Encoded, Field, FieldBuilder, Fingerprint, Floats, Head, LinearLayer, Maybe, OnHost,
+    Skipped, Sums, Wides, Written,
+};
+use crate::nn::ops;
+
+/// A float64 tells every integer below this from the next.
+pub const EXACT: f64 = (1u64 << 53) as f64;
+
+/// Frequencies a number is read at: `2^-8 pi` up to `2^4 pi`, doubling.
+const OCTAVES: usize = 13;
+/// Largest standardized value. Beyond it the fastest wave would lose its phase in float32.
+const BOUND: f64 = 1e4 / (16.0 * PI);
+/// Deviations from the mean a prediction may reach while it is scored.
+const REACH: f64 = 6.0;
+/// Largest logarithm written, safely within float64.
+const LIMIT: f64 = 80.0;
+
+/// `sign(x) ln(1 + |x|)`: near-linear around zero and logarithmic in the tails.
+fn compress(value: f64) -> f64 {
+    value.abs().ln_1p().copysign(value)
+}
+
+/// The inverse of [`compress`].
+fn expand(value: f64) -> f64 {
+    value.abs().exp_m1().copysign(value)
+}
+
+/// What sets one type of numbers apart from the others.
+pub trait Numeric: Send + Sync + 'static {
+    /// The number that every cell holds.
+    fn read(&self, column: &Column) -> Result<Encoded<Vec<f64>>>;
+
+    /// The type a prediction's `value` is written in.
+    fn kind(&self) -> Arrow {
+        Arrow::Float64
+    }
+
+    /// Predicted numbers as values of that type, given what a profile learned of the field.
+    fn write(&self, answers: &PredictedNumbers, _stats: &NumberStats) -> Result<ArrayRef> {
+        Ok(Arc::new(Float64Array::from(answers.numbers.clone())))
+    }
+}
+
+/// What a profile learns of a field of numbers: how the values and their logarithms spread, as their moments, which
+/// standardize them, and a digest of the values, their fingerprint.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NumberStats {
+    raw: Moments,
+    log: Moments,
+    digest: Digest,
+}
+
+impl NumberStats {
+    /// Add the numbers of one more column, but for the values of a `hurdle`, which are a state of their own.
+    pub fn learn(&mut self, numeric: &impl Numeric, hurdle: Option<&Hurdle>, column: &Column) -> Result<Skipped> {
+        let read = numeric.read(column)?;
+        let mut skipped = Skipped::from(&read);
+        let mut values = read.content;
+        if let Some(hurdle) = hurdle {
+            let all = values.len();
+            values.retain(|&value| !hurdle.holds(value));
+            skipped.hurdled = (all - values.len()) as u64;
+        }
+        self.add(values);
+        Ok(skipped)
+    }
+
+    /// Fold in some numbers.
+    fn add(&mut self, mut values: Vec<f64>) {
+        values.retain(|value| value.is_finite());
+        self.digest.update(&values);
+        self.raw.learn(&values);
+        values.iter_mut().for_each(|value| *value = compress(*value));
+        self.log.learn(&values);
+    }
+
+    /// The smallest and the largest value a profile has seen, if it saw any.
+    pub fn range(&self) -> Option<(f64, f64)> {
+        self.digest.range()
+    }
+
+    /// How a prediction's scale spreads: the logarithms' when it is trained on them, else the values'.
+    fn target(&self, objective: Objective) -> &Moments {
+        if objective.logarithmic() { &self.log } else { &self.raw }
+    }
+}
+
+impl Fingerprint for NumberStats {
+    fn merge(&mut self, other: Self) {
+        self.raw.merge(&other.raw);
+        self.log.merge(&other.log);
+        self.digest.merge(&other.digest);
+    }
+
+    /// How far the values moved, and how far their `mean` did, in standard deviations.
+    fn drift(&self, current: &Self) -> Option<Drift> {
+        let mean = self.raw.standardize(current.raw.mean);
+        drift::numbers(&self.digest, &current.digest).map(|found| found.with("mean", mean))
+    }
+}
+
+/// A field of numbers, ready to read and to predict.
+pub struct NumberField<N> {
+    numeric: N,
+    stats: NumberStats,
+    objective: Objective,
+    /// Places a value at every scale.
+    waves: LinearLayer,
+    /// Carries the standardized value and its logarithm into the waves.
+    lanes: LinearLayer,
+    /// Reads the predicted value.
+    value: LinearLayer,
+    /// The values it piles up at, and what tells how likely each of them is.
+    hurdle: Option<(Hurdle, LinearLayer)>,
+}
+
+/// Predicted numbers, before a type writes them.
+pub struct PredictedNumbers {
+    /// In the values' own units.
+    pub numbers: Vec<f64>,
+    /// The side of its hurdle that each is decided to be on, and its chance to clear it.
+    pub sides: Option<Vec<(Side, f32)>>,
+}
+
+crate::tensors! {
+    /// Each value standardized, and its logarithm.
+    pub struct Input { lanes: Floats }
+
+    pub struct Truth {
+        /// The true value on the scale of the predictions.
+        scaled: Floats,
+        /// The true value itself.
+        value: Wides,
+        /// The side of the hurdle it is on.
+        side: Maybe<Classes>,
+    }
+}
+
+impl<N: Numeric> NumberField<N> {
+    /// Bind a field to what was learned of it. Its predictions train on `objective`, and tell the values of a `hurdle`
+    /// apart from the rest.
+    pub fn new(
+        numeric: N,
+        stats: NumberStats,
+        builder: &mut FieldBuilder,
+        objective: Objective,
+        hurdle: Option<Hurdle>,
+    ) -> Self {
+        let (width, layers, head) = (builder.width, &mut builder.layers, &mut builder.head);
+        let cleared = hurdle.is_some().then(|| ArrowField::new("cleared", Arrow::Float32, false));
+        head.output = std::iter::once(ArrowField::new("value", numeric.kind(), true)).chain(cleared).collect();
+        Self {
+            numeric,
+            stats,
+            objective,
+            waves: layers.linear("waves", 4 * OCTAVES, width - 2),
+            lanes: layers.project("lanes", 2, width - 2),
+            value: head.layers.linear("value", width, 1),
+            hurdle: hurdle.map(|hurdle| {
+                let sides = head.layers.linear("hurdle", width, hurdle.width());
+                (hurdle, sides)
+            }),
+        }
+    }
+
+    /// Whether an answer is a median, which is a value of the hurdle where that is likely enough. A mean is a blend of
+    /// the hurdle and the rest.
+    fn decides(&self) -> bool {
+        self.objective == Objective::Mae
+    }
+
+    /// The true values that can be scored, which leaves out infinite ones.
+    fn scored(&self, encoded: Encoded<Vec<f64>>) -> Encoded<Truth<OnHost>> {
+        let Encoded { content: values, cells, others, nulls, faults, labels } = encoded;
+        let cells = cells.unwrap_or_else(|| (0..values.len() as u32).collect());
+        let (cells, values): (Vec<u32>, Vec<f64>) =
+            cells.into_iter().zip(values).filter(|(_, value)| value.is_finite()).unzip();
+        let target = self.stats.target(self.objective);
+        let log = self.objective.logarithmic();
+        let scaled = values.iter().map(|&value| target.standardize(if log { compress(value) } else { value }) as f32);
+        let side = |(hurdle, _): &(Hurdle, LinearLayer)| values.iter().map(|&value| hurdle.side(value)).collect();
+        let truth = Truth {
+            scaled: Floats::one(scaled.collect()),
+            side: self.hurdle.as_ref().map(side).map(Classes),
+            value: Wides::one(values),
+        };
+        Encoded { content: truth, cells: Some(cells), others, nulls, faults, labels }
+    }
+
+    /// An answer's two parts: the predicted value on its scale, and with a hurdle a score for each of its values and one
+    /// for none of them.
+    fn parts(&self, answer: Tensor<2>) -> (Tensor<2>, Option<Tensor<2>>) {
+        if self.hurdle.is_none() {
+            return (answer, None);
+        }
+        let [cells, width] = answer.dims();
+        (answer.clone().slice([0..cells, 0..1]), Some(answer.slice([0..cells, 1..width])))
+    }
+
+    /// The objective's error in standard deviations of the prediction's scale, of the cells with a number to learn:
+    /// with a hurdle, those that clear it. `mae` adds the absolute error on the original scale, in its standard
+    /// deviations, which sharpens the bulk without moving the median it aims at.
+    fn error(&self, truth: Truth, value: Tensor<2>, sides: Option<Tensor<2>>) -> Tensor<1> {
+        let gap = value.clone() - truth.scaled;
+        let hurdle = self.hurdle.as_ref().map(|(hurdle, _)| hurdle);
+        let shares = hurdle.zip(truth.side).map(|(hurdle, side)| hurdle.shares(side));
+        let mean = |errors: Tensor<2>| match &shares {
+            Some(shares) => (errors.cast(shares.dtype()) * shares.clone()).sum(),
+            None => errors.mean(),
+        };
+        match self.objective {
+            Objective::Mse => return mean(gap.clone() * gap),
+            // Half the square within one, and less a half beyond, with the gradient of each.
+            Objective::Huber => {
+                let size = gap.abs();
+                let near = size.clone().clamp_max(1.0);
+                return mean(near.clone() * near * 0.5 + (size.clone() - size.clamp_max(1.0)));
+            }
+            Objective::Mae => {}
+        }
+        let target = self.stats.target(self.objective);
+        let wide = value.cast(truth.value.dtype()).clamp(-REACH, REACH) * target.scale() + target.mean;
+        let expanded = wide.clone().sign().detach() * (wide.abs().exp() - 1.0);
+        // Learned at a level, a number costs more on one side of the truth than on the other: twice the share of the
+        // numbers that lie there.
+        let tilt = hurdle.zip(sides).map(|(hurdle, scores)| {
+            let level = hurdle.level(expanded.clone().detach(), scores.detach());
+            level.clone().mask_where(gap.clone().greater_elem(0.0), -level + 1.0) * 2.0
+        });
+        let tilted = |errors: Tensor<2>| match &tilt {
+            Some(tilt) => errors.cast(tilt.dtype()) * tilt.clone(),
+            None => errors,
+        };
+        let near = mean(tilted(gap.abs()));
+        let far = mean(tilted(((expanded - truth.value) / self.stats.raw.scale()).abs()));
+        near.clone() + far.cast(near.dtype())
+    }
+
+    /// The predictions, back in the original units. With a hurdle a median is the value that it is decided to be at, if
+    /// any, and a mean the blend of the hurdle and the rest.
+    fn answers(&self, Floats { width, values }: Floats) -> PredictedNumbers {
+        let target = self.stats.target(self.objective);
+        let scores: Vec<f32> = values.chunks_exact(width).flat_map(|cell| &cell[1..]).copied().collect();
+        let values = values.iter().step_by(width).map(|&value| target.mean + target.scale() * f64::from(value));
+        let mut numbers: Vec<f64> = match self.objective.logarithmic() {
+            true => values.map(|value| expand(value.clamp(-LIMIT, LIMIT))).collect(),
+            false => values.collect(),
+        };
+        let Some((hurdle, _)) = &self.hurdle else {
+            return PredictedNumbers { numbers, sides: None };
+        };
+        let sides = hurdle.read(&scores);
+        if !self.decides() {
+            return PredictedNumbers { numbers: hurdle.blended(&numbers, &scores), sides: Some(sides) };
+        }
+        for (number, (side, _)) in numbers.iter_mut().zip(&sides) {
+            if let Side::At(value) = side {
+                *number = *value;
+            }
+        }
+        PredictedNumbers { numbers, sides: Some(sides) }
+    }
+}
+
+impl<N: Numeric> Field for NumberField<N> {
+    type Input = Input;
+
+    fn encode(&self, column: &Column, _: Option<&mut dyn RngCore>) -> Result<Encoded<Input<OnHost>>> {
+        let NumberStats { raw, log, .. } = &self.stats;
+        let lanes = |values: Vec<f64>| {
+            let lanes = values.iter().flat_map(|&value| {
+                [raw.standardize(value), log.standardize(compress(value))].map(|lane| lane.clamp(-BOUND, BOUND) as f32)
+            });
+            Input { lanes: Floats { width: 2, values: lanes.collect() } }
+        };
+        Ok(self.numeric.read(column)?.map(lanes))
+    }
+
+    /// Waves place a value at every scale. Its last two channels carry the standardized value itself.
+    fn embed(&self, cells: &Cells, Input { lanes }: Input) -> Result<Tensor<2>> {
+        let waves = cells.linear(&self.waves, ops::waves(lanes.clone(), OCTAVES))?;
+        let bent = ops::gelu(waves) + cells.linear(&self.lanes, lanes.clone())?;
+        Ok(Tensor::cat(vec![bent, lanes], 1))
+    }
+}
+
+impl<N: Numeric> Head for NumberField<N> {
+    type Truth = Truth;
+
+    fn truth(&self, column: &Column) -> Result<Encoded<Truth<OnHost>>> {
+        Ok(self.scored(self.numeric.read(column)?))
+    }
+
+    fn decode(&self, cells: &Cells, pooled: Tensor<2>) -> Result<Tensor<2>> {
+        let value = cells.linear(&self.value, pooled.clone())?;
+        match &self.hurdle {
+            Some((_, sides)) => Ok(Tensor::cat(vec![value, cells.linear(sides, pooled)?], 1)),
+            None => Ok(value),
+        }
+    }
+
+    /// The number's error, and with a hurdle how far the prediction is from knowing which side of it the number is on.
+    fn loss(&self, truth: Truth, answer: Tensor<2>) -> Tensor<1> {
+        let (value, scores) = self.parts(answer);
+        let sides = scores.clone().zip(truth.side.clone());
+        let error = self.error(truth, value, scores);
+        match sides {
+            Some((scores, sides)) => error + classes::cross_entropy(scores, sides),
+            None => error,
+        }
+    }
+
+    /// The errors of the numbers it writes, before a type rounds them, in the values' standard deviations, and with a
+    /// hurdle how many are named the right side of it.
+    fn tally(&self, truth: Truth, answer: Tensor<2>) -> Option<Tensor<1>> {
+        let (target, (value, sides)) = (self.stats.target(self.objective), self.parts(answer));
+        let value = value.cast(truth.value.dtype()) * target.scale() + target.mean;
+        let value = match self.objective.logarithmic() {
+            true => value.clone().sign() * (value.abs().clamp_max(LIMIT).exp() - 1.0),
+            false => value,
+        };
+        let value = match self.hurdle.as_ref().zip(sides.clone()) {
+            Some(((hurdle, _), scores)) if self.decides() => hurdle.decide(value, scores),
+            Some(((hurdle, _), scores)) => hurdle.blend(value, scores),
+            None => value,
+        };
+        let errors = errors::tally((value - truth.value) / self.stats.raw.scale());
+        Some(match sides.zip(truth.side) {
+            Some((scores, sides)) => Tensor::cat(vec![errors, classes::right(scores, sides)], 0),
+            None => errors,
+        })
+    }
+
+    /// Errors in the values' own units, and with a hurdle how often its side is named right.
+    fn metrics(&self, sums: &Sums) -> Vec<(String, f64)> {
+        let mut found = errors::metrics(sums, sums.cells, self.stats.raw.scale());
+        found.extend(self.hurdle.iter().map(|_| ("accuracy.hurdle".into(), sums.at(2) / sums.cells)));
+        found
+    }
+
+    /// The prediction, and with a hurdle its chance to clear it.
+    fn write(&self, answer: Floats, _: &Written) -> Result<Vec<ArrayRef>> {
+        let answers = self.answers(answer);
+        let cleared = |sides: &Vec<(Side, f32)>| -> ArrayRef {
+            Arc::new(Float32Array::from_iter_values(sides.iter().map(|(_, chance)| *chance)))
+        };
+        let value = self.numeric.write(&answers, &self.stats)?;
+        Ok(std::iter::once(value).chain(answers.sides.as_ref().map(cleared)).collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::leaftypes::members::moved;
+    use crate::leaftypes::number::Plain;
+    use burn::tensor::Device;
+    use serde_json::json;
+
+    /// Fixed inputs to a Number's loss and relflow's loss of each, from its own `number.loss`.
+    /// `tests/python/test_number.py` wrote them, and checks that relflow still gives them.
+    const OBJECTIVES: &str = include_str!("../../../tests/fixtures/objectives.json");
+
+    #[derive(Deserialize)]
+    struct Case {
+        objective: Objective,
+        raw: Moments,
+        log: Moments,
+        outputs: Vec<f32>,
+        truths: Vec<f64>,
+        loss: f64,
+    }
+
+    /// What a profile learns of a column of these numbers, and what it learns nothing from.
+    fn learned(values: Vec<f64>, hurdle: Option<Vec<f64>>) -> (NumberStats, Skipped) {
+        let values: ArrayRef = Arc::new(Float64Array::from(values));
+        let hurdle = hurdle.map(|values| Hurdle::new(values).unwrap());
+        let mut stats = NumberStats::default();
+        let skipped = stats.learn(&Plain, hurdle.as_ref(), &Column::new("/x", &[values])).unwrap();
+        (stats, skipped)
+    }
+
+    /// A field of numbers that pile up at zero.
+    fn field(stats: &NumberStats, objective: Objective) -> NumberField<Plain> {
+        let hurdle = Hurdle::new(vec![0.0]).unwrap();
+        NumberField::new(Plain, stats.clone(), &mut FieldBuilder::new(8), objective, Some(hurdle))
+    }
+
+    /// What a field's loss holds an answer to these numbers against, on the CPU.
+    fn truth(field: &NumberField<Plain>, values: &[f64]) -> Truth {
+        moved(field.scored(Encoded::new(values.to_vec())).content)
+    }
+
+    /// An answer to each cell: a number on its scale, and a score for each side of the hurdle.
+    fn answer(numbers: &[f32], sides: &[f32]) -> Tensor<2> {
+        let Floats { width, values } = on_host(numbers, sides);
+        ops::floats(values, width, &Device::flex())
+    }
+
+    fn on_host(numbers: &[f32], sides: &[f32]) -> Floats {
+        let each = sides.len() / numbers.len();
+        let cell = |(at, &number): (usize, &f32)| [&[number], &sides[at * each..(at + 1) * each]].concat();
+        Floats { width: 1 + each, values: numbers.iter().enumerate().flat_map(cell).collect() }
+    }
+
+    /// The values of a hurdle are counted apart, and the others spread as if there were no such values.
+    #[test]
+    fn the_values_of_a_hurdle_are_no_part_of_what_is_learned() {
+        let values = vec![0.0, 3.0, 0.0, 1.0, 0.0, 0.0, 12.0, f64::NAN];
+        let (beyond, skipped) = learned(values, Some(vec![0.0, 1.0]));
+        let (plain, none) = learned(vec![3.0, 12.0, f64::NAN], None);
+        assert_eq!((skipped.hurdled, none.hurdled, skipped.others), (5, 0, 1));
+        assert_eq!(json!(beyond), json!(plain));
+    }
+
+    #[test]
+    fn objectives_score_as_relflow_does() {
+        #[derive(Deserialize)]
+        struct Fixture {
+            cases: Vec<Case>,
+        }
+        let Fixture { cases } = serde_json::from_str(OBJECTIVES).unwrap();
+        let mut differ = Vec::new();
+        for Case { objective, raw, log, outputs, truths, loss } in &cases {
+            let stats = NumberStats { raw: *raw, log: *log, ..NumberStats::default() };
+            let field = NumberField::new(Plain, stats, &mut FieldBuilder::new(8), *objective, None);
+            let ours = f64::from(field.loss(truth(&field, truths), answer(outputs, &[])).into_scalar::<f32>());
+            if (ours - loss).abs() > 2e-6 * loss.abs() {
+                differ.push(format!("{objective:?}: relflow {loss}, ours {ours}"));
+            }
+        }
+        assert_eq!(cases.len(), 12);
+        assert!(differ.is_empty(), "{} of {} losses differ: {differ:?}", differ.len(), cases.len());
+    }
+
+    /// Three cells of a field with a hurdle at zero: likelier than not a zero, as likely as not one, and beyond it.
+    #[test]
+    fn a_median_is_the_hurdle_where_that_is_as_likely_as_not_and_a_mean_never() {
+        let (stats, _) = learned(vec![0.0, 0.0, 2.0, 8.0], None);
+        let truths = [0.0, 3.0, 5.0];
+        let (numbers, scores) = ([0.3f32, 0.6, 0.9], [1.0f32, 0.0, 0.5, 0.5, -1.0, 1.0]);
+        for (objective, decides) in [(Objective::Mae, true), (Objective::Mse, false), (Objective::Huber, false)] {
+            let field = field(&stats, objective);
+            let PredictedNumbers { numbers: written, sides } = field.answers(on_host(&numbers, &scores));
+            let sides: Vec<Side> = sides.unwrap().into_iter().map(|(side, _)| side).collect();
+            assert_eq!(sides, [Side::At(0.0), Side::At(0.0), Side::Clear]);
+            assert_eq!([written[0] == 0.0, written[1] == 0.0, written[2] == 0.0], [decides, decides, false]);
+            // What a pass measures is the error of what is written, and how often the likelier side is right.
+            let tally = field.tally(truth(&field, &truths), answer(&numbers, &scores)).unwrap();
+            let tally = tally.into_data().try_to_vec::<f32>().unwrap().into_iter().map(f64::from).collect();
+            let found = field.metrics(&Sums { valued: 3.0, cells: 3.0, loss: 0.0, tally });
+            let mae = written.iter().zip(&truths).map(|(one, other)| (one - other).abs()).sum::<f64>() / 3.0;
+            assert_eq!(found[0].0, "mae.content");
+            assert!((found[0].1 - mae).abs() < 1e-5 * mae, "{objective:?}: {} {mae}", found[0].1);
+            assert_eq!(found[2].0, "accuracy.hurdle");
+            let known = field.loss(truth(&field, &truths), answer(&numbers, &scores)).into_scalar::<f32>();
+            let (value, sides) = field.parts(answer(&numbers, &scores));
+            let error = field.error(truth(&field, &truths), value, sides).into_scalar::<f32>();
+            // Its own share is the cross-entropy of a zero, and of two that clear it.
+            let share = ((1.0 + (-1.0f32).exp()).ln() + 2f32.ln() + (1.0 + (-2.0f32).exp()).ln()) / 3.0;
+            assert!((known - error - share).abs() < 1e-5, "{known} {error} {share}");
+        }
+    }
+
+    /// Amounts from 1 to 90 beside 30 zeros, all of which look alike to a network that knows how many are zeros. What
+    /// it learns to answer is the median of all 120, though it learns from the amounts alone, or their mean.
+    #[test]
+    fn what_a_number_with_a_hurdle_learns_answers_for_the_whole() {
+        let truths: Vec<f64> = (0..120).map(|cell| f64::from((cell - 29).max(0))).collect();
+        let (middle, mean) = (30.5, truths.iter().sum::<f64>() / 120.0);
+        let (stats, _) = learned(truths.clone(), Some(vec![0.0]));
+        for (objective, best) in [(Objective::Mae, middle), (Objective::Mse, mean)] {
+            let field = field(&stats, objective);
+            let target = field.stats.target(objective);
+            let scores = [0.25f32.ln(), 0.75f32.ln()];
+            let tried = (4..=360).map(|quarter| {
+                let number = f64::from(quarter) / 4.0;
+                let number = if objective.logarithmic() { compress(number) } else { number };
+                let number = target.standardize(number) as f32;
+                let loss = field.loss(truth(&field, &truths), answer(&[number; 120], &scores.repeat(120)));
+                (loss.into_scalar::<f32>(), field.answers(on_host(&[number], &scores)).numbers[0])
+            });
+            let (_, answer) = tried.min_by(|one, other| one.0.total_cmp(&other.0)).unwrap();
+            assert!((answer - best).abs() <= 0.5, "{objective:?} answers {answer} for {best}");
+        }
+    }
+
+    #[test]
+    fn expand_inverts_compress() {
+        for value in [-1e9, -3.5, 0.0, 1e-9, 12.0, 4e11] {
+            assert!((expand(compress(value)) - value).abs() <= value.abs() * 1e-12);
+        }
+    }
+
+    #[test]
+    fn nan_is_set_aside_and_infinity_cannot_be_an_answer() {
+        let array: ArrayRef = Arc::new(Float64Array::from(vec![1.0, f64::NAN, f64::INFINITY, 3.0]));
+        let sources = [array];
+        let column = Column::new("/x", &sources);
+        let field =
+            NumberField::new(Plain, NumberStats::default(), &mut FieldBuilder::new(8), Objective::default(), None);
+        let encoded = field.encode(&column, None).unwrap();
+        assert_eq!((encoded.others, encoded.cells), (vec![1], Some(vec![0, 2, 3])));
+        assert_eq!(encoded.content.lanes.values.len(), 6);
+        let truth = field.truth(&column).unwrap();
+        assert_eq!((truth.others, truth.cells), (vec![1], Some(vec![0, 3])));
+    }
+}

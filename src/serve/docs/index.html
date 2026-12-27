@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>relflow model server</title>
+    <link rel="icon" href="docs/favicon.svg">
+    <link rel="stylesheet" href="docs/swagger-ui.css">
+    <style>
+      body { margin: 0; }
+      header { padding: 0.75rem 1.5rem; background: #16181e; }
+      header img { display: block; height: 28px; }
+    </style>
+  </head>
+  <body>
+    <header><a href="https://www.relflow.ai/"><img src="docs/logo.svg" alt="relflow"></a></header>
+    <div id="swagger-ui"></div>
+    <script src="docs/swagger-ui-bundle.js"></script>
+    <script>
+      SwaggerUIBundle({
+        url: "openapi.json",
+        dom_id: "#swagger-ui",
+        deepLinking: true,
+        tryItOutEnabled: true,
+        displayRequestDuration: true,
+        defaultModelExpandDepth: 3,
+        requestSnippetsEnabled: true,
+      });
+    </script>
+  </body>
+</html>

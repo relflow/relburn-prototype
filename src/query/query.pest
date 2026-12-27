@@ -1,0 +1,25 @@
+// relflow's query language: a path from a record to what a field reads, such as ../orders[-1].total
+
+query    = { SOI ~ (absolute | relative | path) ~ EOI }
+absolute = _{ "/" ~ (branch ~ "/")* ~ path }
+relative = _{ up+ ~ path }
+up       =  { "../" }
+branch   = @{ (WORD | "-")+ ~ &"/" }
+
+path     =  { (member | quoted) ~ step* }
+step     = _{ "." ~ member | quoted | bracket }
+member   =  { name }
+quoted   =  { "[" ~ string ~ close }
+bracket  =  { "[" ~ (every | slice | integer | boolean) ~ close }
+close    =  { "]" }
+
+every    =  { "*" }
+slice    =  { start? ~ ":" ~ stop? }
+start    =  { integer }
+stop     =  { integer }
+
+name     = @{ ALPHABETIC ~ WORD* }
+string   = @{ "\"" ~ ("\\" ~ ANY | !("\"" | "\\") ~ ANY)* ~ "\"" }
+integer  = @{ "-"? ~ ("0" | ASCII_NONZERO_DIGIT ~ ASCII_DIGIT*) }
+boolean  =  { "true" | "false" }
+WORD     = _{ ALPHABETIC | NUMBER | "_" }
