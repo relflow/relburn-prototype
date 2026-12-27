@@ -33,7 +33,7 @@ def test_a_class_carries_its_options_forms_and_defaults():
 
 
 def test_the_stub_for_editors_is_up_to_date():
-    with open(generate.STUB) as stub:
+    with open(generate.STUB, encoding="utf-8") as stub:
         assert stub.read() == generate.written(leaves.DESCRIPTIONS), "run: python -m relflow.generate"
 
 

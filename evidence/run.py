@@ -42,7 +42,9 @@ FOLDER = Path(__file__).resolve().parent
 
 def header(path):
     """The front matter of a file: the YAML between its first two `# ---` lines."""
-    return yaml.safe_load("\n".join(line[2:] for line in path.read_text().split("# ---\n")[1].splitlines()))
+    return yaml.safe_load(
+        "\n".join(line[2:] for line in path.read_text(encoding="utf-8").split("# ---\n")[1].splitlines())
+    )
 
 
 def load(path):
@@ -214,9 +216,9 @@ def main():
         given.json.write_text(json.dumps(record | {"results": results}, indent=1, allow_nan=False))
     if given.readme:
         readme = FOLDER / "README.md"
-        parts = re.split(r"(<!-- results -->\n|<!-- end of results -->\n)", readme.read_text())
+        parts = re.split(r"(<!-- results -->\n|<!-- end of results -->\n)", readme.read_text(encoding="utf-8"))
         parts[2] = tables(runs) + "\n"
-        readme.write_text("".join(parts))
+        readme.write_text("".join(parts), encoding="utf-8")
     failed = [path.stem for path, run in runs.items() if run["outcome"] != "met"]
     print(f"\n{len(runs) - len(failed)} of {len(runs)} hold." + (f" Not: {', '.join(failed)}." if failed else ""))
     sys.exit(bool(failed))
