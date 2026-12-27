@@ -397,10 +397,12 @@ impl Fingerprint for Learned {
     }
 
     /// How far the labels moved, as the profiles counted them, or for a field of members, how many each cell held,
-    /// whichever is more.
+    /// whichever is more. Beside the measures of [`drift::counts`] come those of labels that one side read and the
+    /// other did not ([`missing`]).
     fn drift(&self, current: &Self) -> Option<Drift> {
         let labels: IndexSet<&Label> = self.labels.iter().chain(&current.labels).collect();
-        let mut found = drift::counts(&self.read(&labels), &current.read(&labels))?;
+        let (before, after) = (self.read(&labels), current.read(&labels));
+        let mut found = missing(drift::counts(&before, &after)?, &before, &after);
         let members = self.members.as_ref().zip(current.members.as_ref());
         if let Some(members) = members.and_then(|(own, theirs)| drift::numbers(own, theirs)) {
             found.score = found.score.max(members.score);
@@ -408,6 +410,39 @@ impl Fingerprint for Learned {
         }
         Some(found)
     }
+}
+
+/// `found`, the drift of the counts of the same labels in a reference and in current data, with the measures of the
+/// labels that one of them read and the other did not:
+/// - `vanished_mass`, the share of the reference's count on labels the current data never read, as `unseen` is that of
+///   the current count on labels the reference never read;
+/// - `missed_from_current` and `missed_from_reference`, how surprising it is that a side read none of the labels it
+///   lacks ([`surprise`]).
+///
+/// Each side counted something, as `found` exists.
+fn missing(found: Drift, reference: &[u64], current: &[u64]) -> Drift {
+    let total = |counts: &[u64]| counts.iter().sum::<u64>() as f64;
+    let (before, after) = (total(reference), total(current));
+    let lost = reference.iter().zip(current).filter(|&(_, &theirs)| theirs == 0).map(|(&own, _)| own as f64);
+    found
+        .with("vanished_mass", lost.sum::<f64>() / before)
+        .with("missed_from_current", surprise(reference, current, after))
+        .with("missed_from_reference", surprise(current, reference, before))
+}
+
+/// How surprising it is that `lacking`, a side of `rows` values, read none of the labels that `having` counted and it did
+/// not, in powers of ten. The most common such label, counted `c` times, holds a share of at least
+/// `lower = max(0, c − 2√c) / total` of `having`, and `rows` values all miss a share that large with a chance of
+/// `(1 − lower)^rows`. The surprise is that chance as a negative power of ten, less the power of ten of how many labels
+/// `having` counted, any of which could have gone missing: `max(0, −rows · log10(1 − lower) − log10(labels))`. It is 0
+/// when no label is missing, or when one so rare could go missing by chance.
+fn surprise(having: &[u64], lacking: &[u64], rows: f64) -> f64 {
+    let total = having.iter().sum::<u64>() as f64;
+    let labels = having.iter().filter(|&&count| count > 0).count() as f64;
+    let missing = having.iter().zip(lacking).filter(|&(&count, &other)| count > 0 && other == 0);
+    let least = |count: f64| (count - 2.0 * count.sqrt()).max(0.0);
+    let lower = missing.map(|(&count, _)| least(count as f64)).fold(0.0, f64::max) / total;
+    (-rows * (-lower).ln_1p() / std::f64::consts::LN_10 - labels.log10()).max(0.0)
 }
 
 #[cfg(test)]
@@ -536,5 +571,125 @@ mod tests {
         assert!(read(json!({"labels": ["a"], "counts": []})).contains("1 different labels came with 0 counts"));
         assert!(read(json!({"labels": [1, 1.0], "counts": [1, 1]})).contains("1 different labels came with 2 counts"));
         assert!(read(json!({"labels": [], "counts": [], "capacity": 0})).contains("capacity"));
+    }
+
+    /// What a profile learns of a field that read each label so many times, label after label.
+    fn profiled(counts: &[(&str, usize)]) -> Learned {
+        let cells: Vec<&str> = counts.iter().flat_map(|&(label, count)| std::iter::repeat_n(label, count)).collect();
+        let values: ArrayRef = Arc::new(StringArray::from(cells));
+        let mut learned = Learned::default();
+        learned.count(&Column::new("/kind", &[values])).unwrap();
+        learned
+    }
+
+    /// How far the labels of `current` moved from those of `reference`.
+    fn drifted(reference: &[(&str, usize)], current: &[(&str, usize)]) -> Drift {
+        profiled(reference).drift(&profiled(current)).unwrap()
+    }
+
+    /// Check a drift's score and some of its measures, each to a millionth.
+    fn measures(drift: &Drift, score: f64, expected: &[(&str, f64)]) {
+        assert!((drift.score - score).abs() < 1e-6, "score: expected {score}, got {}", drift.score);
+        for &(name, value) in expected {
+            let found = drift.measures.get(name).copied();
+            assert!(found.is_some_and(|found| (found - value).abs() < 1e-6), "{name}: expected {value}, got {found:?}");
+        }
+    }
+
+    /// The measures of labels missing from one side or the other.
+    const MISSING: [&str; 3] = ["vanished_mass", "missed_from_current", "missed_from_reference"];
+
+    #[test]
+    fn labels_that_keep_their_places_measure_nothing_missing() {
+        let found = drifted(&[("a", 2), ("b", 2)], &[("a", 3), ("b", 1)]);
+        let nothing = MISSING.map(|name| (name, 0.0));
+        measures(&found, 0.0, &[("js", 0.220896), ("noise", 0.831830), ("unseen", 0.0)]);
+        measures(&found, 0.0, &nothing);
+    }
+
+    #[test]
+    fn labels_that_do_not_move_measure_nothing() {
+        let found = drifted(&[("a", 4)], &[("a", 4)]);
+        measures(&found, 0.0, &[("js", 0.0), ("unseen", 0.0)]);
+        measures(&found, 0.0, &MISSING.map(|name| (name, 0.0)));
+    }
+
+    #[test]
+    fn labels_on_one_side_alone_count_the_share_they_held_there() {
+        let found = drifted(&[("a", 3), ("b", 1)], &[("a", 2), ("c", 2)]);
+        measures(&found, 0.0, &[("js", 0.627021), ("noise", 0.957218), ("unseen", 0.5), ("vanished_mass", 0.25)]);
+        // One b and two c are as few as chance leaves out.
+        measures(&found, 0.0, &[("missed_from_current", 0.0), ("missed_from_reference", 0.0)]);
+    }
+
+    #[test]
+    fn a_new_label_too_common_for_chance_is_a_surprise() {
+        let found = drifted(&[("a", 100)], &[("a", 50), ("z", 50)]);
+        let new = [("js", 0.557923), ("noise", 0.166366), ("unseen", 0.5), ("vanished_mass", 0.0)];
+        measures(&found, 0.532542, &new);
+        let missed = [("missed_from_current", 0.0), ("missed_from_reference", 18.98462842987537)];
+        measures(&found, 0.532542, &missed);
+    }
+
+    #[test]
+    fn a_label_gone_that_was_too_common_for_chance_is_a_surprise() {
+        let found = drifted(&[("a", 9960), ("b", 40)], &[("a", 10_000)]);
+        measures(&found, 0.041547, &[("js", 0.044754), ("unseen", 0.0), ("vanished_mass", 0.004)]);
+        let missed = [("missed_from_current", 11.593584167207657), ("missed_from_reference", 0.0)];
+        measures(&found, 0.041547, &missed);
+    }
+
+    #[test]
+    fn a_label_gone_that_was_too_rare_to_count_is_no_surprise() {
+        let found = drifted(&[("a", 9996), ("b", 4)], &[("a", 10_000)]);
+        let missed = [("missed_from_current", 0.0), ("vanished_mass", 0.0004)];
+        assert!(MISSING.iter().all(|name| found.measures.contains_key(*name)), "{found:?}");
+        for &(name, value) in &missed {
+            assert!((found.measures[name] - value).abs() < 1e-6, "{name}: expected {value}, got {found:?}");
+        }
+    }
+
+    #[test]
+    fn profiles_of_halves_merge_into_the_label_measures_of_the_whole() {
+        let reference = profiled(&[("a", 60), ("b", 30), ("d", 10)]);
+        let (first, second) = ([("a", 30), ("b", 10)], [("c", 20), ("a", 10), ("b", 5)]);
+        let whole = profiled(&[("a", 30), ("b", 10), ("c", 20), ("a", 10), ("b", 5)]);
+        let missing = |drift: Drift| MISSING.map(|name| drift.measures[name]);
+        let (wholly, back) = (missing(reference.drift(&whole).unwrap()), missing(whole.drift(&reference).unwrap()));
+        assert!(wholly.iter().chain(&back).filter(|&&value| value > 0.0).count() >= 4, "{wholly:?} {back:?}");
+        for (one, other) in [(&first[..], &second[..]), (&second[..], &first[..])] {
+            let mut merged = profiled(one);
+            merged.merge(profiled(other));
+            let (forth, again) =
+                (missing(reference.drift(&merged).unwrap()), missing(merged.drift(&reference).unwrap()));
+            for (merged, whole) in forth.iter().zip(&wholly).chain(again.iter().zip(&back)) {
+                assert!((merged - whole).abs() < 1e-12, "merged {forth:?} {again:?}, whole {wholly:?} {back:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn of_the_labels_gone_the_most_common_alone_decides_the_surprise() {
+        // b leaves at least 50 − 2√50 of 5,080, more than c's 30 − 2√30, and the two are not added up.
+        let found = drifted(&[("a", 5000), ("b", 50), ("c", 30)], &[("a", 5080)]);
+        let expected = [
+            ("vanished_mass", 0.015748031496062992),
+            ("missed_from_current", 15.150972999391564),
+            ("missed_from_reference", 0.0),
+        ];
+        for (name, value) in expected {
+            assert!((found.measures[name] - value).abs() < 1e-6, "{name}: expected {value}, got {found:?}");
+        }
+    }
+
+    #[test]
+    fn a_side_that_counted_nothing_has_no_drift() {
+        let read = profiled(&[("a", 4)]);
+        // Labels that training alone counted are none the profile read.
+        let trained: Learned = serde_json::from_value(json!({"labels": ["a"], "counts": [3]})).unwrap();
+        for nothing in [Learned::default(), trained] {
+            assert!(read.drift(&nothing).is_none() && nothing.drift(&read).is_none());
+            assert!(nothing.drift(&nothing).is_none());
+        }
     }
 }
