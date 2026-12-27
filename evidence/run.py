@@ -113,7 +113,7 @@ def measure(path, seeds, steps=None, pool=None):
         "started_at": started.isoformat(),
         "duration_seconds": round(sum(seconds for _, _, seconds, _ in runs), 3),
         "accelerator": "cpu" if rf.training.settle("auto") == "cpu" else "gpu",
-        "threads": len(os.sched_getaffinity(0)),
+        "threads": len(cores()),
         "checks": holds,
         "metrics": {"checks": found},
         "provenance": {
@@ -166,9 +166,15 @@ def tables(runs):
     return "\n".join(lines)
 
 
-def alone(cores):
-    """Keep a process and every thread it starts to one core."""
-    os.sched_setaffinity(0, {cores.get()})
+def cores():
+    """The cores this process may use: all there are, where the system does not say."""
+    return sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else list(range(os.cpu_count() or 1))
+
+
+def alone(free):
+    """Keep a process and every thread it starts to one core, where the system lets it."""
+    if hasattr(os, "sched_setaffinity"):
+        os.sched_setaffinity(0, {free.get()})
     for name in ("RAYON_NUM_THREADS", "POLARS_MAX_THREADS", "OMP_NUM_THREADS"):
         os.environ[name] = "1"
 
@@ -185,10 +191,10 @@ def main():
     pool = None
     if given.jobs > 1:
         context = multiprocessing.get_context("spawn")
-        cores = context.Queue()
-        for core in sorted(os.sched_getaffinity(0))[: given.jobs]:
-            cores.put(core)
-        pool = concurrent.futures.ProcessPoolExecutor(given.jobs, context, alone, (cores,))
+        free = context.Queue()
+        for core in cores()[: given.jobs]:
+            free.put(core)
+        pool = concurrent.futures.ProcessPoolExecutor(given.jobs, context, alone, (free,))
     runs = {}
     files = [
         path for path in sorted((FOLDER / "experiments").glob("P*.py")) if not given.names or path.stem in given.names
