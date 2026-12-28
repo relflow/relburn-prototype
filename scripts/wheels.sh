@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build release wheels from a commit, HEAD or TREE's, each in the container of the oldest Linux it is for, into
-# target/wheels/dist.
+# target/wheels/dist. Those for macOS and Windows are built on GitHub (.github/workflows/wheels.yml).
 #
 #   scripts/wheels.sh [cuda] [cpu] [arm]      all three by default
 #
@@ -14,9 +14,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# CUDA's math functions as LLVM bitcode, from NVIDIA's own package. Its license lets an application ship this file (the
-# CUDA Toolkit's EULA, attachment A), and THIRD-PARTY-NOTICES.txt says so.
-NVVM=nvidia-nvvm==13.5.79
 IMAGES=quay.io/pypa
 declare -A IMAGE=([cuda]=$IMAGES/manylinux_2_34_x86_64 [cpu]=$IMAGES/manylinux_2_28_x86_64 [arm]=$IMAGES/manylinux_2_28_x86_64)
 declare -A OPTIONS=(
@@ -34,7 +31,7 @@ for kind in "${@:-cuda cpu arm}"; do for kind in $kind; do
     rm -rf "$cache/src" && mkdir -p "$cache/src"
     git archive "${TREE:-HEAD}" | tar -x -C "$cache/src"
     started=$SECONDS
-    docker run --rm "${run[@]}" --user "$(id -u):$(id -g)" -e HOME=/build -e KIND="$kind" -e NVVM="$NVVM" -e OPTIONS="${OPTIONS[$kind]}" \
+    docker run --rm "${run[@]}" --user "$(id -u):$(id -g)" -e HOME=/build -e KIND="$kind" -e OPTIONS="${OPTIONS[$kind]}" \
         -v "$PWD/$cache:/build" -v "$PWD/$out:/out" "${IMAGE[$kind]}" bash -euc '
         export PATH=/build/.cargo/bin:/build/venv/bin:$PATH CARGO_TARGET_DIR=/build/target
         [ -x /build/venv/bin/maturin ] || /opt/python/cp312-cp312/bin/python -m venv /build/venv
@@ -43,14 +40,7 @@ for kind in "${@:-cuda cpu arm}"; do for kind in $kind; do
         cd /build/src
         rustup show active-toolchain >/dev/null 2>&1 || rustup toolchain install
         [ $KIND = arm ] && rustup target add aarch64-unknown-linux-gnu
-        if [ $KIND = cuda ]; then
-            pip download -q --no-deps --only-binary :all: -d /build/nvvm "$NVVM"
-            mkdir -p python/relflow/cuda/nvvm/libdevice
-            python -c "
-import glob, pathlib, zipfile
-pack = zipfile.ZipFile(glob.glob(\"/build/nvvm/*.whl\")[0]); (name,) = [n for n in pack.namelist() if n.endswith(\"libdevice.10.bc\")]
-pathlib.Path(\"python/relflow/cuda/nvvm/libdevice/libdevice.10.bc\").write_bytes(pack.read(name))"
-        fi
+        [ $KIND = cuda ] && python scripts/libdevice.py
         maturin build --locked --profile dist $OPTIONS -i python3.12 -o /out'
     echo "$kind: built in $((SECONDS - started)) s"
 done; done

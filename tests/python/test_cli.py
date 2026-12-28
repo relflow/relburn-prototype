@@ -1,9 +1,11 @@
 """The command line, run as a user runs it: the installed program in a fresh process."""
 
 import json
+import shutil
 import signal
 import subprocess
 import sys
+import sysconfig
 import urllib.request
 from pathlib import Path
 
@@ -15,14 +17,14 @@ import relflow as rf
 import shop
 
 HERE = Path(__file__).parent
-PROGRAM = Path(sys.executable).with_name("relflow")
+PROGRAM = shutil.which("relflow", path=sysconfig.get_path("scripts"))
 
 
 def run(*arguments):
     """Run the installed program and return its status, stdout and stderr."""
-    assert PROGRAM.exists(), "the package must install its relflow program"
+    assert PROGRAM, "the package must install its relflow program"
     done = subprocess.run(
-        [str(PROGRAM), *map(str, arguments)], cwd=HERE, capture_output=True, text=True, timeout=120, check=False
+        [PROGRAM, *map(str, arguments)], cwd=HERE, capture_output=True, encoding="utf-8", timeout=120, check=False
     )
     return done.returncode, done.stdout, done.stderr
 
@@ -66,7 +68,7 @@ def test_inspect_shows_a_saved_model(saved, model):
         [sys.executable, "-m", "relflow", "inspect", str(saved)],
         cwd=HERE,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
     )
     assert done.stdout == out, "the module is the same program"
@@ -99,7 +101,7 @@ def test_what_goes_wrong_is_said_in_a_line(saved, tmp_path):
 
 
 def test_serve_answers_until_terminated(saved, model):
-    command = [str(PROGRAM), "serve", str(saved), "--port", "0", "--threads", "2", "--retain", "customer_id"]
+    command = [PROGRAM, "serve", str(saved), "--port", "0", "--threads", "2", "--retain", "customer_id"]
     server = subprocess.Popen(command, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
         line = server.stderr.readline()
@@ -120,4 +122,4 @@ def test_serve_answers_until_terminated(saved, model):
     finally:
         server.send_signal(signal.SIGTERM)
         server.communicate(timeout=20)
-    assert server.returncode == 0
+    assert server.returncode == (1 if sys.platform == "win32" else 0)  # Windows ends a program at once

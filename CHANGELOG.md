@@ -4,6 +4,12 @@ What changed in each version of relflow since 0.7, newest first. Until 1.0, a ne
 API and the model file's format. What came before is in [relflow 0.7's
 releases](https://github.com/relflow/relflow/releases).
 
+## 0.8.0rc2, 2026-12-28
+
+- **Wheels for macOS on Apple silicon**, which train on the CPU, and **for Windows on x86-64**, which train on NVIDIA's
+  cards and the CPU.
+- A folder given by its address (`file://`) is read on Windows, and `relflow` writes UTF-8 to a pipe there.
+
 ## 0.8.0rc1, 2026-12-27
 
 A release candidate of a relflow written anew in Rust, on [Burn](https://burn.dev). Encoding, the network, training and

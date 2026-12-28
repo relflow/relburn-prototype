@@ -127,4 +127,4 @@ def test_a_saved_model_is_served_from_the_shell(model, tmp_path):
         assert answer["predictions"]["churn"]["probability"] == pytest.approx(want, abs=1e-5)
     finally:
         process.send_signal(signal.SIGTERM)
-        assert process.wait(20) == 0
+        assert process.wait(20) == (1 if sys.platform == "win32" else 0)  # Windows ends a program at once
