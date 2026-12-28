@@ -159,7 +159,11 @@ class Profile:
         ``unseen``, the share of values the reference never saw. A Category, Set or Group also has
         ``vanished_mass``, the share of the reference's values on labels this profile never saw, and
         ``missed_from_current`` and ``missed_from_reference``, how surprising it is, in powers of ten, that one
-        side saw none of the labels it lacks: 0 where chance explains it.
+        side saw none of the labels it lacks: 0 where chance explains it. A ``states`` row has the same three
+        for states, with ``null_z``, ``other_z``, ``absent_z`` and ``hurdle_z``, how many standard errors each
+        share moved, below 0 where it fell, and ``states_z``, the largest of them by size, valued records' too.
+        A z takes rows or records (inside a list, records) to be independent of each other, so where they come
+        in clumps, such as many orders of one customer, it reads further beyond chance than it is.
         """
         rows = json.loads(self.native.drift(reference.native))
         found = [

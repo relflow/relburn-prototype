@@ -419,8 +419,10 @@ impl Fingerprint for Learned {
 /// - `missed_from_current` and `missed_from_reference`, how surprising it is that a side read none of the labels it
 ///   lacks ([`surprise`]).
 ///
+/// It serves both the labels of a field and the states of a field, each state counted as a label is.
+///
 /// Each side counted something, as `found` exists.
-fn missing(found: Drift, reference: &[u64], current: &[u64]) -> Drift {
+pub(crate) fn missing(found: Drift, reference: &[u64], current: &[u64]) -> Drift {
     let total = |counts: &[u64]| counts.iter().sum::<u64>() as f64;
     let (before, after) = (total(reference), total(current));
     let lost = reference.iter().zip(current).filter(|&(_, &theirs)| theirs == 0).map(|(&own, _)| own as f64);

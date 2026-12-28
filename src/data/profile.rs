@@ -25,6 +25,7 @@ use crate::data::layout::Layout;
 use crate::data::load::SampleSize;
 use crate::leaftypes::helpers::digest::Digest;
 use crate::leaftypes::helpers::drift::{self, Drift};
+use crate::leaftypes::helpers::vocabulary::missing;
 use crate::leaftypes::{self, AnyKind, AnyLearner, Column, Skipped};
 use crate::schema::Schema;
 use crate::settings::Options;
@@ -303,13 +304,42 @@ impl Profile {
 
 /// How far the shares of a field's records with a value, without one, with one that means nothing, out of its path's
 /// reach and at its hurdle moved, or None if either profile read none. Padding is the lists', which are compared apart.
+/// Beside the measures of [`drift::counts`] and each share's move come how far beyond chance the shares moved
+/// ([`beyond_chance`]) and those of states one side counted and the other did not ([`missing`]).
 fn states(reference: &StateCounts, current: &StateCounts) -> Option<Drift> {
     let counts = |states: &StateCounts| [states.valued, states.null, states.other, states.absent, states.hurdle];
     let (before, after) = (counts(reference), counts(current));
     let share = |counts: [u64; 5], state: usize| counts[state] as f64 / counts.iter().sum::<u64>() as f64;
-    let found = drift::counts(&before, &after)?;
+    let found = beyond_chance(missing(drift::counts(&before, &after)?, &before, &after), &before, &after);
     let states = [(1, "null"), (2, "other"), (3, "absent"), (4, "hurdle")];
     Some(states.into_iter().fold(found, |found, (at, name)| found.with(name, share(after, at) - share(before, at))))
+}
+
+/// `found`, the drift of a field's states, counted in `reference` and `current` as valued, null, other, absent and at
+/// its hurdle, with how far beyond chance each share moved:
+/// - `null_z`, `other_z`, `absent_z` and `hurdle_z`, the pooled two-proportion z of each share, below 0 where it fell;
+/// - `states_z`, the largest z of all five by its size, that of valued cells too, which has no measure of its own.
+///
+/// A z takes rows or records (inside a list, records) to be independent of each other, so where they come in clumps,
+/// such as many orders of one customer, it reads further beyond chance than it is. A z is 0 where no cell of either
+/// side is in the state, or every cell of both, as nothing then spreads, and where a side counted nothing.
+fn beyond_chance(found: Drift, reference: &[u64; 5], current: &[u64; 5]) -> Drift {
+    let total = |counts: &[u64; 5]| counts.iter().sum::<u64>() as f64;
+    let (before, after) = (total(reference), total(current));
+    let z = |at: usize| {
+        if before == 0.0 || after == 0.0 {
+            return 0.0;
+        }
+        let (own, theirs) = (reference[at] as f64, current[at] as f64);
+        let pooled = (own + theirs) / (before + after);
+        let spread = (pooled * (1.0 - pooled) * (1.0 / before + 1.0 / after)).sqrt();
+        // Equal shares give +0.0, as x − x does.
+        if spread > 0.0 { (theirs / after - own / before) / spread } else { 0.0 }
+    };
+    let zs: [f64; 5] = std::array::from_fn(z);
+    let most = zs.iter().map(|z| z.abs()).fold(0.0, f64::max);
+    let states = [(1, "null_z"), (2, "other_z"), (3, "absent_z"), (4, "hurdle_z")];
+    states.into_iter().fold(found, |found, (at, name)| found.with(name, zs[at])).with("states_z", most)
 }
 
 /// Builds a [`Profile`] from a stream of frames.
@@ -500,5 +530,132 @@ mod tests {
         let drifted = profile(&[&missing]).drift(&profile(&[&reference])).unwrap();
         let age = drifted.iter().find(|drifted| drifted.address == "/age" && drifted.part == "states").unwrap();
         assert!(age.score > 0.6 && (age.measures["null"] - 2.0 / 3.0).abs() < 1e-12, "{age:?}");
+    }
+
+    /// The states of a field that counted so many cells valued, null, other, absent and at its hurdle.
+    fn counted([valued, null, other, absent, hurdle]: [u64; 5]) -> StateCounts {
+        StateCounts { valued, null, other, absent, hurdle, ..StateCounts::default() }
+    }
+
+    /// How far the states of `current` moved from those of `reference`, each counted as [`counted`] takes them.
+    fn moved(reference: [u64; 5], current: [u64; 5]) -> Drift {
+        states(&counted(reference), &counted(current)).unwrap()
+    }
+
+    /// Check some of a drift's measures, and its score by the name `score`, each to a millionth.
+    fn measures(drift: &Drift, expected: &[(&str, f64)]) {
+        for &(name, value) in expected {
+            let found = if name == "score" { Some(drift.score) } else { drift.measures.get(name).copied() };
+            assert!(found.is_some_and(|found| (found - value).abs() < 1e-6), "{name}: expected {value}, got {found:?}");
+        }
+    }
+
+    /// The measures of states one side counted and the other did not.
+    const MISSING: [&str; 3] = ["vanished_mass", "missed_from_current", "missed_from_reference"];
+
+    /// The measures of how far beyond chance each state's share moved, then [`MISSING`].
+    const BEYOND: [&str; 8] = [
+        "null_z",
+        "other_z",
+        "absent_z",
+        "hurdle_z",
+        "states_z",
+        "vanished_mass",
+        "missed_from_current",
+        "missed_from_reference",
+    ];
+
+    #[test]
+    fn a_share_that_moved_within_chance_scores_nothing_and_measures_its_z() {
+        let found = moved([8, 2, 0, 0, 0], [5, 5, 0, 0, 0]);
+        let z = 1.406421693;
+        measures(&found, &[("score", 0.0), ("null", 0.3), ("null_z", z), ("states_z", z)]);
+        measures(&found, &[("other_z", 0.0), ("absent_z", 0.0), ("hurdle_z", 0.0)]);
+        measures(&found, &MISSING.map(|name| (name, 0.0)));
+        // A share of valued cells is all the others' together: its z is in `states_z` alone.
+        assert!(!found.measures.contains_key("valued_z"), "{found:?}");
+    }
+
+    #[test]
+    fn a_state_new_to_a_field_has_a_z_beside_its_unseen_share() {
+        let found = moved([10, 0, 0, 0, 0], [9, 0, 1, 0, 0]);
+        let z = 1.025978352;
+        measures(&found, &[("score", 0.0), ("unseen", 0.1), ("other_z", z), ("null_z", 0.0), ("states_z", z)]);
+        measures(&found, &MISSING.map(|name| (name, 0.0)));
+    }
+
+    #[test]
+    fn states_that_do_not_move_measure_a_positive_zero() {
+        let found = moved([10, 2, 0, 0, 0], [10, 2, 0, 0, 0]);
+        measures(&found, &[("score", 0.0), ("js", 0.0)]);
+        for name in BEYOND {
+            let value = found.measures.get(name).copied();
+            assert!(value.is_some_and(|value| value == 0.0 && value.is_sign_positive()), "{name} is {value:?}");
+        }
+    }
+
+    #[test]
+    fn a_rare_state_that_doubled_scores_little_but_its_z_is_far_beyond_chance() {
+        let found = moved([9500, 500, 0, 0, 0], [9000, 1000, 0, 0, 0]);
+        let z = 13.423121104;
+        measures(&found, &[("score", 0.0796146), ("null_z", z), ("states_z", z)]);
+        measures(&found, &MISSING.map(|name| (name, 0.0)));
+    }
+
+    #[test]
+    fn missing_values_gone_that_were_too_common_for_chance_are_a_surprise() {
+        let found = moved([9500, 500, 0, 0, 0], [10_000, 0, 0, 0, 0]);
+        let z = 22.645540683;
+        measures(&found, &[("null_z", -z), ("states_z", z), ("vanished_mass", 0.05)]);
+        measures(&found, &[("missed_from_current", 202.06642508172357), ("missed_from_reference", 0.0)]);
+    }
+
+    #[test]
+    fn missing_values_new_and_too_common_for_chance_are_a_surprise() {
+        let found = moved([10_000, 0, 0, 0, 0], [9700, 300, 0, 0, 0]);
+        let z = 17.451891815;
+        measures(&found, &[("null_z", z), ("states_z", z), ("vanished_mass", 0.0)]);
+        measures(&found, &[("missed_from_current", 0.0), ("missed_from_reference", 116.49956304029621)]);
+    }
+
+    #[test]
+    fn a_hurdle_that_halved_has_a_negative_z() {
+        let found = moved([9000, 0, 0, 0, 1000], [9500, 0, 0, 0, 500]);
+        let z = 13.423121104;
+        measures(&found, &[("hurdle_z", -z), ("null_z", 0.0), ("states_z", z)]);
+        measures(&found, &[("missed_from_current", 0.0), ("missed_from_reference", 0.0)]);
+    }
+
+    #[test]
+    fn profiles_of_halves_merge_into_the_state_measures_of_the_whole() {
+        let many = |rows: &str, times: usize| vec![rows; times].join("\n");
+        let (first, second) = (many(FIRST, 10), many(SECOND, 10));
+        let (reference, whole) = (profile(&[&many(r#"{"age": 2}"#, 30)]), profile(&[&first, &second]));
+        let states = |current: &Profile, reference: &Profile| -> Vec<Drifted> {
+            current.drift(reference).unwrap().into_iter().filter(|drifted| drifted.part == "states").collect()
+        };
+        let (wholly, back) = (states(&whole, &reference), states(&reference, &whole));
+        // A third of the ages missing, where none were, and back: beyond chance, and too many to miss.
+        for found in [&wholly, &back] {
+            let age = found.iter().find(|drifted| drifted.address == "/age").unwrap();
+            assert!(age.measures["states_z"] > 0.0 && MISSING.iter().any(|name| age.measures[*name] > 0.0), "{age:?}");
+        }
+        for (one, other) in [(&first, &second), (&second, &first)] {
+            let mut merged = profile(&[one]);
+            merged.merge(&profile(&[other])).unwrap();
+            assert_eq!(states(&merged, &reference), wholly);
+            assert_eq!(states(&reference, &merged), back);
+        }
+    }
+
+    #[test]
+    fn a_field_one_side_never_read_has_no_states_drift() {
+        let read = counted([10, 2, 0, 0, 0]);
+        // Padding is the lists', and counts no cell of a field.
+        let padded = StateCounts { padded: 4, ..StateCounts::default() };
+        for nothing in [StateCounts::default(), padded] {
+            assert!(states(&read, &nothing).is_none() && states(&nothing, &read).is_none());
+            assert!(states(&nothing, &nothing).is_none());
+        }
     }
 }

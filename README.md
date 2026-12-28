@@ -548,8 +548,12 @@ few rows they hold and however many labels, and a score is how far the data move
 come with it, such as `ks`, or `unseen`, the share of values the reference never read. The labels of a Category, Set
 or Group also come with `vanished_mass`, the share of the reference on labels the new data never read, and
 `missed_from_current` and `missed_from_reference`, how surprising it is, in powers of ten, that one side holds none of
-the labels it lacks: 0 where chance explains it. P901 to P913 under [evidence](evidence/README.md#profile) check which
-moves score over 0.1, and that fresh samples stay under it.
+the labels it lacks: 0 where chance explains it. The `states` of every field come with the same three for states, and
+with `null_z`, `other_z`, `absent_z` and `hurdle_z`, how many standard errors each share moved, below 0 where it fell,
+and `states_z`, the largest of them by size, valued cells' too. A z takes rows or records (inside a list, records) to
+be independent of each other, so where they come in clumps, such as many orders of one customer, it reads further
+beyond chance than it is. P901 to P913 under [evidence](evidence/README.md#profile) check which moves score over 0.1,
+and that fresh samples stay under it.
 
 ## Training
 
