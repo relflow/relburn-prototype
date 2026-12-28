@@ -424,8 +424,10 @@ fn missing(found: Drift, reference: &[u64], current: &[u64]) -> Drift {
     let total = |counts: &[u64]| counts.iter().sum::<u64>() as f64;
     let (before, after) = (total(reference), total(current));
     let lost = reference.iter().zip(current).filter(|&(_, &theirs)| theirs == 0).map(|(&own, _)| own as f64);
+    // From +0.0, as an empty `sum` of floats is −0.0.
+    let lost = lost.fold(0.0, |sum, own| sum + own);
     found
-        .with("vanished_mass", lost.sum::<f64>() / before)
+        .with("vanished_mass", lost / before)
         .with("missed_from_current", surprise(reference, current, after))
         .with("missed_from_reference", surprise(current, reference, before))
 }
@@ -690,6 +692,14 @@ mod tests {
         for nothing in [Learned::default(), trained] {
             assert!(read.drift(&nothing).is_none() && nothing.drift(&read).is_none());
             assert!(nothing.drift(&nothing).is_none());
+        }
+    }
+
+    #[test]
+    fn where_nothing_vanished_the_vanished_mass_is_a_positive_zero() {
+        for found in [drifted(&[("a", 2), ("b", 2)], &[("a", 3), ("b", 1)]), drifted(&[("a", 4)], &[("a", 4)])] {
+            let vanished = found.measures["vanished_mass"];
+            assert!(vanished == 0.0 && vanished.is_sign_positive(), "vanished_mass is {vanished:?}");
         }
     }
 }
