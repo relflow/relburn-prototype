@@ -24,7 +24,7 @@ def run(*arguments):
     """Run the installed program and return its status, stdout and stderr."""
     assert PROGRAM, "the package must install its relflow program"
     done = subprocess.run(
-        [PROGRAM, *map(str, arguments)], cwd=HERE, capture_output=True, text=True, timeout=120, check=False
+        [PROGRAM, *map(str, arguments)], cwd=HERE, capture_output=True, encoding="utf-8", timeout=120, check=False
     )
     return done.returncode, done.stdout, done.stderr
 
@@ -68,7 +68,7 @@ def test_inspect_shows_a_saved_model(saved, model):
         [sys.executable, "-m", "relflow", "inspect", str(saved)],
         cwd=HERE,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
     )
     assert done.stdout == out, "the module is the same program"
