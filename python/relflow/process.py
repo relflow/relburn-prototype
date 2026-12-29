@@ -103,28 +103,44 @@ def restore(reference: dict[str, Any], stage: str) -> Processor:
     return found.partial(**reference["bound"])
 
 
-def decorator(stage: Literal["preprocess", "postprocess"]) -> Callable[..., Any]:
-    def decorate(function: Any = None, *, fields: Sequence[str] | None = None) -> Any:
-        if function is None:
-            return lambda function: Processor(function, stage, fields)
-        return Processor(function, stage, fields)
-
-    return decorate
+def decorate(function: Any, stage: Literal["preprocess", "postprocess"], fields: Sequence[str] | None = None) -> Any:
+    """The processor a decorated function becomes, or what makes one, where the decorator was called first."""
+    if function is None:
+        return lambda function: Processor(function, stage, fields)
+    return Processor(function, stage, fields)
 
 
-preprocess = decorator("preprocess")
-preprocess.__doc__ = """Decorate a function that prepares rows before the model reads them.
+def preprocess(function: Any = None, *, fields: Sequence[str] | None = None) -> Any:
+    """Decorate a function that prepares rows before the model reads them.
 
-It takes a ``polars.DataFrame``, or a ``pyarrow.Table`` if its first parameter is annotated so, and returns
-either. It runs on a chunk of rows at a time, so it must not depend on rows it does not see. Name the columns
-it needs in ``fields`` to keep reading only those.
-"""
-postprocess = decorator("postprocess")
-postprocess.__doc__ = """Decorate a function that turns predictions into what callers want.
+    It takes a ``polars.DataFrame``, or a ``pyarrow.Table`` if its first parameter is annotated so, and returns
+    either. It runs on a chunk of rows at a time, so it must not depend on rows it does not see. Its other parameters
+    are settings, which ``partial`` binds::
 
-It takes a ``polars.DataFrame`` of retained columns and predictions, or a ``pyarrow.Table`` if its first
-parameter is annotated so, and returns one row for every row it got.
-"""
+        @rf.preprocess
+        def ages(frame, year: int = 2026):
+            return frame.with_columns(age=year - pl.col("born"))
+
+        model = Customer(preprocess=ages.partial(year=2027))
+
+    Args:
+        function: The function.
+        fields: The columns it needs, to keep reading only those. All of them if left out.
+    """
+    return decorate(function, "preprocess", fields)
+
+
+def postprocess(function: Any = None) -> Any:
+    """Decorate a function that turns predictions into what callers want.
+
+    It takes a ``polars.DataFrame`` of retained columns and predictions, or a ``pyarrow.Table`` if its first
+    parameter is annotated so, and returns one row for every row it got::
+
+        @rf.postprocess
+        def verdict(frame, above: float = 0.5):
+            return frame.with_columns(leaves=pl.col("churn").struct.field("probability") > above)
+    """
+    return decorate(function, "postprocess")
 
 
 def settle(processors: Processor | Iterable[Processor], stage: str) -> tuple[Processor, ...]:

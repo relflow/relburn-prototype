@@ -33,13 +33,18 @@ Decoder, Training = settings.Decoder, settings.Training
 
 @dataclass(frozen=True, kw_only=True)
 class Preset:
-    """Defaults for a whole model."""
+    """Defaults for a whole model. A setting that a model, a branch or ``fit`` is given wins over them."""
 
     width: int = 128
+    """Width of every token."""
     root: Shape = dataclasses.field(default_factory=Shape)
+    """How the model's own record computes."""
     branch: Shape = dataclasses.field(default_factory=Shape)
+    """How each branch computes."""
     decoder: Decoder = dataclasses.field(default_factory=Decoder)
+    """How the decoders of targets compute."""
     training: Training = dataclasses.field(default_factory=Training)
+    """How ``fit`` trains."""
 
     def __post_init__(self) -> None:
         check("branch", "Preset", width=self.width)
@@ -70,6 +75,7 @@ def register(name: str, preset: Preset) -> None:
 
 
 def names() -> list[str]:
+    """The presets there are, by name."""
     return sorted(PRESETS)
 
 

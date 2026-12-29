@@ -55,8 +55,10 @@ KINDS: dict[str, type[Reconstruct | Forecast | Contrast]] = {
     "contrast": Contrast,
 }
 
-reconstruct, forecast, contrast = Reconstruct, Forecast, Contrast
-"""What ``rf`` calls them."""
+# What ``rf`` calls them.
+reconstruct = Reconstruct
+forecast = Forecast
+contrast = Contrast
 
 
 def policy(
