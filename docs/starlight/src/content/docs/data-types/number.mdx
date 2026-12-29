@@ -1,0 +1,160 @@
+---
+title: Number
+description: Represent numeric measurements and predict values in their original units.
+---
+
+import TypeChoice from '../../../components/TypeChoice.astro';
+import DataTypePage from '../../../components/DataTypePage.astro';
+import LeafEvidence from '../../../components/LeafEvidence.astro';
+import ValueTree from '../../../components/ValueTree.astro';
+import { outputs } from '../../../data/data-types/predictions';
+
+Use `rf.Number` for a measurement whose magnitude matters: an amount, count,
+distance, or elapsed time. It learns from the supplied numbers and manages its
+own numeric normalization.
+
+<TypeChoice group="numeric" />
+
+<DataTypePage name="Number">
+
+## Input values
+
+The `Number` leaf accepts integer or floating-point typed data.
+Supply numeric scalars such as `29.95`, `4`, or `-2.5`. Zero is a value;
+`None` has a special [`state`](/concepts/data-types/#state-vs-content)
+representation, and is never regressed against. Keep units consistent
+within a field.
+
+Source values, statistics, and numeric readouts retain float64 precision on
+CPU and CUDA; MPS uses float32. Special cases are handled as follows:
+
+- None takes the `null` state, so it is not embedded or penalized as a valued number.
+- A floating-point NaN takes the `other` state, so it is not embedded or penalized as a valued number.
+- Infinite values remain `valued`; the numeric embedding bounds their representation, and numeric reconstruction excludes them.
+- Integers beyond ±2^53 are rejected because float64 cannot preserve every integer there. Use [Hash](/data-types/hash/) for large identifiers.
+
+## Standardization and processor pipelines
+
+Numbers are encoded through two channels:
+
+1. A normalized representation of the value
+2. A normalized representation of the signed-log-scaled value
+
+Each channel maintains its own online mean and variance from finite training
+values. Validation, test, and prediction reuse those learned statistics.
+The signed log is `sign(x) × log(1 + abs(x))`; you do not need to select a
+log transform in a separate preprocessing pipeline.
+
+Each normalized representation is encoded through sine and cosine Fourier
+features. A learned projection combines them with the field’s state embedding,
+while scalar channels retain access to magnitude. `n_bands` and `offset`
+set the base-two frequency exponents from `-n_bands` through `offset`,
+inclusive, before multiplication by π. Unsafe Fourier inputs are clamped
+to keep the embedding finite. Training jitter perturbs inputs while retaining
+pristine reconstruction targets. `jitter=0.05` moves each training value by up
+to 0.05 standard-normal units of rank through the field's learned training
+distribution, so a value moves equally far in rank whatever the field's shape.
+On a roughly normal field this equals noise of 0.05 standard deviations. On a
+skewed field, or one with outliers or placeholder values, the noise stays
+proportionate to each value's neighborhood, repeated values such as a block of
+zeros stay put, and values never leave the observed range. Jitter starts once
+the field has seen 64 training values.
+
+## How is this leaf trained?
+
+Content loss uses only finite, valued reconstruction targets. By default,
+`objective="mae"` combines absolute error in standardized signed-log units
+with a bounded source-unit absolute-error term, scaled by the raw
+training spread. `objective="mse"` and `"huber"` instead penalize errors in
+the original value space, standardized by its training scale. All error metrics
+are given in the original source units, as provided to the model.
+
+### Predictions
+
+A numeric prediction returns in the same units as its training labels. For a numeric
+field named `delivery_days`, `predictions.delivery_days.content` contains the
+predicted number of days. The higher-order `predictions.delivery_days` result also
+carries the field's state and whether it was inferred. A representation of this JSON
+structure is given below.
+
+<ValueTree
+  id="number-predictions"
+  {...outputs.number}
+  predictions
+  heading="Illustrative prediction output"
+  label="Number prediction output"
+/>
+
+## Leaf-specific parameters
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `objective` | `"mae"` | Choose `"mae"`, `"mse"`, or `"huber"` for numeric reconstruction. |
+| `alpha` | `None` | Use cumulative normalization statistics, or a value between 0 and 1 for exponential training updates. |
+| `jitter` | `0.0` | Move each training input by up to this many standard-normal units of rank; reconstruction targets stay pristine. |
+| `n_bands` | `8` | Set the lower base-two Fourier exponent; must be positive. |
+| `offset` | `4` | Set the upper base-two Fourier exponent; must be positive. |
+| `hurdle` | `None` | Read a sentinel value, or a tuple of them, as missing; see [Hurdle](/advanced/hurdle/). |
+
+### Request methods
+
+Inspect the training normalization of a Number field.
+
+| Method | Returns | Purpose |
+| --- | --- | --- |
+| `normalization(model, address)` | Dictionary snapshot | Inspect the field's source-unit normalization statistics. |
+
+For a trained model with a Number field at `/order_total`:
+
+```python
+statistics: dict[str, float | int | None] = rf.Number.normalization(
+    model, "/order_total"
+)
+```
+
+The returned dictionary contains `mean`, `variance`, `std`, `count`, and
+`alpha`. `std` is the standardizing scale, including a small numerical floor.
+With cumulative statistics, `count` is the observation count and `alpha` is
+`None`. With exponential updates, `count` is `None` and `alpha` reports the
+configured update rate. The method returns a snapshot, so editing the
+dictionary does not change the model.
+
+## Errors raised
+
+| When | Failure | What to check |
+| --- | --- | --- |
+| A list or record supplied as one numeric value | `ValueError`: Number expects scalar Arrow values. | Use a branch for repeated records or Vector for fixed-width coordinates. |
+| An integer outside ±2^53 | `ValueError`: float64 cannot represent the integer exactly. | Use Hash for identifiers, or rescale an actual measurement before encoding. |
+| Invalid `alpha`, Fourier extent, or objective | Configuration validation rejects the option. | Keep `alpha` unset or in `(0, 1)`, Fourier extents positive, and select a listed objective. |
+
+### Footguns
+
+- **Using a learned sum as exact bookkeeping.** The retained six-number
+  experiment learned an approximation with nonzero error; it did not establish
+  exact addition. Compute balances and other exact arithmetic in preprocessing.
+  [P039: six-number sum](/evidence/#P039)
+- **Replacing missing measurements with zero.** This merges two distinct inputs.
+  In the controlled null-versus-zero task, filling nulls removed the only useful
+  signal. Preserve nulls when absence carries meaning.
+  [P038: null-versus-zero controls](/evidence/#P038)
+- **Sending integers beyond ±2^53.** Number rejects these values because its
+  float64 representation cannot preserve every integer there. Use Hash for
+  identifiers; keep exact large-integer arithmetic in your data preparation.
+  [Precision-boundary test](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/test_number.py#L757-L760)
+- **Choosing a numeric representation from one average score.** In P079's
+  generated heavy-tail task, error relative to the known optimum was higher in
+  the tail than in the bulk, and changed with the training budget. Check your
+  important value ranges separately, using errors in their original units.
+  [P079: bulk, tail, and budget comparisons](/evidence/#P079)
+
+## Relevant evidence
+
+<LeafEvidence type="Number" />
+
+### Related types
+
+- [Quantile](/data-types/quantile/) represents a scalar by its position within the training distribution.
+- [Ordinal](/data-types/ordinal/) represents ordered labels or integer ranks.
+- [Duration](/data-types/duration/) derives a numeric elapsed value from timestamps.
+
+</DataTypePage>
