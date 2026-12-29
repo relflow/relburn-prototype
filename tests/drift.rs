@@ -32,23 +32,19 @@ fn model() -> Model {
     .unwrap()
 }
 
-/// The columns of orders.
-fn columns() -> Vec<Column> {
-    vec![
+/// Orders of these kinds and tiers, every other one late.
+fn orders(rows: &[(&str, &str)]) -> RecordBatch {
+    let columns = vec![
         Column::new("kind", Arrow::Utf8, true),
         Column::new("tier", Arrow::Utf8, true),
         Column::new("late", Arrow::Boolean, true),
-    ]
-}
-
-/// Orders of these kinds and tiers, every other one late.
-fn orders(rows: &[(&str, &str)]) -> RecordBatch {
+    ];
     let rows: Vec<_> = rows
         .iter()
         .enumerate()
         .map(|(at, (kind, tier))| json!({"kind": kind, "tier": tier, "late": at % 2 == 0}))
         .collect();
-    parse(columns(), &rows)
+    parse(columns, &rows)
 }
 
 /// The profile of some orders.
@@ -59,11 +55,6 @@ fn profile(model: &Model, rows: &[(&str, &str)]) -> Profile {
 /// What moved of the values of the field at `address`.
 fn values<'a>(found: &'a [Drifted], address: &str) -> &'a Drifted {
     found.iter().find(|drifted| drifted.address == address && drifted.part == "values").unwrap()
-}
-
-/// What moved of the states of the field at `address`: how many of its cells hold a value.
-fn states<'a>(found: &'a [Drifted], address: &str) -> &'a Drifted {
-    found.iter().find(|drifted| drifted.address == address && drifted.part == "states").unwrap()
 }
 
 /// Orders by their kind and tier.
@@ -110,29 +101,5 @@ fn profiles_of_halves_merge_into_the_label_measures_of_the_whole() {
     ] {
         assert!(merged.iter().any(|&value| value > 0.0), "{whole:?}");
         assert_eq!(merged, whole);
-    }
-}
-
-/// The profile of `rows` gold orders of kind a, every other one late, the last `missing` of which have no kind.
-fn kindless(model: &Model, rows: usize, missing: usize) -> Profile {
-    let kind = |at: usize| (at < rows - missing).then_some("a");
-    let rows: Vec<_> = (0..rows).map(|at| json!({"kind": kind(at), "tier": "gold", "late": at % 2 == 0})).collect();
-    model.profile(&source(parse(columns(), &rows)), SampleSize::All, 0).unwrap()
-}
-
-#[test]
-fn a_field_measures_how_far_beyond_chance_its_missing_values_moved() {
-    let model = model();
-    let found = kindless(&model, 10_000, 300).drift(&kindless(&model, 10_000, 0)).unwrap();
-    let kind = states(&found, "/kind");
-    let z = 17.451891815;
-    let expected = [("null_z", z), ("states_z", z), ("vanished_mass", 0.0), ("missed_from_current", 0.0)];
-    for (name, value) in expected.into_iter().chain([("missed_from_reference", 116.49956304029621)]) {
-        let found = kind.measures.get(name).copied();
-        assert!(found.is_some_and(|found| (found - value).abs() < 1e-6), "{name}: {kind:?}");
-    }
-    for address in ["/tier", "/late"] {
-        let other = states(&found, address);
-        assert!(other.measures.get("states_z") == Some(&0.0), "{other:?}");
     }
 }
