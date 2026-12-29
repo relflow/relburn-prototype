@@ -33,13 +33,12 @@ export const runtime: Concept = {
           code: `import relflow as rf
 
 # Use the ${scenario.modelClass} class schema shown below.
-if __name__ == "__main__":
-    model = ${scenario.modelClass}(preset="small")
-    model.fit("${scenario.id}/train.parquet", preset="small")
+model = ${scenario.modelClass}(preset="small")
+model.fit("${scenario.id}/train.parquet", preset="small")
 
-    validation_metrics = model.validate("${scenario.id}/validation.parquet")
-    test_metrics = model.test("${scenario.id}/test.parquet")
-    results = model.predict("${scenario.id}/requests.parquet")`,
+validation_metrics = model.validate("${scenario.id}/validation.parquet")
+test_metrics = model.test("${scenario.id}/test.parquet")
+results = model.predict("${scenario.id}/requests.parquet")`,
           note: 'The paths name application-prepared files; each row keeps its related records together. predict returns its rows as one Polars DataFrame.',
         },
         ...illustration.blocks.filter((block) => block.kind === 'prediction'),

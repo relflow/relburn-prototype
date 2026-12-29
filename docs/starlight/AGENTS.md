@@ -93,7 +93,6 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   and examples. It composes Data, Model, and Schema using one dataset and its
   matching class schema. `DataExplorer.astro` remains the internal diagram
   renderer; do not embed a standalone source diagram in authored pages.
-  Explicit custom `leaves` map leaf type names to their descriptions.
   Supply a page-unique `id` and an authored `Dataset` from
   `src/lib/datasets/types.ts`; the renderer does not infer a schema from sample values.
   Keep column descriptions, source types, nested record boundaries, and historical

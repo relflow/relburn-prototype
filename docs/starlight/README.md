@@ -149,7 +149,7 @@ the repeated teaching patterns; their typed inputs own the relevant contracts.
 | Follow a concept across use cases | `ConceptPage` | A `Concept` with six focused examples, principles, and related guides. |
 | Explain how a concept fits together | `ConceptSummary` | Its ID, principles, takeaway, and related links, without a use-case explorer. |
 | Follow records through the pipeline | `DataFlow` | One workspace and a connected vertical stage rail; six canonical cases and prediction/training paths. Views live in `src/data/concepts/data-flow.ts`; stage order and representation handoffs live in `src/lib/data-flow/types.ts`. |
-| Understand data and its model | `DataViews` | A page-unique ID, an authored `Dataset`, and its matching class schema; optional descriptions for custom leaves. |
+| Understand data and its model | `DataViews` | A page-unique ID, an authored `Dataset`, and its matching class schema. |
 | Compare source records with model structure | `FeaturelessExamples` | The six canonical source datasets and shared class schemas; an optional page-specific ID prefix. |
 | Switch among data, model structure, and schema | `ErdToggle` | A page-unique ID, `data` / `model` slots, and a `schema` slot. |
 | Compare model and data structure | `ModelDiagram` | A page-unique ID and canonical class schema, rendered as an ERD through `DataExplorer`. |

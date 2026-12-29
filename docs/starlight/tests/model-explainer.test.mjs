@@ -5,7 +5,7 @@ import { explainerCases, explainerByCase } from '../src/data/model-explainer.ts'
 import { scenarios } from '../src/data/concepts/scenarios.ts';
 import { flatten, parseSchema, projectSchema } from '../src/lib/model-explainer/schema.ts';
 import { layout } from '../src/lib/datasets/types.ts';
-import { bearingSchema, repeatPurchaseSchema } from '../src/data/schema-examples.ts';
+import { repeatPurchaseSchema } from '../src/data/schema-examples.ts';
 
 const originals = JSON.parse(
   readFileSync(new URL('../src/data/use-cases.json', import.meta.url), 'utf8'),
@@ -187,8 +187,7 @@ class Example(rf.Model):
     result = rf.Boolean(predict=True)
 
 
-if __name__ == "__main__":
-    model = Example(preset="small")`;
+model = Example(preset="small")`;
   const parsed = parseSchema(source);
   assert.deepEqual(
     flatten(parsed.nodes)
@@ -224,15 +223,6 @@ test('declaration-only schemas render without constructing a model', () => {
       .map((node) => node.path),
     ['/returns_in_30d'],
   );
-});
-
-test('custom leaf names require explicit declarations and remain distinct from branches', () => {
-  assert.throws(() => parseSchema(bearingSchema), /schema line/);
-  const parsed = parseSchema(bearingSchema, { leaves: ['Bearing'] });
-  assert.equal(parsed.nodes[0].type, 'Bearing');
-  assert.equal(parsed.nodes[0].kind, 'field');
-  assert.equal(parsed.nodes[0].target, false);
-  assert.equal(parsed.nodes.at(-1).target, true);
 });
 
 test('all retained leaf example schemas can supply the shared model view', async () => {

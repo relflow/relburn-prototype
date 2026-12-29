@@ -65,14 +65,9 @@ function statements(source: string): [number, string][] {
 }
 
 /** Parse only the explicit class declarations used by the authored showcase. */
-export function parseSchema(
-  source: string,
-  options: { leaves?: readonly string[] } = {},
-): ParsedSchema {
-  const optionsLeaves = new Set(options.leaves);
+export function parseSchema(source: string): ParsedSchema {
   const classes: ClassDeclaration[] = [];
   let current: ClassDeclaration | undefined;
-  let guarded = false;
   let constructed = '';
   let imported = false;
   for (const [index, line] of statements(source)) {
@@ -83,15 +78,8 @@ export function parseSchema(
       imported = true;
       continue;
     }
-    const external = /^from [\w.]+ import ([\w, ]+)$/.exec(line);
-    if (
-      external &&
-      !classes.length &&
-      external[1].split(',').every((name) => options.leaves?.includes(name.trim()))
-    )
-      continue;
     const declaration = /^class ([A-Za-z_]\w*)\(rf\.(Model|Branch)\):$/.exec(line);
-    if (declaration && !guarded) {
+    if (declaration && !constructed) {
       current = {
         name: declaration[1],
         kind: declaration[2] as 'Model' | 'Branch',
@@ -103,14 +91,10 @@ export function parseSchema(
       classes.push(current);
       continue;
     }
-    if (/^if __name__ == ["']__main__["']:$/.test(line) && !guarded) {
-      guarded = true;
-      current = undefined;
-      continue;
-    }
-    const construction = /^    model = ([A-Za-z_]\w*)\(preset=["']small["']\)$/.exec(line);
-    if (guarded && construction && !constructed) {
+    const construction = /^model = ([A-Za-z_]\w*)\(preset=["']small["']\)$/.exec(line);
+    if (construction && !constructed) {
       constructed = construction[1];
+      current = undefined;
       continue;
     }
     const docstring = /^    """([^\n]*?)"""$/.exec(line);
@@ -130,9 +114,9 @@ export function parseSchema(
     );
   }
   const roots = classes.filter((item) => item.kind === 'Model');
-  if (!imported || roots.length !== 1 || (guarded && constructed !== roots[0]?.name))
+  if (!imported || roots.length !== 1 || (constructed && constructed !== roots[0]?.name))
     throw new Error(
-      'Schema needs one Model class; an optional main guard must construct that class with the small preset.',
+      'Schema needs one Model class; an optional last line must construct that class with the small preset.',
     );
   for (const item of classes) {
     if (!item.docstring || !item.fields.length)
@@ -161,7 +145,7 @@ export function parseSchema(
           );
       }
       const path = `${prefix}/${name}`;
-      if (namespace || (!definitions.has(type) && optionsLeaves.has(type))) {
+      if (namespace) {
         if (['Model', 'Branch', 'Struct'].includes(type))
           throw new Error(`Schema field ${path} needs a declared Branch class.`);
         const target = [...options.matchAll(/\bpredict\s*=\s*True\b/g)].some((match) =>
@@ -247,6 +231,6 @@ export function projectSchema(
     blocks.push(body.join('\n'));
     firstLine += body.length + 2;
   }
-  const guard = `if __name__ == "__main__":\n    model = ${parsed.modelClass}(preset="small")`;
-  return { schema: ['import relflow as rf', ...blocks, guard].join('\n\n\n'), lines };
+  const construction = `model = ${parsed.modelClass}(preset="small")`;
+  return { schema: ['import relflow as rf', ...blocks, construction].join('\n\n\n'), lines };
 }
