@@ -1,0 +1,4982 @@
+{
+ "schema": 1,
+ "version": "0.8.0rc1",
+ "revision": "f0f7cc30aaea44f17aec969a298c8a99c3bf0ef1",
+ "report": {},
+ "results": {
+  "P001": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 3609,
+   "seeds": [
+    3609
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446022+00:00",
+   "duration_seconds": 46.065,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained before training": true,
+    "variance explained on new bags": true,
+    "variance explained on bags of seven to ten": true,
+    "movement of bags read backwards (standard deviations)": true,
+    "distance of bags held twice from double (standard deviations)": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained before training": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       0.09014789570097337
+      ],
+      "value": 0.09014789570097337
+     },
+     "variance explained on new bags": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       0.999058973611631
+      ],
+      "value": 0.999058973611631
+     },
+     "variance explained on bags of seven to ten": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       0.9965751840799149
+      ],
+      "value": 0.9965751840799149
+     },
+     "movement of bags read backwards (standard deviations)": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.000978408639897692
+      ],
+      "value": 0.000978408639897692
+     },
+     "distance of bags held twice from double (standard deviations)": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       0.07446801345453875
+      ],
+      "value": 0.07446801345453875
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "6d159610cbe115e1364e022e31159bd2d827f1c2785800c2538e7168a6cf7471",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P003": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 3600,
+   "seeds": [
+    3600
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446310+00:00",
+   "duration_seconds": 4.829,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained before training": true,
+    "variance explained on new bags": true,
+    "movement of bags read backwards": true,
+    "movement of bags held twice": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained before training": {
+      "limit": 0.8,
+      "sign": "<",
+      "every": [
+       -0.006223047690557593
+      ],
+      "value": -0.006223047690557593
+     },
+     "variance explained on new bags": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9989600249679839
+      ],
+      "value": 0.9989600249679839
+     },
+     "movement of bags read backwards": {
+      "limit": 1e-05,
+      "sign": "<",
+      "every": [
+       4.665896197043503e-08
+      ],
+      "value": 4.665896197043503e-08
+     },
+     "movement of bags held twice": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0017707620466597706
+      ],
+      "value": 0.0017707620466597706
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "9bd4b0eeb9ca27580a6f4abb3e43c5ee89c2b4be0f45c6414691be2bd9b6caf4",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P004": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 3605,
+   "seeds": [
+    3605
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446161+00:00",
+   "duration_seconds": 10.802,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained before training": true,
+    "variance explained on new bags": true,
+    "variance explained on bags of seven to ten": true,
+    "distance of doubled bags from double (standard deviations)": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained before training": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       0.2017417663843022
+      ],
+      "value": 0.2017417663843022
+     },
+     "variance explained on new bags": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9998868749486295
+      ],
+      "value": 0.9998868749486295
+     },
+     "variance explained on bags of seven to ten": {
+      "limit": 0.6,
+      "sign": ">",
+      "every": [
+       0.9326553835933937
+      ],
+      "value": 0.9326553835933937
+     },
+     "distance of doubled bags from double (standard deviations)": {
+      "limit": 0.4,
+      "sign": "<",
+      "every": [
+       0.23794936355492688
+      ],
+      "value": 0.23794936355492688
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "94adc7e1275404b213d41361fa2ec2a324c66d10ed0d0efdb8adcd91149f5f1d",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P007": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 3504,
+   "seeds": [
+    3504
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446282+00:00",
+   "duration_seconds": 39.846,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained before training": true,
+    "variance explained on new lists": true,
+    "gap between two spreads around one center": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained before training": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       -0.3965166074790851
+      ],
+      "value": -0.3965166074790851
+     },
+     "variance explained on new lists": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       0.989166979876859
+      ],
+      "value": 0.989166979876859
+     },
+     "gap between two spreads around one center": {
+      "limit": 0.65,
+      "sign": ">",
+      "every": [
+       1.0435752110092957
+      ],
+      "value": 1.0435752110092957
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "edfe8fcf1c8aebff77271eeaefce3e53b44ec9c181436f5b5066ca9488afebe6",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P013": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 3309,
+   "seeds": [
+    3309
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446329+00:00",
+   "duration_seconds": 11.574,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance of the totals explained before training": true,
+    "variance of the totals explained": true,
+    "variance of the averages explained": true,
+    "furthest miss on one and six copies of 0.75": true
+   },
+   "metrics": {
+    "checks": {
+     "variance of the totals explained before training": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       -0.09965352181016285
+      ],
+      "value": -0.09965352181016285
+     },
+     "variance of the totals explained": {
+      "limit": 0.88,
+      "sign": ">",
+      "every": [
+       0.9946120680857541
+      ],
+      "value": 0.9946120680857541
+     },
+     "variance of the averages explained": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9998813668254574
+      ],
+      "value": 0.9998813668254574
+     },
+     "furthest miss on one and six copies of 0.75": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       0.4460666158057105
+      ],
+      "value": 0.4460666158057105
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "19c34a17b1412dfbd385e6c797a47c19fd23dd163f72e703072e66ebb4399810",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P014": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 3304,
+   "seeds": [
+    3304
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446397+00:00",
+   "duration_seconds": 43.032,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained on new lists": true,
+    "variance explained once the weights are handed round": true,
+    "movement of lists read backwards (standard deviations)": true,
+    "distance from 0.75 times with weights 0.75 times (standard deviations)": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained on new lists": {
+      "limit": 0.91,
+      "sign": ">",
+      "every": [
+       0.9977067621520163
+      ],
+      "value": 0.9977067621520163
+     },
+     "variance explained once the weights are handed round": {
+      "limit": 0.8,
+      "sign": "<",
+      "every": [
+       0.614613141691126
+      ],
+      "value": 0.614613141691126
+     },
+     "movement of lists read backwards (standard deviations)": {
+      "limit": 0.08,
+      "sign": "<",
+      "every": [
+       0.003054590007614622
+      ],
+      "value": 0.003054590007614622
+     },
+     "distance from 0.75 times with weights 0.75 times (standard deviations)": {
+      "limit": 0.12,
+      "sign": "<",
+      "every": [
+       0.006059846961632334
+      ],
+      "value": 0.006059846961632334
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "463e664d2e7e03e3f43b30a3b6a60219fbe414f8035c1bbab10866d665d163e0",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P016": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 3313,
+   "seeds": [
+    3313
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446418+00:00",
+   "duration_seconds": 49.005,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained on new lists": true,
+    "variance explained once the weights are handed round": true,
+    "movement with every weight 0.75 times (standard deviations)": true,
+    "movement of lists read backwards (standard deviations)": true,
+    "movement of lists held twice (standard deviations)": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained on new lists": {
+      "limit": 0.84,
+      "sign": ">",
+      "every": [
+       0.9996026926955395
+      ],
+      "value": 0.9996026926955395
+     },
+     "variance explained once the weights are handed round": {
+      "limit": 0.6,
+      "sign": "<",
+      "every": [
+       -0.04875682503584855
+      ],
+      "value": -0.04875682503584855
+     },
+     "movement with every weight 0.75 times (standard deviations)": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.011772557115951796
+      ],
+      "value": 0.011772557115951796
+     },
+     "movement of lists read backwards (standard deviations)": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.006238613291244467
+      ],
+      "value": 0.006238613291244467
+     },
+     "movement of lists held twice (standard deviations)": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.017042320782053377
+      ],
+      "value": 0.017042320782053377
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "b7d0bebf84513f5ee2795086ac3297eeabbb0fb5c505c52f6ded8f010c732b8c",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P017": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 7,
+   "seeds": [
+    7
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446445+00:00",
+   "duration_seconds": 31.818,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "ranking where a field tells": true,
+    "error of the chances where no field tells": true,
+    "error of the chances for new identities": true
+   },
+   "metrics": {
+    "checks": {
+     "ranking where a field tells": {
+      "limit": 0.98,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "error of the chances where no field tells": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.024503394961357117
+      ],
+      "value": 0.024503394961357117
+     },
+     "error of the chances for new identities": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.01892872340977192
+      ],
+      "value": 0.01892872340977192
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "1b05e075fba252da4b74dcb6c6548f330c83a3a237108e7c07f212dfb1865e60",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P021": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 29,
+   "seeds": [
+    29
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446468+00:00",
+   "duration_seconds": 76.379,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "ranking of pairs read through hashes": true,
+    "ranking of pairs read as categories": true
+   },
+   "metrics": {
+    "checks": {
+     "ranking of pairs read through hashes": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       0.9998473595588692
+      ],
+      "value": 0.9998473595588692
+     },
+     "ranking of pairs read as categories": {
+      "limit": 0.6,
+      "sign": "<",
+      "every": [
+       0.5
+      ],
+      "value": 0.5
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "63ff2eae0936eda01f36474d52ebc876c2bc7a3d56df371cc3949614a8555a57",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P022": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 23,
+   "seeds": [
+    23
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446682+00:00",
+   "duration_seconds": 100.524,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained on new contests": true,
+    "variance explained once every payload moves on": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained on new contests": {
+      "limit": 0.88,
+      "sign": ">",
+      "every": [
+       0.9676478332034242
+      ],
+      "value": 0.9676478332034242
+     },
+     "variance explained once every payload moves on": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       -1.001187335449056
+      ],
+      "value": -1.001187335449056
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "3dab4c117d5bcc11ae371205264ade11186fbfceea38a9545d454e31c2d54477",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P024": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 17,
+   "seeds": [
+    17
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446704+00:00",
+   "duration_seconds": 154.977,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error with the IDs in place": true,
+    "error with the IDs exchanged": true
+   },
+   "metrics": {
+    "checks": {
+     "error with the IDs in place": {
+      "limit": 0.25,
+      "sign": "<",
+      "every": [
+       0.02473990442605756
+      ],
+      "value": 0.02473990442605756
+     },
+     "error with the IDs exchanged": {
+      "limit": 0.25,
+      "sign": "<",
+      "every": [
+       0.025863891032171425
+      ],
+      "value": 0.025863891032171425
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "bc6a86690a9dbf4ff4cdf2c8324084b0c3bd4668db9963e491967eff55e7a95c",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P026": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 16,
+   "seeds": [
+    16
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:13.446727+00:00",
+   "duration_seconds": 139.296,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained on new lists": true,
+    "variance explained once labels are dealt out anew": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained on new lists": {
+      "limit": 0.7,
+      "sign": ">",
+      "every": [
+       0.9993990896018258
+      ],
+      "value": 0.9993990896018258
+     },
+     "variance explained once labels are dealt out anew": {
+      "limit": 0.4,
+      "sign": "<",
+      "every": [
+       0.02013987505853665
+      ],
+      "value": 0.02013987505853665
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "2cd0fb563f3b1cb31e103332ad3bf43aa52c8f0a8181f60845a329514129500d",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P030": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 31,
+   "seeds": [
+    31
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:18.470266+00:00",
+   "duration_seconds": 93.731,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "orders without exactly one answer for each item": true,
+    "variance explained on new orders": true,
+    "variance explained of the next item's subtotal": true
+   },
+   "metrics": {
+    "checks": {
+     "orders without exactly one answer for each item": {
+      "limit": 1,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "variance explained on new orders": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9999268064613416
+      ],
+      "value": 0.9999268064613416
+     },
+     "variance explained of the next item's subtotal": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       -1.0092687473622584
+      ],
+      "value": -1.0092687473622584
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "ce57bb7cc8b6069bec21ac7104adf32fb37d5b64b3d8b88edaf6c2b526f12f95",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P031": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 15,
+   "seeds": [
+    15
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:24.441984+00:00",
+   "duration_seconds": 226.473,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained of the worst operation": true,
+    "variance explained with the operation hidden": true,
+    "movement of lists read backwards": true,
+    "spread of a list's four answers with the operation hidden": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained of the worst operation": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       0.9939011724063649
+      ],
+      "value": 0.9939011724063649
+     },
+     "variance explained with the operation hidden": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       -0.13974277304034932
+      ],
+      "value": -0.13974277304034932
+     },
+     "movement of lists read backwards": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0021878608150356265
+      ],
+      "value": 0.0021878608150356265
+     },
+     "spread of a list's four answers with the operation hidden": {
+      "limit": 1e-05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "ccdc17b0e0136cd6b214727acc0b678b765631cdf36b5f91bf99073f13bca9a1",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P038": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 11,
+   "seeds": [
+    11
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:25.214795+00:00",
+   "duration_seconds": 24.205,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy on the readings as they are": true,
+    "accuracy where one state is seven times as common": true,
+    "accuracy with NaN turned into null": true,
+    "accuracy with every reading a zero": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy on the readings as they are": {
+      "limit": 0.98,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "accuracy where one state is seven times as common": {
+      "limit": 0.98,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "accuracy with NaN turned into null": {
+      "limit": 0.72,
+      "sign": "<",
+      "every": [
+       0.6634114583333334
+      ],
+      "value": 0.6634114583333334
+     },
+     "accuracy with every reading a zero": {
+      "limit": 0.38,
+      "sign": "<",
+      "every": [
+       0.3346354166666667
+      ],
+      "value": 0.3346354166666667
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "ca047014d7e6627e2ec9eec39fea72a2ffa68f04d959f39c92075853f90694a4",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P040": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 2601,
+   "seeds": [
+    2601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:45.458479+00:00",
+   "duration_seconds": 26.418,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained without sessions at best": true,
+    "variance explained on new visits": true,
+    "share of the difference between groupings recovered": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained without sessions at best": {
+      "limit": 0.7,
+      "sign": "<",
+      "every": [
+       0.4787855383009225
+      ],
+      "value": 0.4787855383009225
+     },
+     "variance explained on new visits": {
+      "limit": 0.85,
+      "sign": ">",
+      "every": [
+       0.9869417207660304
+      ],
+      "value": 0.9869417207660304
+     },
+     "share of the difference between groupings recovered": {
+      "limit": 0.75,
+      "sign": ">",
+      "every": [
+       0.9652137213427257
+      ],
+      "value": 0.9652137213427257
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "ea4eb784cba3bae2dfce4e2272b2f55b7268192ce2548bd0bc8861a92aca8e84",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P042": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 59,
+   "seeds": [
+    59
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:49.420362+00:00",
+   "duration_seconds": 101.435,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "opening hours from the weekday alone": true,
+    "opening hours from the hour alone": true,
+    "opening hours from the weekday and the hour": true,
+    "the weekday from the day of the year": true,
+    "the weekday with its own part": true,
+    "the month from the day of the year": true,
+    "the month with the week of the month": true
+   },
+   "metrics": {
+    "checks": {
+     "opening hours from the weekday alone": {
+      "limit": 0.82,
+      "sign": "<",
+      "every": [
+       0.7548828125
+      ],
+      "value": 0.7548828125
+     },
+     "opening hours from the hour alone": {
+      "limit": 0.82,
+      "sign": "<",
+      "every": [
+       0.759765625
+      ],
+      "value": 0.759765625
+     },
+     "opening hours from the weekday and the hour": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "the weekday from the day of the year": {
+      "limit": 0.25,
+      "sign": "<",
+      "every": [
+       0.1357421875
+      ],
+      "value": 0.1357421875
+     },
+     "the weekday with its own part": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "the month from the day of the year": {
+      "limit": 0.6,
+      "sign": "<",
+      "every": [
+       0.5
+      ],
+      "value": 0.5
+     },
+     "the month with the week of the month": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "f802c7340b70bcd8721616bd6d9110ee6ce6cd83ccae792475a9dc0e5c67179f",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P044": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 41,
+   "seeds": [
+    41
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:53.485739+00:00",
+   "duration_seconds": 26.738,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy on new days": true,
+    "accuracy with the date of another record": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy on new days": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       0.9832402234636871
+      ],
+      "value": 0.9832402234636871
+     },
+     "accuracy with the date of another record": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       0.06983240223463687
+      ],
+      "value": 0.06983240223463687
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "85d5dfc803220d5f14fe86723a5b75b44306fefc891cf02528c05516eea6602e",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P046": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 4601,
+   "seeds": [
+    4601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:56.672247+00:00",
+   "duration_seconds": 20.243,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained": true,
+    "largest change from describing a field": true,
+    "largest change from adding an inactive field": true,
+    "largest change from deleting it again": true,
+    "largest change from reading another column": true,
+    "largest change from saving and loading": true,
+    "largest change from resetting everything": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9998579074625266
+      ],
+      "value": 0.9998579074625266
+     },
+     "largest change from describing a field": {
+      "limit": 1e-06,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest change from adding an inactive field": {
+      "limit": 1e-06,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest change from deleting it again": {
+      "limit": 1e-06,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest change from reading another column": {
+      "limit": 1e-06,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest change from saving and loading": {
+      "limit": 1e-06,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest change from resetting everything": {
+      "limit": 0.5,
+      "sign": ">",
+      "every": [
+       2.5987990448249376
+      ],
+      "value": 2.5987990448249376
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "de6cdb0e2bac6dadc9768c40cd1b2f396ffca581f9eaef08b3c6a9a5117f6933",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P047": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 4701,
+   "seeds": [
+    4701
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:07:59.706215+00:00",
+   "duration_seconds": 47.553,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "least variance of an old target explained before": true,
+    "largest change of an old answer from adding a target": true,
+    "variance of the new target explained at once": true,
+    "variance of the new target explained after training on": true,
+    "least variance of an old target explained after training on": true
+   },
+   "metrics": {
+    "checks": {
+     "least variance of an old target explained before": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9998841122640181
+      ],
+      "value": 0.9998841122640181
+     },
+     "largest change of an old answer from adding a target": {
+      "limit": 1e-06,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "variance of the new target explained at once": {
+      "limit": 0.36,
+      "sign": "<",
+      "every": [
+       -0.029125299665527127
+      ],
+      "value": -0.029125299665527127
+     },
+     "variance of the new target explained after training on": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9997868071716902
+      ],
+      "value": 0.9997868071716902
+     },
+     "least variance of an old target explained after training on": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9999093204576117
+      ],
+      "value": 0.9999093204576117
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "f8703f8160cc90dcd797e5cda79ab406e35cad05eeead71228fe3a45bf335a16",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P048": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 4801,
+   "seeds": [
+    4801
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:02.645524+00:00",
+   "duration_seconds": 41.547,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance of the target explained before its reset": true,
+    "variance of the reset target explained at once": true,
+    "largest change of the other target from the reset": true,
+    "variance of the reset target explained after training on": true,
+    "variance of the other target explained after training on": true
+   },
+   "metrics": {
+    "checks": {
+     "variance of the target explained before its reset": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9997890463698272
+      ],
+      "value": 0.9997890463698272
+     },
+     "variance of the reset target explained at once": {
+      "limit": 0.36,
+      "sign": "<",
+      "every": [
+       0.1398350256773745
+      ],
+      "value": 0.1398350256773745
+     },
+     "largest change of the other target from the reset": {
+      "limit": 1e-06,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "variance of the reset target explained after training on": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9997292725813149
+      ],
+      "value": 0.9997292725813149
+     },
+     "variance of the other target explained after training on": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9999347464890341
+      ],
+      "value": 0.9999347464890341
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "a67f094563ce0a1806b125c9ff4e56225744acf216897b6d2f752a86d9428904",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P049": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 4901,
+   "seeds": [
+    4901
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:11.877225+00:00",
+   "duration_seconds": 20.931,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error with both inputs": true,
+    "error with b switched off": true,
+    "change from negating b while it is off": true,
+    "error with b switched on again": true,
+    "change from before": true,
+    "change from before in a model from a file": true,
+    "change from b off in a block": true,
+    "change from before once the block has raised": true
+   },
+   "metrics": {
+    "checks": {
+     "error with both inputs": {
+      "limit": 0.25,
+      "sign": "<",
+      "every": [
+       0.01912072928917989
+      ],
+      "value": 0.01912072928917989
+     },
+     "error with b switched off": {
+      "limit": 0.6,
+      "sign": ">",
+      "every": [
+       1.0742069008224528
+      ],
+      "value": 1.0742069008224528
+     },
+     "change from negating b while it is off": {
+      "limit": 1e-09,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "error with b switched on again": {
+      "limit": 0.25,
+      "sign": "<",
+      "every": [
+       0.01912072928917989
+      ],
+      "value": 0.01912072928917989
+     },
+     "change from before": {
+      "limit": 1e-09,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "change from before in a model from a file": {
+      "limit": 1e-09,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "change from b off in a block": {
+      "limit": 1e-09,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "change from before once the block has raised": {
+      "limit": 1e-09,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "2a0ffd84152346d92e45ce1669aae2aaeb4064d3e60274e5283f45e1bef8d7da",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P050": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 5001,
+   "seeds": [
+    5001
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:16.915721+00:00",
+   "duration_seconds": 39.35,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error with both inputs": true,
+    "error once an input is deleted": true,
+    "error after training on without it": true,
+    "error of the best without it": true,
+    "error after training on as a multiple of the best": true,
+    "error with the input back and nothing learned of it": true
+   },
+   "metrics": {
+    "checks": {
+     "error with both inputs": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.012695206606016191
+      ],
+      "value": 0.012695206606016191
+     },
+     "error once an input is deleted": {
+      "limit": 0.25,
+      "sign": ">",
+      "every": [
+       0.34347654067908706
+      ],
+      "value": 0.34347654067908706
+     },
+     "error after training on without it": {
+      "limit": 0.25,
+      "sign": "<",
+      "every": [
+       0.2326697779056119
+      ],
+      "value": 0.2326697779056119
+     },
+     "error of the best without it": {
+      "limit": 0.2,
+      "sign": ">",
+      "every": [
+       0.22865652443972231
+      ],
+      "value": 0.22865652443972231
+     },
+     "error after training on as a multiple of the best": {
+      "limit": 1.05,
+      "sign": "<",
+      "every": [
+       1.0175514496064493
+      ],
+      "value": 1.0175514496064493
+     },
+     "error with the input back and nothing learned of it": {
+      "limit": 0.2,
+      "sign": ">",
+      "every": [
+       0.2863791002088803
+      ],
+      "value": 0.2863791002088803
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "b9e88bbf9a2c4d4a3ff4f12183a02b02b43e165c47235a8397be68097d76ac82",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P051": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 5101,
+   "seeds": [
+    5101
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:20.224578+00:00",
+   "duration_seconds": 26.031,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance of y explained from x": true,
+    "variance of x explained from y": true,
+    "variance of the target explained": true,
+    "variance of y explained with both hidden": true,
+    "largest change from wild values in hidden cells": true
+   },
+   "metrics": {
+    "checks": {
+     "variance of y explained from x": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9994537369211437
+      ],
+      "value": 0.9994537369211437
+     },
+     "variance of x explained from y": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9996043349740868
+      ],
+      "value": 0.9996043349740868
+     },
+     "variance of the target explained": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9998119996267905
+      ],
+      "value": 0.9998119996267905
+     },
+     "variance of y explained with both hidden": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       0.0004327375657088295
+      ],
+      "value": 0.0004327375657088295
+     },
+     "largest change from wild values in hidden cells": {
+      "limit": 1e-05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "c6d6a2b4e71cd2db388f6b5f22e7fb7f10c6a8585e8e952b67947a302fd009e7",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P053": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 5301,
+   "seeds": [
+    5301
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:30.039302+00:00",
+   "duration_seconds": 29.626,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error with its history": true,
+    "error without a history": true,
+    "distance from the offset without a history": true,
+    "error with the history of another record": true
+   },
+   "metrics": {
+    "checks": {
+     "error with its history": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       0.03699287910747361
+      ],
+      "value": 0.03699287910747361
+     },
+     "error without a history": {
+      "limit": 0.75,
+      "sign": "<",
+      "every": [
+       0.7132636640450802
+      ],
+      "value": 0.7132636640450802
+     },
+     "distance from the offset without a history": {
+      "limit": 0.15,
+      "sign": "<",
+      "every": [
+       0.04493119140828488
+      ],
+      "value": 0.04493119140828488
+     },
+     "error with the history of another record": {
+      "limit": 0.85,
+      "sign": ">",
+      "every": [
+       0.9926661033878958
+      ],
+      "value": 0.9926661033878958
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "41bac5c84cabd1127021118dada53a11cf9a4c2ec4d1ea012702f2b18e9e4df0",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P055": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 5501,
+   "seeds": [
+    5501
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:32.808931+00:00",
+   "duration_seconds": 14.696,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error with a code it knows": true,
+    "error without a code": true,
+    "error with a new code against 2x": true,
+    "change from spelling a new code otherwise": true,
+    "distance of a new code from no code": true
+   },
+   "metrics": {
+    "checks": {
+     "error with a code it knows": {
+      "limit": 0.25,
+      "sign": "<",
+      "every": [
+       0.038728207899847135
+      ],
+      "value": 0.038728207899847135
+     },
+     "error without a code": {
+      "limit": 0.25,
+      "sign": "<",
+      "every": [
+       0.06576726171658354
+      ],
+      "value": 0.06576726171658354
+     },
+     "error with a new code against 2x": {
+      "limit": 0.25,
+      "sign": "<",
+      "every": [
+       0.03722792882601311
+      ],
+      "value": 0.03722792882601311
+     },
+     "change from spelling a new code otherwise": {
+      "limit": 1e-05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "distance of a new code from no code": {
+      "limit": 2.0,
+      "sign": ">",
+      "every": [
+       3.059018503450305
+      ],
+      "value": 3.059018503450305
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "00669ec34da2e148f9756d764c0b4d82dcb3829178ae0fa8c6eab03f53beeb1b",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P056": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 5601,
+   "seeds": [
+    5601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:44.193772+00:00",
+   "duration_seconds": 10.217,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy on the labels it knows": true,
+    "accuracy on all labels": true,
+    "how sure it is of labels it does not know": true,
+    "coverage that validate measures": true,
+    "distance of validate's accuracy.all from this one": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy on the labels it knows": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "accuracy on all labels": {
+      "limit": 0.51,
+      "sign": "<",
+      "every": [
+       0.5
+      ],
+      "value": 0.5
+     },
+     "how sure it is of labels it does not know": {
+      "limit": 0.8,
+      "sign": ">",
+      "every": [
+       0.9999994438840076
+      ],
+      "value": 0.9999994438840076
+     },
+     "coverage that validate measures": {
+      "limit": 0.51,
+      "sign": "<",
+      "every": [
+       0.5
+      ],
+      "value": 0.5
+     },
+     "distance of validate's accuracy.all from this one": {
+      "limit": 1e-06,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "50121fe26b03b3049dec6a429653bfd9008d8cb8a188055ec22293e91fc679ed",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P058": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 5801,
+   "seeds": [
+    5801
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:46.256784+00:00",
+   "duration_seconds": 22.467,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy on tags it knows": true,
+    "accuracy on sets of new members after hiding some in training": true,
+    "accuracy on sets of new members after hiding none": true,
+    "largest change from calling new members otherwise": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy on tags it knows": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "accuracy on sets of new members after hiding some in training": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "accuracy on sets of new members after hiding none": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest change from calling new members otherwise": {
+      "limit": 1e-05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "c418de763e86007ef1ca5be35c5f9000d7d60746ba35d5358bf77489a959f960",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P059": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 5901,
+   "seeds": [
+    5901
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:47.260502+00:00",
+   "duration_seconds": 15.907,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy on the first shops": true,
+    "names let in by validating and predicting": true,
+    "names missing or extra once they are let in": true,
+    "answers about the first shops that letting in moved": true,
+    "accuracy on new shops once they are let in": true,
+    "accuracy on new shops once they are learned": true,
+    "accuracy on the first shops after learning new ones": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy on the first shops": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "names let in by validating and predicting": {
+      "limit": 1,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "names missing or extra once they are let in": {
+      "limit": 1,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "answers about the first shops that letting in moved": {
+      "limit": 1,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "accuracy on new shops once they are let in": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "accuracy on new shops once they are learned": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "accuracy on the first shops after learning new ones": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "3576f78cdb2718dd20efaeb7485a2ecfab52a75dff3f4e34f8f6f577157bf5c9",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P060": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 7601,
+   "seeds": [
+    7601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:47.505876+00:00",
+   "duration_seconds": 37.915,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error of the chance as a Category": true,
+    "error of the chance for new identities": true,
+    "error of the chance as a Boolean": true
+   },
+   "metrics": {
+    "checks": {
+     "error of the chance as a Category": {
+      "limit": 0.03,
+      "sign": "<",
+      "every": [
+       0.006505720317363739
+      ],
+      "value": 0.006505720317363739
+     },
+     "error of the chance for new identities": {
+      "limit": 0.03,
+      "sign": "<",
+      "every": [
+       0.0050584073178470135
+      ],
+      "value": 0.0050584073178470135
+     },
+     "error of the chance as a Boolean": {
+      "limit": 0.03,
+      "sign": "<",
+      "every": [
+       0.009744608774781227
+      ],
+      "value": 0.009744608774781227
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "e0471983f3b326f48a8f53f0f957e7383a364e22121889f0a4f35a594f1fafb1",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P061": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 7611,
+   "seeds": [
+    7611
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:52.202432+00:00",
+   "duration_seconds": 70.228,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error for known people": true,
+    "error for new people": true,
+    "error of saying a half": true,
+    "largest change from another name for somebody new": true
+   },
+   "metrics": {
+    "checks": {
+     "error for known people": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       0.13445066900358238
+      ],
+      "value": 0.13445066900358238
+     },
+     "error for new people": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.02007862457235826
+      ],
+      "value": 0.02007862457235826
+     },
+     "error of saying a half": {
+      "limit": 0.2,
+      "sign": ">",
+      "every": [
+       0.32623988225717976
+      ],
+      "value": 0.32623988225717976
+     },
+     "largest change from another name for somebody new": {
+      "limit": 1e-05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "eb6130b8ed4fd57a865bf31055201c540b928f612296ffab56ae731b2fc37924",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P063": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 7631,
+   "seeds": [
+    7631
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:54.183557+00:00",
+   "duration_seconds": 74.904,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error of the chance of red": true,
+    "error of the chance of blue": true,
+    "error of one chance of red for both kinds": true
+   },
+   "metrics": {
+    "checks": {
+     "error of the chance of red": {
+      "limit": 0.06,
+      "sign": "<",
+      "every": [
+       0.0086924130128399
+      ],
+      "value": 0.0086924130128399
+     },
+     "error of the chance of blue": {
+      "limit": 0.06,
+      "sign": "<",
+      "every": [
+       0.0032074679620563984
+      ],
+      "value": 0.0032074679620563984
+     },
+     "error of one chance of red for both kinds": {
+      "limit": 0.25,
+      "sign": ">",
+      "every": [
+       0.2998878269290609
+      ],
+      "value": 0.2998878269290609
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "6bf91344bd74e35f52abd096053a2595e95512808a6fa17a3ae7b30a60d9e3a2",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P069": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 6901,
+   "seeds": [
+    6901
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:54.411344+00:00",
+   "duration_seconds": 20.26,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy on the three labels taught first": true,
+    "accuracy on the label held back": true,
+    "accuracy on the label once it is taught": true,
+    "accuracy on the first three after the fourth": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy on the three labels taught first": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "accuracy on the label held back": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "accuracy on the label once it is taught": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "accuracy on the first three after the fourth": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "31e0d092e7f35e709dfd0dc697a238caa8c9b887a61eac5070bdf1e81e8bceb6",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P073": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 7301,
+   "seeds": [
+    7301
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:56.267062+00:00",
+   "duration_seconds": 139.718,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy from trained embeddings": true,
+    "accuracy from untrained embeddings": true,
+    "accuracy gained by training": true,
+    "accuracy from embeddings of mixed up records": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy from trained embeddings": {
+      "limit": 0.77,
+      "sign": ">",
+      "every": [
+       0.80078125
+      ],
+      "value": 0.80078125
+     },
+     "accuracy from untrained embeddings": {
+      "limit": 0.77,
+      "sign": "<",
+      "every": [
+       0.6826171875
+      ],
+      "value": 0.6826171875
+     },
+     "accuracy gained by training": {
+      "limit": 0.05,
+      "sign": ">",
+      "every": [
+       0.1181640625
+      ],
+      "value": 0.1181640625
+     },
+     "accuracy from embeddings of mixed up records": {
+      "limit": 0.77,
+      "sign": "<",
+      "every": [
+       0.49267578125
+      ],
+      "value": 0.49267578125
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "eb68f0b9c4127d4c36f5170ffded19daac1490ffd91c196efa96ff990728c95d",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P074": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 7401,
+   "seeds": [
+    7401
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:08:59.665968+00:00",
+   "duration_seconds": 47.773,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "squared error with every sensor": true,
+    "squared error of the best estimate": true,
+    "squared error with the best sensor alone": true,
+    "squared distance from the best where never seen together": true,
+    "largest squared distance from the best estimate": true
+   },
+   "metrics": {
+    "checks": {
+     "squared error with every sensor": {
+      "limit": 0.4,
+      "sign": "<",
+      "every": [
+       0.24527045194125227
+      ],
+      "value": 0.24527045194125227
+     },
+     "squared error of the best estimate": {
+      "limit": 0.4,
+      "sign": "<",
+      "every": [
+       0.24097427580021902
+      ],
+      "value": 0.24097427580021902
+     },
+     "squared error with the best sensor alone": {
+      "limit": 0.36,
+      "sign": ">",
+      "every": [
+       0.41076791376622
+      ],
+      "value": 0.41076791376622
+     },
+     "squared distance from the best where never seen together": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0062267581747145855
+      ],
+      "value": 0.0062267581747145855
+     },
+     "largest squared distance from the best estimate": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.007013688662675509
+      ],
+      "value": 0.007013688662675509
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "fb5381cd1b883e07c6172be5ae46a6784b403d91aa8d9f7f90c1aa4427aed82d",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P076": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 7601,
+   "seeds": [
+    7601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:09:03.168676+00:00",
+   "duration_seconds": 32.816,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "ranking by distance from the prediction": true,
+    "ranking by the value alone": true,
+    "largest share of normal records flagged in a group": true
+   },
+   "metrics": {
+    "checks": {
+     "ranking by distance from the prediction": {
+      "limit": 0.85,
+      "sign": ">",
+      "every": [
+       0.9252942204475403
+      ],
+      "value": 0.9252942204475403
+     },
+     "ranking by the value alone": {
+      "limit": 0.51,
+      "sign": "<",
+      "every": [
+       0.5
+      ],
+      "value": 0.5
+     },
+     "largest share of normal records flagged in a group": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.06165703275529865
+      ],
+      "value": 0.06165703275529865
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "a8be6cd30c7340eec5ab2e55ef43273f6e80f4ed1a4b26848727ca8a534241ed",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P079": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 7901,
+   "seeds": [
+    7901
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:09:08.724423+00:00",
+   "duration_seconds": 207.374,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error on products with heavy tails": true,
+    "error on sums": true,
+    "error on sums far from zero": true,
+    "least error with the inputs of other records (as a share of guessing)": true
+   },
+   "metrics": {
+    "checks": {
+     "error on products with heavy tails": {
+      "limit": 1.5,
+      "sign": "<",
+      "every": [
+       0.9982803579670884
+      ],
+      "value": 0.9982803579670884
+     },
+     "error on sums": {
+      "limit": 1.5,
+      "sign": "<",
+      "every": [
+       1.0919883990067814
+      ],
+      "value": 1.0919883990067814
+     },
+     "error on sums far from zero": {
+      "limit": 1.5,
+      "sign": "<",
+      "every": [
+       1.0240572343048768
+      ],
+      "value": 1.0240572343048768
+     },
+     "least error with the inputs of other records (as a share of guessing)": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       1.4012523049843477
+      ],
+      "value": 1.4012523049843477
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "fdbedd5f545d45345b0f9266a2580ac6e926ac3271c98802e9fff26fdcd48c35",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P080": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 8001,
+   "seeds": [
+    8001
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:09:14.671985+00:00",
+   "duration_seconds": 87.207,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "the same share before training": true,
+    "share of the ten nearest with the same style": true,
+    "the same share for histories of twelve": true,
+    "the same share once transactions are dealt out": true
+   },
+   "metrics": {
+    "checks": {
+     "the same share before training": {
+      "limit": 0.75,
+      "sign": "<",
+      "every": [
+       0.657421875
+      ],
+      "value": 0.657421875
+     },
+     "share of the ten nearest with the same style": {
+      "limit": 0.85,
+      "sign": ">",
+      "every": [
+       0.907470703125
+      ],
+      "value": 0.907470703125
+     },
+     "the same share for histories of twelve": {
+      "limit": 0.85,
+      "sign": ">",
+      "every": [
+       0.950537109375
+      ],
+      "value": 0.950537109375
+     },
+     "the same share once transactions are dealt out": {
+      "limit": 0.35,
+      "sign": "<",
+      "every": [
+       0.244580078125
+      ],
+      "value": 0.244580078125
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "92a6f169b1ef73c65b718207d58d8bbc5e83d47bb03bcecb24c37dc4df93e8d1",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P083": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 8301,
+   "seeds": [
+    8301
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:09:25.421122+00:00",
+   "duration_seconds": 179.82,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error on accounts as in training": true,
+    "error on accounts with holes": true,
+    "error on accounts with longer lists": true
+   },
+   "metrics": {
+    "checks": {
+     "error on accounts as in training": {
+      "limit": 0.8,
+      "sign": "<",
+      "every": [
+       0.3093823630589176
+      ],
+      "value": 0.3093823630589176
+     },
+     "error on accounts with holes": {
+      "limit": 0.9,
+      "sign": "<",
+      "every": [
+       0.3215651967827109
+      ],
+      "value": 0.3215651967827109
+     },
+     "error on accounts with longer lists": {
+      "limit": 0.8,
+      "sign": "<",
+      "every": [
+       0.4774144533430538
+      ],
+      "value": 0.4774144533430538
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "26a7697891b95912a366c27739c9702a08e51d29e23cce21b55d5e4bcb4917dd",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P084": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 8401,
+   "seeds": [
+    8401
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:09:30.856124+00:00",
+   "duration_seconds": 65.239,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained keeping the last four": true,
+    "variance explained on longer histories": true,
+    "variance explained keeping the first four": true,
+    "largest change from wild amounts among those dropped": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained keeping the last four": {
+      "limit": 0.88,
+      "sign": ">",
+      "every": [
+       0.9995110297589648
+      ],
+      "value": 0.9995110297589648
+     },
+     "variance explained on longer histories": {
+      "limit": 0.88,
+      "sign": ">",
+      "every": [
+       0.9994564972152805
+      ],
+      "value": 0.9994564972152805
+     },
+     "variance explained keeping the first four": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       0.0009560864279818393
+      ],
+      "value": 0.0009560864279818393
+     },
+     "largest change from wild amounts among those dropped": {
+      "limit": 1e-05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "0a22c2a0207953b32eedfca6066f960b8e93038046b549b909bb8ace2b345765",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P086": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 8601,
+   "seeds": [
+    8601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:09:32.982255+00:00",
+   "duration_seconds": 79.97,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error on the first group with no old records": true,
+    "error on the first group with 32 old records": true,
+    "error on the first group with every old record": true,
+    "largest error on the last group": true
+   },
+   "metrics": {
+    "checks": {
+     "error on the first group with no old records": {
+      "limit": 0.3,
+      "sign": ">",
+      "every": [
+       1.0541544255980544
+      ],
+      "value": 1.0541544255980544
+     },
+     "error on the first group with 32 old records": {
+      "limit": 0.3,
+      "sign": "<",
+      "every": [
+       0.05984306259267284
+      ],
+      "value": 0.05984306259267284
+     },
+     "error on the first group with every old record": {
+      "limit": 0.15,
+      "sign": "<",
+      "every": [
+       0.007790701623116432
+      ],
+      "value": 0.007790701623116432
+     },
+     "largest error on the last group": {
+      "limit": 0.15,
+      "sign": "<",
+      "every": [
+       0.044336815725765956
+      ],
+      "value": 0.044336815725765956
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "e481336308391e47f89b4e5ff36a1202917a0ff24bbee40b98fbc2b24098e47f",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P087": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 8701,
+   "seeds": [
+    8701
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:09:35.985746+00:00",
+   "duration_seconds": 89.194,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained around zero": true,
+    "variance explained around a trillion": true,
+    "variance explained in 32 bits": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained around zero": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9999450953205159
+      ],
+      "value": 0.9999450953205159
+     },
+     "variance explained around a trillion": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9995141979662407
+      ],
+      "value": 0.9995141979662407
+     },
+     "variance explained in 32 bits": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       -0.004141303885491832
+      ],
+      "value": -0.004141303885491832
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "2fc441d742bfb5c17324dca5591cfd04be419e5203e7ab08ca578732a7b584d7",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P089": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 8901,
+   "seeds": [
+    8901
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:09:47.440141+00:00",
+   "duration_seconds": 26.84,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error with readings missing as in training": true,
+    "error with four times as many missing": true,
+    "error with the rare group common too": true,
+    "error of always saying the average chance": true
+   },
+   "metrics": {
+    "checks": {
+     "error with readings missing as in training": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.012211802804473896
+      ],
+      "value": 0.012211802804473896
+     },
+     "error with four times as many missing": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.013938887345444809
+      ],
+      "value": 0.013938887345444809
+     },
+     "error with the rare group common too": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.013352406144450563
+      ],
+      "value": 0.013352406144450563
+     },
+     "error of always saying the average chance": {
+      "limit": 0.15,
+      "sign": ">",
+      "every": [
+       0.185935682624017
+      ],
+      "value": 0.185935682624017
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "5cc712738bba094908f97bb33add778b47add28c8ada04f1773f58be136ebf9d",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P099": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 9901,
+   "seeds": [
+    9901
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:09:48.639408+00:00",
+   "duration_seconds": 86.934,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained with Durations": true,
+    "variance explained with the same as Numbers": true,
+    "variance explained with another day of joining": true,
+    "largest change when every moment moves 371 days": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained with Durations": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       0.9996052827156408
+      ],
+      "value": 0.9996052827156408
+     },
+     "variance explained with the same as Numbers": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       0.9996055782859746
+      ],
+      "value": 0.9996055782859746
+     },
+     "variance explained with another day of joining": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       -2.9381325313271405
+      ],
+      "value": -2.9381325313271405
+     },
+     "largest change when every moment moves 371 days": {
+      "limit": 0.0001,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "b93732002c2fc19579aeb084fca226b9d730bc97c01706638d2df8326eb4f92c",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P100": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 10001,
+   "seeds": [
+    10001
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:10:02.431654+00:00",
+   "duration_seconds": 118.516,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy of an Ordinal on ranks it has seen": true,
+    "accuracy of an Ordinal on ranks in between": true,
+    "accuracy of a Category on ranks it has seen": true,
+    "accuracy of a Category on ranks in between": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy of an Ordinal on ranks it has seen": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "accuracy of an Ordinal on ranks in between": {
+      "limit": 0.7,
+      "sign": ">",
+      "every": [
+       0.90673828125
+      ],
+      "value": 0.90673828125
+     },
+     "accuracy of a Category on ranks it has seen": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "accuracy of a Category on ranks in between": {
+      "limit": 0.001,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "c7f2abb56293ef07552bad25aa7b058175ef67344cda8c3ffcaebe9057e2b700",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P108": {
+   "mode": "full",
+   "outcome": "not_met",
+   "seed": 10801,
+   "seeds": [
+    10801
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:10:09.088715+00:00",
+   "duration_seconds": 1013.01,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "members grouped with their own kind by a label": true,
+    "members grouped with their own kind by a number": false,
+    "members grouped alike where there is nothing to find": true
+   },
+   "metrics": {
+    "checks": {
+     "members grouped with their own kind by a label": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "members grouped with their own kind by a number": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       0.7833333333333333
+      ],
+      "value": 0.7833333333333333
+     },
+     "members grouped alike where there is nothing to find": {
+      "limit": 0.6,
+      "sign": "<",
+      "every": [
+       0.4666666666666667
+      ],
+      "value": 0.4666666666666667
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "3e3cda34503290b6a211fe43bb04515ba87c9c8ca2025af60c523466516e9458",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P112": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 11201,
+   "seeds": [
+    11201
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:10:14.280635+00:00",
+   "duration_seconds": 794.662,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy through a Group": true,
+    "accuracy of a model told the true groups": true,
+    "accuracy on members it has never seen": true,
+    "parameters of a Group as a share of those of a Category": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy through a Group": {
+      "limit": 0.75,
+      "sign": ">",
+      "every": [
+       0.9089
+      ],
+      "value": 0.9089
+     },
+     "accuracy of a model told the true groups": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       0.9229
+      ],
+      "value": 0.9229
+     },
+     "accuracy on members it has never seen": {
+      "limit": 0.35,
+      "sign": "<",
+      "every": [
+       0.2555
+      ],
+      "value": 0.2555
+     },
+     "parameters of a Group as a share of those of a Category": {
+      "limit": 0.15,
+      "sign": "<",
+      "every": [
+       0.12556485100146556
+      ],
+      "value": 0.12556485100146556
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "79920c66e1e3f05335a5c15b56097721a3dcec417a1ec6dd4574fb3abdd32907",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P114": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 11401,
+   "seeds": [
+    11401
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:10:36.095513+00:00",
+   "duration_seconds": 86.842,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "largest error on ranks it has seen": true,
+    "error of an Ordinal on ranks in between": true,
+    "error of a Number on ranks in between": true,
+    "error of a Category on ranks in between": true
+   },
+   "metrics": {
+    "checks": {
+     "largest error on ranks it has seen": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.029825326026120133
+      ],
+      "value": 0.029825326026120133
+     },
+     "error of an Ordinal on ranks in between": {
+      "limit": 0.25,
+      "sign": "<",
+      "every": [
+       0.08818316619332935
+      ],
+      "value": 0.08818316619332935
+     },
+     "error of a Number on ranks in between": {
+      "limit": 0.25,
+      "sign": "<",
+      "every": [
+       0.08777748596923211
+      ],
+      "value": 0.08777748596923211
+     },
+     "error of a Category on ranks in between": {
+      "limit": 0.6,
+      "sign": ">",
+      "every": [
+       0.8429216927144023
+      ],
+      "value": 0.8429216927144023
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "2037cea1a59c088bbef8f3b749bfb1eefa813f856895923fd3b1d434a64579c9",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P115": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 11501,
+   "seeds": [
+    11501
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:10:41.880070+00:00",
+   "duration_seconds": 73.695,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained from a start to an end": true,
+    "variance explained since a fixed day": true,
+    "variance explained as a Number": true,
+    "variance explained since the event before": true,
+    "events whose having one before is told right": true,
+    "largest change from wrong moments": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained from a start to an end": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9981023404768105
+      ],
+      "value": 0.9981023404768105
+     },
+     "variance explained since a fixed day": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9977453699085652
+      ],
+      "value": 0.9977453699085652
+     },
+     "variance explained as a Number": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9984086489889705
+      ],
+      "value": 0.9984086489889705
+     },
+     "variance explained since the event before": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       0.9949591285345867
+      ],
+      "value": 0.9949591285345867
+     },
+     "events whose having one before is told right": {
+      "limit": 0.98,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "largest change from wrong moments": {
+      "limit": 1e-05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "0ce0d93c93119a0e5aa8bc10b2a9052cc33c617e81ebc76c2cbf577e589a2663",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P116": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 11601,
+   "seeds": [
+    11601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:10:52.953025+00:00",
+   "duration_seconds": 192.458,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "kilometers off as Coordinates": true,
+    "kilometers off as a pair of numbers": true,
+    "variance of the distance explained from Coordinates": true
+   },
+   "metrics": {
+    "checks": {
+     "kilometers off as Coordinates": {
+      "limit": 5,
+      "sign": "<",
+      "every": [
+       0.3338985716897661
+      ],
+      "value": 0.3338985716897661
+     },
+     "kilometers off as a pair of numbers": {
+      "limit": 30,
+      "sign": ">",
+      "every": [
+       152.77002359753504
+      ],
+      "value": 152.77002359753504
+     },
+     "variance of the distance explained from Coordinates": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.999560519969432
+      ],
+      "value": 0.999560519969432
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "dba569f52dd6b311243df18ec2425173fcc5aefb225e04cd15f17ce7907a0b42",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P119": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 11901,
+   "seeds": [
+    11901
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:11:05.180585+00:00",
+   "duration_seconds": 57.256,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "levels the best answer is off": true,
+    "levels an Ordinal is off": true,
+    "levels an Enum is off": true,
+    "levels the middle one is off": true
+   },
+   "metrics": {
+    "checks": {
+     "levels the best answer is off": {
+      "limit": 0.31,
+      "sign": "<",
+      "every": [
+       0.288818359375
+      ],
+      "value": 0.288818359375
+     },
+     "levels an Ordinal is off": {
+      "limit": 0.33,
+      "sign": "<",
+      "every": [
+       0.28955078125
+      ],
+      "value": 0.28955078125
+     },
+     "levels an Enum is off": {
+      "limit": 0.33,
+      "sign": "<",
+      "every": [
+       0.2919921875
+      ],
+      "value": 0.2919921875
+     },
+     "levels the middle one is off": {
+      "limit": 1.0,
+      "sign": ">",
+      "every": [
+       1.2578125
+      ],
+      "value": 1.2578125
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "f32a76d44b0de974c84b8bbe0464af14a21b59bec23320ef12784e178339233c",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P126": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 12601,
+   "seeds": [
+    12601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:11:10.916063+00:00",
+   "duration_seconds": 183.928,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy with an Index": true,
+    "accuracy with the hours as a Number": true,
+    "accuracy with the order alone": true,
+    "largest change when events are given backwards": true,
+    "largest change when histories move 400 days": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy with an Index": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       0.9990234375
+      ],
+      "value": 0.9990234375
+     },
+     "accuracy with the hours as a Number": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       0.990234375
+      ],
+      "value": 0.990234375
+     },
+     "accuracy with the order alone": {
+      "limit": 0.65,
+      "sign": "<",
+      "every": [
+       0.56640625
+      ],
+      "value": 0.56640625
+     },
+     "largest change when events are given backwards": {
+      "limit": 0.0001,
+      "sign": "<",
+      "every": [
+       2.5331974029541016e-07
+      ],
+      "value": 2.5331974029541016e-07
+     },
+     "largest change when histories move 400 days": {
+      "limit": 1e-05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "1bd46938404368e8aad557fa4a41759198af385f1da0504974d1842a4797d757",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P127": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 12601,
+   "seeds": [
+    12601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:11:15.577591+00:00",
+   "duration_seconds": 22.295,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy with events withheld in place": true,
+    "accuracy with events taken out": true,
+    "largest change from turning withheld markers round": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy with events withheld in place": {
+      "limit": 0.95,
+      "sign": ">",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "accuracy with events taken out": {
+      "limit": 0.6,
+      "sign": "<",
+      "every": [
+       0.53515625
+      ],
+      "value": 0.53515625
+     },
+     "largest change from turning withheld markers round": {
+      "limit": 1e-06,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "37692282334aba098b11c5c072701670af27ec629bf1068ce10e95a76d8bb31a",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P128": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 12701,
+   "seeds": [
+    12701
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:11:15.986091+00:00",
+   "duration_seconds": 7.237,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained from half the answers": true,
+    "variance explained from all answers": true,
+    "variance explained with another reference": true,
+    "replicates with an answer too many or too few": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained from half the answers": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9999569283343307
+      ],
+      "value": 0.9999569283343307
+     },
+     "variance explained from all answers": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9999425363226144
+      ],
+      "value": 0.9999425363226144
+     },
+     "variance explained with another reference": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       -0.9838839765801546
+      ],
+      "value": -0.9838839765801546
+     },
+     "replicates with an answer too many or too few": {
+      "limit": 1,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "41c094781c27f6202da6322d6bbbec05fcbe932c55dde9c9f12eaee0e019a751",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P129": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 12401,
+   "seeds": [
+    12401
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:11:23.223911+00:00",
+   "duration_seconds": 42.679,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance explained with the references in place": true,
+    "variance explained with the references one row on": true,
+    "largest change from wild values in the cells asked for": true
+   },
+   "metrics": {
+    "checks": {
+     "variance explained with the references in place": {
+      "limit": 0.94,
+      "sign": ">",
+      "every": [
+       0.9999347621070734
+      ],
+      "value": 0.9999347621070734
+     },
+     "variance explained with the references one row on": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       -1.0528524398554424
+      ],
+      "value": -1.0528524398554424
+     },
+     "largest change from wild values in the cells asked for": {
+      "limit": 1e-05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "605483837239c2eef708c794ac3ca7c17ec5b590a430f92efaf3ee19344d0ecb",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P132": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 13101,
+   "seeds": [
+    13101
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:11:37.873339+00:00",
+   "duration_seconds": 50.007,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "least variance explained of a meter": true,
+    "most variance explained from another record": true
+   },
+   "metrics": {
+    "checks": {
+     "least variance explained of a meter": {
+      "limit": 0.9,
+      "sign": ">",
+      "every": [
+       0.999752046133453
+      ],
+      "value": 0.999752046133453
+     },
+     "most variance explained from another record": {
+      "limit": 0.2,
+      "sign": "<",
+      "every": [
+       -0.8963341343233877
+      ],
+      "value": -0.8963341343233877
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "638a20125c9ef3c9b1e43bb05b7c5a271cf3c0d9324d00d2b7a3c321c246bb09",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P133": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 13301,
+   "seeds": [
+    13301
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:11:55.575233+00:00",
+   "duration_seconds": 383.623,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error of the convolution": true,
+    "error of attention": true,
+    "error of an Index": true,
+    "error without a mixer": true
+   },
+   "metrics": {
+    "checks": {
+     "error of the convolution": {
+      "limit": 1.0,
+      "sign": "<",
+      "every": [
+       0.5166466710452909
+      ],
+      "value": 0.5166466710452909
+     },
+     "error of attention": {
+      "limit": 3.0,
+      "sign": "<",
+      "every": [
+       1.9063009348125937
+      ],
+      "value": 1.9063009348125937
+     },
+     "error of an Index": {
+      "limit": 1.2,
+      "sign": "<",
+      "every": [
+       0.4989077075900142
+      ],
+      "value": 0.4989077075900142
+     },
+     "error without a mixer": {
+      "limit": 2.0,
+      "sign": ">",
+      "every": [
+       5.61098209717375
+      ],
+      "value": 5.61098209717375
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "684a2cc1aa514c644ac3bd2ea23d645f547e13b7bab19741725cd06d791ce338",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P134": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 13401,
+   "seeds": [
+    13401
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:00.948607+00:00",
+   "duration_seconds": 301.91,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "accuracy after filling in rows": true,
+    "accuracy from scratch": true,
+    "accuracy gained by filling in rows first": true,
+    "accuracy after telling windows apart": true
+   },
+   "metrics": {
+    "checks": {
+     "accuracy after filling in rows": {
+      "limit": 0.6,
+      "sign": ">",
+      "every": [
+       0.6333333333333333
+      ],
+      "value": 0.6333333333333333
+     },
+     "accuracy from scratch": {
+      "limit": 0.7,
+      "sign": "<",
+      "every": [
+       0.5016666666666667
+      ],
+      "value": 0.5016666666666667
+     },
+     "accuracy gained by filling in rows first": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.1316666666666666
+      ],
+      "value": 0.1316666666666666
+     },
+     "accuracy after telling windows apart": {
+      "limit": 0.25,
+      "sign": ">",
+      "every": [
+       0.55
+      ],
+      "value": 0.55
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "2428d8a46998e6957538ccd1e1ab3e978413ce4c12dfa548ed1c5889ade1dfde",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P135": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 13501,
+   "seeds": [
+    13501
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:02.437425+00:00",
+   "duration_seconds": 133.322,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "variance of the next row explained reading both ways": true,
+    "variance of the next row explained by a causal convolution": true,
+    "variance of the next row explained by causal attention": true,
+    "variance of the row before explained by a causal convolution": true
+   },
+   "metrics": {
+    "checks": {
+     "variance of the next row explained reading both ways": {
+      "limit": 0.88,
+      "sign": ">",
+      "every": [
+       0.9814315496453353
+      ],
+      "value": 0.9814315496453353
+     },
+     "variance of the next row explained by a causal convolution": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       -0.0005388272279132078
+      ],
+      "value": -0.0005388272279132078
+     },
+     "variance of the next row explained by causal attention": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       -0.0005601978949849595
+      ],
+      "value": -0.0005601978949849595
+     },
+     "variance of the row before explained by a causal convolution": {
+      "limit": 0.88,
+      "sign": ">",
+      "every": [
+       0.9811551716193221
+      ],
+      "value": 0.9811551716193221
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "db85279a9f7c8df6fcd5c9c567e9652004879bf939bebf8d51cafb27016a5dbd",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P136": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 13601,
+   "seeds": [
+    13601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:02.938578+00:00",
+   "duration_seconds": 267.816,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error with the promotions known": true,
+    "error with the promotions hidden": true
+   },
+   "metrics": {
+    "checks": {
+     "error with the promotions known": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       0.16743009217516172
+      ],
+      "value": 0.16743009217516172
+     },
+     "error with the promotions hidden": {
+      "limit": 0.6,
+      "sign": ">",
+      "every": [
+       0.6895678638801227
+      ],
+      "value": 0.6895678638801227
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "e65dfc36b0f3df3c6da102c096d10e5743f2df8566cfc137c11513a649b89481",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P137": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 13701,
+   "seeds": [
+    13701
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:05.903906+00:00",
+   "duration_seconds": 1115.992,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error at the default depth": true,
+    "error with four layers": true
+   },
+   "metrics": {
+    "checks": {
+     "error at the default depth": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       0.17614605567623978
+      ],
+      "value": 0.17614605567623978
+     },
+     "error with four layers": {
+      "limit": 0.8,
+      "sign": ">",
+      "every": [
+       0.9899232601485602
+      ],
+      "value": 0.9899232601485602
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "ed82da278c8d77b014f79aee4447d9943ef814c1ee266c4f40a491c5d250e32d",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P901": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 90101,
+   "seeds": [
+    90101
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:25.241249+00:00",
+   "duration_seconds": 1.623,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "largest score between samples of 1000": true,
+    "largest score between samples of 10000": true,
+    "largest score of 10000 against 100000": true,
+    "largest score of four merged parts against the whole": true,
+    "largest score of a tenth against all": true,
+    "largest score when amounts did move": true
+   },
+   "metrics": {
+    "checks": {
+     "largest score between samples of 1000": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.034063224723561034
+      ],
+      "value": 0.034063224723561034
+     },
+     "largest score between samples of 10000": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest score of 10000 against 100000": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest score of four merged parts against the whole": {
+      "limit": 0.001,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest score of a tenth against all": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest score when amounts did move": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.136939015917207
+      ],
+      "value": 0.136939015917207
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "bae44a8596a541694f6b0f023101a064bcbd1b47393dacc536e884a4a5284552",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P902": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 90201,
+   "seeds": [
+    90201
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:26.864697+00:00",
+   "duration_seconds": 0.061,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "score of amounts half a standard deviation higher": true,
+    "score of amounts spread twice as wide": true,
+    "score of waits half as long again": true,
+    "score of ratings half a point lower": true,
+    "score of prices a fifth higher": true,
+    "largest score of a field that did not move": true,
+    "error of a move by a quarter of a standard deviation": true
+   },
+   "metrics": {
+    "checks": {
+     "score of amounts half a standard deviation higher": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.16394831893331863
+      ],
+      "value": 0.16394831893331863
+     },
+     "score of amounts spread twice as wide": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.13394831893331854
+      ],
+      "value": 0.13394831893331854
+     },
+     "score of waits half as long again": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.1279483189333186
+      ],
+      "value": 0.1279483189333186
+     },
+     "score of ratings half a point lower": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.16694831893331857
+      ],
+      "value": 0.16694831893331857
+     },
+     "score of prices a fifth higher": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.13867977825154915
+      ],
+      "value": 0.13867977825154915
+     },
+     "largest score of a field that did not move": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "error of a move by a quarter of a standard deviation": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.014622990214372938
+      ],
+      "value": 0.014622990214372938
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "cf788389cc9ef982aecdfab5ff9b42cde3648bda396ffbb22cf1f8f7d50a16de",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P904": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 90401,
+   "seeds": [
+    90401
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:26.926383+00:00",
+   "duration_seconds": 0.713,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "score of a top kind that doubles its share": true,
+    "score of twice as many tags": true,
+    "score of half as many regions again": true,
+    "score of gold for a tenth more orders": true,
+    "score of gifts for 0.15 more orders": true,
+    "largest score when nothing moved": true,
+    "error of a tenth of new kinds": true
+   },
+   "metrics": {
+    "checks": {
+     "score of a top kind that doubles its share": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.1856226934973459
+      ],
+      "value": 0.1856226934973459
+     },
+     "score of twice as many tags": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.4119483189333186
+      ],
+      "value": 0.4119483189333186
+     },
+     "score of half as many regions again": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.44106805697066326
+      ],
+      "value": 0.44106805697066326
+     },
+     "score of gold for a tenth more orders": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.12342104308478141
+      ],
+      "value": 0.12342104308478141
+     },
+     "score of gifts for 0.15 more orders": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.14254072097331277
+      ],
+      "value": 0.14254072097331277
+     },
+     "largest score when nothing moved": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "error of a tenth of new kinds": {
+      "limit": 0.015,
+      "sign": "<",
+      "every": [
+       0.0011000000000000731
+      ],
+      "value": 0.0011000000000000731
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "f93b78d04cf49eacfa941517397156a1b18918d339863640c077219e27c14450",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P905": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 90501,
+   "seeds": [
+    90501
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:27.639972+00:00",
+   "duration_seconds": 0.259,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "largest score between fresh samples": true,
+    "largest distance between fresh samples": true,
+    "score of a top code at 30% of the rows": true,
+    "score of new codes in a third of the rows": true
+   },
+   "metrics": {
+    "checks": {
+     "largest score between fresh samples": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest distance between fresh samples": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.6439281543574222
+      ],
+      "value": 0.6439281543574222
+     },
+     "score of a top code at 30% of the rows": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.14766260258256553
+      ],
+      "value": 0.14766260258256553
+     },
+     "score of new codes in a third of the rows": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.3785289844522239
+      ],
+      "value": 0.3785289844522239
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "5b72f6c512e6f1a5c25e297fc8f7dca32206b60bd0bd64fe3879bafa8650829f",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P906": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 90601,
+   "seeds": [
+    90601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:27.881037+00:00",
+   "duration_seconds": 0.932,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "score of notes with half their words about gifts": true,
+    "score of notes twice as long": true,
+    "score of notes with a tenth of their words unreadable": true,
+    "score when nothing changed": true
+   },
+   "metrics": {
+    "checks": {
+     "score of notes with half their words about gifts": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.5581699265287833
+      ],
+      "value": 0.5581699265287833
+     },
+     "score of notes twice as long": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.7489483189333186
+      ],
+      "value": 0.7489483189333186
+     },
+     "score of notes with a tenth of their words unreadable": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.22670569708531935
+      ],
+      "value": 0.22670569708531935
+     },
+     "score when nothing changed": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "91cb0301173a9fed73a9641d6c0705834e84005658ea9d1c0112f5056bc9c5c0",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P908": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 90801,
+   "seeds": [
+    90801
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:27.899864+00:00",
+   "duration_seconds": 0.01,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "score of the hour when orders come four hours later": true,
+    "largest score of another part than the hour": true,
+    "score of the weekday when half the orders come on weekends": true,
+    "score when nothing moved": true
+   },
+   "metrics": {
+    "checks": {
+     "score of the hour when orders come four hours later": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.5916518444956456
+      ],
+      "value": 0.5916518444956456
+     },
+     "largest score of another part than the hour": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "score of the weekday when half the orders come on weekends": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.18257700848040187
+      ],
+      "value": 0.18257700848040187
+     },
+     "score when nothing moved": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "b316ec1ea0c43dea0af4ffbdc09ecfe571bcde40c031d582265ead5f148f213a",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P909": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 90901,
+   "seeds": [
+    90901
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:27.910344+00:00",
+   "duration_seconds": 0.018,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "score of embeddings turned by 45 degrees": true,
+    "score of embeddings three tenths longer": true,
+    "score of embeddings shifted where they are narrowest": true,
+    "score when nothing moved": true
+   },
+   "metrics": {
+    "checks": {
+     "score of embeddings turned by 45 degrees": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.6244737312674569
+      ],
+      "value": 0.6244737312674569
+     },
+     "score of embeddings three tenths longer": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.11806567334204414
+      ],
+      "value": 0.11806567334204414
+     },
+     "score of embeddings shifted where they are narrowest": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.32839240607268844
+      ],
+      "value": 0.32839240607268844
+     },
+     "score when nothing moved": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "97eed6a95af40fb16f7a13a34ac84fdce19b255b1d7c72f05568c1e7a7f0051f",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P910": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 91001,
+   "seeds": [
+    91001
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:27.929546+00:00",
+   "duration_seconds": 0.013,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "score of places 10 km to the east": true,
+    "score of places spread twice as wide": true,
+    "score when nothing moved": true
+   },
+   "metrics": {
+    "checks": {
+     "score of places 10 km to the east": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.3599483189333185
+      ],
+      "value": 0.3599483189333185
+     },
+     "score of places spread twice as wide": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.1419483189333186
+      ],
+      "value": 0.1419483189333186
+     },
+     "score when nothing moved": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "a0a1304a27c21fad0d9f04ec7886e6c11a81bec81e590e368c62c124acd70a40",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P911": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 91101,
+   "seeds": [
+    91101
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:27.943279+00:00",
+   "duration_seconds": 0.321,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "score of amounts missing four times as often": true,
+    "error of the share of amounts gone missing": true,
+    "error of the share of amounts gone broken": true,
+    "score of lists two items longer": true,
+    "error of the share of lists cut off": true,
+    "largest score when nothing moved": true
+   },
+   "metrics": {
+    "checks": {
+     "score of amounts missing four times as often": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.20679187110354902
+      ],
+      "value": 0.20679187110354902
+     },
+     "error of the share of amounts gone missing": {
+      "limit": 0.015,
+      "sign": "<",
+      "every": [
+       0.006000000000000033
+      ],
+      "value": 0.006000000000000033
+     },
+     "error of the share of amounts gone broken": {
+      "limit": 0.01,
+      "sign": "<",
+      "every": [
+       0.0005000000000000004
+      ],
+      "value": 0.0005000000000000004
+     },
+     "score of lists two items longer": {
+      "limit": 0.1,
+      "sign": ">",
+      "every": [
+       0.3379483189333186
+      ],
+      "value": 0.3379483189333186
+     },
+     "error of the share of lists cut off": {
+      "limit": 0.001,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest score when nothing moved": {
+      "limit": 0.05,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "3fb3fcc120634febe313b13fc5ddf4ef72f450fd382228e20fa385fd6e94fd6d",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P913": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 91301,
+   "seeds": [
+    91301
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:28.264641+00:00",
+   "duration_seconds": 3.602,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "reads of the orders without a profile": true,
+    "reads of the orders with a saved profile": true,
+    "largest difference between their answers": true,
+    "largest score of the model's profile against the saved one": true
+   },
+   "metrics": {
+    "checks": {
+     "reads of the orders without a profile": {
+      "limit": 1.5,
+      "sign": ">",
+      "every": [
+       2.0
+      ],
+      "value": 2.0
+     },
+     "reads of the orders with a saved profile": {
+      "limit": 1.5,
+      "sign": "<",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "largest difference between their answers": {
+      "limit": 1e-09,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "largest score of the model's profile against the saved one": {
+      "limit": 1e-09,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "b97a7723e7b89991a56d39feec0d478a1d972744078eefb527b6932b0eeffc78",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P914": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 91401,
+   "seeds": [
+    91401
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:28.814108+00:00",
+   "duration_seconds": 132.537,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "none or all said where that is best": true,
+    "none or all said without a hurdle": true,
+    "error of the chance of a share in between": true,
+    "error over the least there can be": true,
+    "error without a hurdle over the least": true
+   },
+   "metrics": {
+    "checks": {
+     "none or all said where that is best": {
+      "limit": 0.85,
+      "sign": ">",
+      "every": [
+       0.9731656971289172
+      ],
+      "value": 0.9731656971289172
+     },
+     "none or all said without a hurdle": {
+      "limit": 0.01,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "error of the chance of a share in between": {
+      "limit": 0.06,
+      "sign": "<",
+      "every": [
+       0.022813674345293952
+      ],
+      "value": 0.022813674345293952
+     },
+     "error over the least there can be": {
+      "limit": 1.04,
+      "sign": "<",
+      "every": [
+       1.0085511055570866
+      ],
+      "value": 1.0085511055570866
+     },
+     "error without a hurdle over the least": {
+      "limit": 1.04,
+      "sign": "<",
+      "every": [
+       1.0030246898560584
+      ],
+      "value": 1.0030246898560584
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "af9df894808a47345741fed366dd28125271cb1bba020420144e36024f5a5086",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P915": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 91501,
+   "seeds": [
+    91501
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:31.867461+00:00",
+   "duration_seconds": 218.159,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "error on rare cities with one name for both fields": true,
+    "error on other cities with one name for both fields": true,
+    "error on rare cities where a name means two things": true,
+    "error on other cities where a name means two things": true
+   },
+   "metrics": {
+    "checks": {
+     "error on rare cities with one name for both fields": {
+      "limit": 0.75,
+      "sign": "<",
+      "every": [
+       0.4653733512471977
+      ],
+      "value": 0.4653733512471977
+     },
+     "error on other cities with one name for both fields": {
+      "limit": 1.1,
+      "sign": "<",
+      "every": [
+       0.9416454661312792
+      ],
+      "value": 0.9416454661312792
+     },
+     "error on rare cities where a name means two things": {
+      "limit": 1.0,
+      "sign": ">",
+      "every": [
+       1.1452044663166587
+      ],
+      "value": 1.1452044663166587
+     },
+     "error on other cities where a name means two things": {
+      "limit": 1.3,
+      "sign": "<",
+      "every": [
+       1.0644896727939597
+      ],
+      "value": 1.0644896727939597
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "b533531dc7b04de392abff1111659a0b382a8189513f5b884c56bf8a9120df5d",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P916": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 91601,
+   "seeds": [
+    91601
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:12:36.098659+00:00",
+   "duration_seconds": 96.51,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "ranking of pairs with a rare city": true,
+    "the same with a name for each field": true,
+    "ranking gained by one name for a city": true,
+    "ranking of pairs with a common city": true
+   },
+   "metrics": {
+    "checks": {
+     "ranking of pairs with a rare city": {
+      "limit": 0.93,
+      "sign": ">",
+      "every": [
+       0.9941637010676156
+      ],
+      "value": 0.9941637010676156
+     },
+     "the same with a name for each field": {
+      "limit": 0.9,
+      "sign": "<",
+      "every": [
+       0.764614472123369
+      ],
+      "value": 0.764614472123369
+     },
+     "ranking gained by one name for a city": {
+      "limit": 0.08,
+      "sign": ">",
+      "every": [
+       0.22954922894424667
+      ],
+      "value": 0.22954922894424667
+     },
+     "ranking of pairs with a common city": {
+      "limit": 0.97,
+      "sign": ">",
+      "every": [
+       0.9984000566904152
+      ],
+      "value": 0.9984000566904152
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "b82155e5b89428fb6e114d09fd976c0af7391c0ef918c8c63513ab9785c2d342",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P917": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 91701,
+   "seeds": [
+    91701
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:14:05.412041+00:00",
+   "duration_seconds": 120.053,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "answers over the best where that is ten or more": true,
+    "error over the least there can be": true,
+    "error over the least at one to four votes": true,
+    "error of always saying none over the least there can be": true
+   },
+   "metrics": {
+    "checks": {
+     "answers over the best where that is ten or more": {
+      "limit": 0.5,
+      "sign": ">",
+      "every": [
+       0.8958917670351427
+      ],
+      "value": 0.8958917670351427
+     },
+     "error over the least there can be": {
+      "limit": 1.12,
+      "sign": "<",
+      "every": [
+       1.0354549617321906
+      ],
+      "value": 1.0354549617321906
+     },
+     "error over the least at one to four votes": {
+      "limit": 1.05,
+      "sign": "<",
+      "every": [
+       1.0
+      ],
+      "value": 1.0
+     },
+     "error of always saying none over the least there can be": {
+      "limit": 1.5,
+      "sign": ">",
+      "every": [
+       2.3841172237849153
+      ],
+      "value": 2.3841172237849153
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "d26e2dec968508d9147baa639f6a4e693444c9208bac8b1fd1f29f2c0d66e2d8",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P918": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 91801,
+   "seeds": [
+    91801
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:14:12.609767+00:00",
+   "duration_seconds": 88.493,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "largest error of the chance of a rare answer": true,
+    "largest error of the chance of a common answer": true,
+    "largest error of the chance that there is a value": true,
+    "least error of always saying the average chance": true,
+    "chance of the rarest answer as a multiple of the true one": true,
+    "answers that are not the likelier one": true
+   },
+   "metrics": {
+    "checks": {
+     "largest error of the chance of a rare answer": {
+      "limit": 0.03,
+      "sign": "<",
+      "every": [
+       0.008279333710670467
+      ],
+      "value": 0.008279333710670467
+     },
+     "largest error of the chance of a common answer": {
+      "limit": 0.03,
+      "sign": "<",
+      "every": [
+       0.0071416854858398215
+      ],
+      "value": 0.0071416854858398215
+     },
+     "largest error of the chance that there is a value": {
+      "limit": 0.03,
+      "sign": "<",
+      "every": [
+       0.020247673988342263
+      ],
+      "value": 0.020247673988342263
+     },
+     "least error of always saying the average chance": {
+      "limit": 0.2,
+      "sign": ">",
+      "every": [
+       0.21499999999999997
+      ],
+      "value": 0.21499999999999997
+     },
+     "chance of the rarest answer as a multiple of the true one": {
+      "limit": 1.5,
+      "sign": "<",
+      "every": [
+       0.8882328867912292
+      ],
+      "value": 0.8882328867912292
+     },
+     "answers that are not the likelier one": {
+      "limit": 1,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "24c8e9c7455a233a42feb23dff7b56aa05a13f90c55fcbabf291257c69a1badc",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P919": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 91901,
+   "seeds": [
+    91901
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:14:14.845091+00:00",
+   "duration_seconds": 0.023,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "vanished_mass of a fresh sample": true,
+    "missed_from_current of a fresh sample": true,
+    "missed_from_reference of a fresh sample": true,
+    "vanished_mass when d disappears": true,
+    "missed_from_current when d disappears": true,
+    "missed_from_reference of a new kind at a tenth": true,
+    "unseen share of a new kind at a tenth": true,
+    "missed_from_current when only a new kind came": true,
+    "score of a 0.4% kind gone which a fixed 0.1 line on the score misses": true,
+    "vanished_mass of a 0.4% kind gone": true,
+    "missed_from_current of a 0.4% kind gone": true,
+    "missed_from_current of three rows of a kind gone": true,
+    "missed_from_reference of three rows of a new kind": true
+   },
+   "metrics": {
+    "checks": {
+     "vanished_mass of a fresh sample": {
+      "limit": 0.001,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "missed_from_current of a fresh sample": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "missed_from_reference of a fresh sample": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "vanished_mass when d disappears": {
+      "limit": 0.03,
+      "sign": ">",
+      "every": [
+       0.0515
+      ],
+      "value": 0.0515
+     },
+     "missed_from_current when d disappears": {
+      "limit": 6,
+      "sign": ">",
+      "every": [
+       208.2924747167015
+      ],
+      "value": 208.2924747167015
+     },
+     "missed_from_reference of a new kind at a tenth": {
+      "limit": 6,
+      "sign": ">",
+      "every": [
+       397.3431132846631
+      ],
+      "value": 397.3431132846631
+     },
+     "unseen share of a new kind at a tenth": {
+      "limit": 0.07,
+      "sign": ">",
+      "every": [
+       0.0937
+      ],
+      "value": 0.0937
+     },
+     "missed_from_current when only a new kind came": {
+      "limit": 0.5,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "score of a 0.4% kind gone which a fixed 0.1 line on the score misses": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.04331933656776076
+      ],
+      "value": 0.04331933656776076
+     },
+     "vanished_mass of a 0.4% kind gone": {
+      "limit": 0.001,
+      "sign": ">",
+      "every": [
+       0.0043
+      ],
+      "value": 0.0043
+     },
+     "missed_from_current of a 0.4% kind gone": {
+      "limit": 2,
+      "sign": ">",
+      "every": [
+       12.697346585990964
+      ],
+      "value": 12.697346585990964
+     },
+     "missed_from_current of three rows of a kind gone": {
+      "limit": 0.01,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     },
+     "missed_from_reference of three rows of a new kind": {
+      "limit": 0.01,
+      "sign": "<",
+      "every": [
+       0.0
+      ],
+      "value": 0.0
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "9f5f4b6e4299544f981c2051fea9ea7257b0a099e0a0a886ad1c8418e95fa0a7",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  },
+  "P920": {
+   "mode": "full",
+   "outcome": "met",
+   "seed": 92001,
+   "seeds": [
+    92001
+   ],
+   "steps_override": null,
+   "started_at": "2026-12-29T23:14:14.868646+00:00",
+   "duration_seconds": 0.045,
+   "accelerator": "cpu",
+   "threads": 32,
+   "checks": {
+    "times_noise of a fresh sample": true,
+    "times_noise of amounts missing at 9% instead of 5%": true,
+    "score of amounts missing at 9% instead of 5% which a fixed 0.1 line on the score misses": true,
+    "times_noise when missing amounts disappear": true,
+    "times_noise of amounts missing at 3% where none were": true,
+    "times_noise of 0.4% missing amounts gone": true,
+    "score of 0.4% missing amounts gone which a fixed 0.1 line on the score misses": true,
+    "times_noise of three missing amounts gone": true,
+    "times_noise of three amounts newly missing": true,
+    "times_noise of one amount missing in a small batch": true
+   },
+   "metrics": {
+    "checks": {
+     "times_noise of a fresh sample": {
+      "limit": 1,
+      "sign": "<",
+      "every": [
+       0.35511061416028783
+      ],
+      "value": 0.35511061416028783
+     },
+     "times_noise of amounts missing at 9% instead of 5%": {
+      "limit": 2,
+      "sign": ">",
+      "every": [
+       4.546347001396203
+      ],
+      "value": 4.546347001396203
+     },
+     "score of amounts missing at 9% instead of 5% which a fixed 0.1 line on the score misses": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.07378343880627349
+      ],
+      "value": 0.07378343880627349
+     },
+     "times_noise when missing amounts disappear": {
+      "limit": 2,
+      "sign": ">",
+      "every": [
+       9.630481409602996
+      ],
+      "value": 9.630481409602996
+     },
+     "times_noise of amounts missing at 3% where none were": {
+      "limit": 2,
+      "sign": ">",
+      "every": [
+       7.464187505108862
+      ],
+      "value": 7.464187505108862
+     },
+     "times_noise of 0.4% missing amounts gone": {
+      "limit": 2,
+      "sign": ">",
+      "every": [
+       2.656185323590595
+      ],
+      "value": 2.656185323590595
+     },
+     "score of 0.4% missing amounts gone which a fixed 0.1 line on the score misses": {
+      "limit": 0.1,
+      "sign": "<",
+      "every": [
+       0.04093863199412551
+      ],
+      "value": 0.04093863199412551
+     },
+     "times_noise of three missing amounts gone": {
+      "limit": 1,
+      "sign": "<",
+      "every": [
+       0.7362145017258251
+      ],
+      "value": 0.7362145017258251
+     },
+     "times_noise of three amounts newly missing": {
+      "limit": 1,
+      "sign": "<",
+      "every": [
+       0.7362145017258251
+      ],
+      "value": 0.7362145017258251
+     },
+     "times_noise of one amount missing in a small batch": {
+      "limit": 1,
+      "sign": "<",
+      "every": [
+       0.576606704792906
+      ],
+      "value": 0.576606704792906
+     }
+    }
+   },
+   "provenance": {
+    "script_sha256": "bc95f021364f6168867ff4a556377a64bfddf27a50a4235f229bf418f9735351",
+    "packages": {
+     "relflow": "0.8.0rc1"
+    }
+   }
+  }
+ }
+}
