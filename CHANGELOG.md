@@ -12,7 +12,7 @@ serving are Rust, declaring models and writing processors is Python, and nothing
 
 ### What is different from 0.7
 
-Models are declared alike, and the README's "Coming from relflow 0.7" lists every name that changed. What to expect:
+Models are declared alike. What to expect:
 
 - **Models that 0.7 saved do not load.** Train them again. A model is one safetensors file now, whose metadata holds
   what it learned of its data, and loading it runs no code but the imports it names.
