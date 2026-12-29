@@ -1,9 +1,82 @@
 ---
 title: Training and learned state
 description: Understand what fitting learns, how evaluation uses it, and what saved models retain.
+tableOfContents:
+  maxHeadingLevel: 2
 ---
 
 import ConceptPage from '../../../components/ConceptPage.astro';
 import { training } from '../../../data/advanced/training';
 
 <ConceptPage concept={training} />
+
+## Follow a run
+
+In a terminal or a notebook, `fit` shows one line that says how far the run is. The
+report of every epoch stays in `model.history`: its losses, its seconds, and the
+metrics that `validate` would measure of the weights it ended with.
+
+```python
+def watch(metrics: dict[str, object]) -> bool:
+    """Hear of every step. Returning False ends the run."""
+    return metrics["loss/train"] < 1e3
+
+
+model.fit(
+    "purchase/train/*.parquet",
+    validate="purchase/validation/*.parquet",
+    on_step=watch,
+    log="runs/purchase.jsonl",
+)
+print(model.history[-1]["metrics"])
+```
+
+`log` appends the metrics of every step and epoch to a JSON Lines file. `on_epoch`
+is called with each epoch's report, and `callbacks` takes objects with several
+of these hooks: subclass `rf.Callback` to hear of the start, the steps, the
+epochs, the checkpoints, and the end.
+
+## Train on several devices
+
+Distributed training gives several model replicas disjoint observations and
+combines their gradients:
+
+```python
+model.fit(
+    "purchase/train/*.parquet",
+    validate="purchase/validation/*.parquet",
+    batch_size=128,
+    accumulate=2,
+    device="cuda:0",
+    devices=2,
+)
+```
+
+This example requires two NVIDIA cards in one machine. Training across several
+machines is not supported.
+
+Each device receives up to 128 customer observations per training step. Two
+devices therefore process up to 256 customers together; two accumulated batches
+contribute up to 512 before an optimizer update. Partial tails can be smaller.
+
+Those counts describe outer rows. They do not count the orders inside a
+customer, nor the number of supervised target positions. Branch caps and
+collection lengths independently determine the work inside each row.
+
+| Control | Scope |
+| --- | --- |
+| `batch_size` on `fit` | Outer observations per device. |
+| `devices` | Number of participating model replicas, or their names. |
+| `accumulate` | Number of batches each device adds up before an optimizer update. |
+| `workers` | Threads that turn rows into what the model reads, not the number of accelerators. |
+| `shuffle` | Rows each training row is shuffled among. |
+| Branch `length` | Retained records within each observation. |
+
+Leave `accumulate` out on a card and `fit` finds how many rows fit into its memory
+at once. It tries two steps on the heaviest of the first batches, and halves the rows
+until they take no more than 80% of the memory. It then adds up as many batches as
+give `batch_size` rows a step, so a step learns from the same rows either way.
+
+New labels can arrive while several devices train. All of them agree on each
+label's place before the next step, so the replicas stay one model. See
+[online vocabulary](/advanced/online-vocabulary/) for what admission means.

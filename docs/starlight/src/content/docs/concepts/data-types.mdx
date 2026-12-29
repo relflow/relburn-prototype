@@ -4,11 +4,10 @@ description: Understand how typed leaves bind to source data, represent values, 
 ---
 
 import ConceptSummary from '../../../components/ConceptSummary.astro';
-import RegistryContracts from '../../../components/RegistryContracts.astro';
 import StateToken from '../../../components/StateToken.astro';
 import { dataTypes } from '../../../data/concepts/data-types';
 
-All input data for relflow models is represented as the leaf of a model tree. As mentioned under [Modular Modeling](/modular/), relflow defines a plug-in registry for each data leaf; this registry enforces fulfillment of a contract in which:
+All input data for relflow models is represented as the leaf of a model tree. Every leaf type fulfills a contract in which:
 
 - Raw data, in its nominal state, is passed to the leaf
 - A vector of standard dimensionality (as determined by the model’s initialization) is emitted by the leaf and passed along the leaf’s heritage path.
@@ -23,29 +22,19 @@ The state of a data observation must be one of five distinct values, given in th
 | --- | --- |
 | <StateToken state="valued" /> | The data observed does exist, and is available for modeling purposes |
 | <StateToken state="null" /> | The observation has no value for this field (`None`/null). |
-| <StateToken state="padded" /> | No collection item exists at this position; padding aligns differently sized collections. |
+| <StateToken state="padded" /> | No collection item exists at this position. The model never sees padding, as it reads collections at their own size; a [profile](/advanced/profiles/) counts it. |
 | <StateToken state="masked" /> | The data observed does exist, but is intentionally hidden for model training / reconstruction |
-| <StateToken state="other" /> | The data observed is not `None`, but it also is not of a usable value for modeling (this may be a `np.NaN` value for numerical representation, or a Vector with infinite values) |
+| <StateToken state="other" /> | The data observed is not `None`, but it also is not of a usable value for modeling (this may be a `NaN` value for numerical representation, or a Vector with infinite values) |
 
 This state value is incorporated into the same embedding which a relflow leaf emits as the data observation’s representation. The decoder of each leaf, unless otherwise stated, will decode the learned embedding into
 
 1. A discrete `state` value, penalized by cross-entropy
 2. A representation of the original content, penalized with unique loss functions for each leaf.
 
-## Registry contracts
-
-The registry defines the following components. Output and Write are optional.
-
-<RegistryContracts />
-
-These signatures show the underlying interfaces. Implementations use relflow’s leaf type base classes and registration decorators.
-
-We defer discussion on how users may hook into, overwrite certain components for existing data types, and even create unique data types with custom handling, to the [Custom leaf types](/advanced/custom-data-types/).
-
 ## Leaf addresses
 
 The heritage path of a data leaf describes where each leaf exists in relation to all, if any, parent branches. This heritage path is represented in a 1:1 manner with standard file-path addresses, where the root directory of a file-path represents a model object.
 
-Critically, the default heritage path for a leaf is the assumed query path under which the leaf’s data exists, relative to the tensordict in which data is passed from a data loader (and optional pre-processor) into the model.
+Critically, the default heritage path for a leaf is the assumed path under which the leaf’s data exists, relative to the record in which data is passed from a data source (and optional pre-processor) into the model. Use `source=` when the data has another name or place: `source="billing.total"` enters a struct, and `source="../signup"` reads from the parent record.
 
 <ConceptSummary concept={dataTypes} />

@@ -1,34 +1,25 @@
 import { test, expect } from '@playwright/test';
 
-test('API map opens source-derived fields, inherited documentation, and request methods', async ({
-  page,
-}) => {
-  await page.goto('/api-map/?q=rf.Number');
+test('API map opens source-derived options and their documentation', async ({ page }) => {
+  await page.goto('/api-map/?q=rf.Coordinates');
   const map = page.locator('[data-api-map]');
   await expect(map.locator('[data-api-entry]:visible')).toHaveCount(1);
+  await page.goto('/api-map/?q=rf.Number');
   await map.getByRole('link', { name: 'rf.Number', exact: true }).click();
   await expect(page).toHaveURL(/\/api\/rf-number\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('rf.Number');
   const reference = page.locator('.api-reference');
-  await expect(reference).toContainText('Continuous numeric scalar with raw and signed-log lanes');
-  await expect(reference.getByRole('link', { name: 'the base definition ↗' })).toHaveAttribute(
-    'href',
-    /\/src\/relflow\/leaves\/number\.py#L\d+$/,
-  );
-  const fields = reference.locator('.api-fields');
-  await expect(
-    fields.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /^active/ }) }),
-  ).toContainText('Inherited');
-  await expect(
-    fields.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /^n_bands/ }) }),
-  ).toContainText('8');
-  const normalization = reference.locator('#method-normalization');
-  await normalization.locator('summary').click();
-  await expect(normalization).toContainText('dict[str, float | int | None]');
-  await expect(normalization).toContainText('source-unit normalizer');
+  await expect(reference).toContainText('Integers, floats and decimals');
+  const row = (name: RegExp) =>
+    reference
+      .locator('.api-table')
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name }) });
+  await expect(row(/^hurdle/)).toContainText('A value that many cells hold exactly');
+  await expect(row(/^active/)).toContainText('Whether the model reads or predicts it');
   await expect(reference.locator('nav a').last()).toHaveAttribute(
     'href',
-    /\/blob\/[a-f0-9]{40}\/src\/relflow\/leaves\/number.py#L\d+$/,
+    /\/blob\/[a-f0-9]{40}\/python\/relflow\/leaves\.pyi#L\d+$/,
   );
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     await page.evaluate(() => innerWidth),
@@ -46,37 +37,39 @@ test('model methods show source parameter documentation and typed returns', asyn
     reference
       .locator('table')
       .filter({ has: page.locator('caption').filter({ hasText: 'Parameters' }) }),
-  ).toContainText('Predicates used to select nodes.');
-  await expect(reference).toContainText('Raise when a selected node cannot accept');
+  ).toContainText('Which nodes to change.');
+  await expect(reference).toContainText('Fail if a selected node has no such setting.');
   await expect(
     reference
       .locator('table')
       .filter({ has: page.locator('caption').filter({ hasText: 'Returns' }) }),
   ).toContainText('None');
-  const code = reference.locator('.expressive-code').first();
+  const code = reference.locator('.expressive-code').last();
   await code.locator('.copy button').click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('**values: object');
-  await page.goto('/api/rf-model/');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('model.update(');
+  await page.goto('/api/rf-enum/');
   await page.locator('.api-overloads summary').click();
-  await expect(page.locator('.api-overloads .expressive-code')).toHaveCount(3);
+  await expect(page.locator('.api-overloads .expressive-code')).toHaveCount(2);
+  await page.goto('/api/rf-model/');
   await page.locator('.api-method-link a').filter({ hasText: 'rf.Model.fit' }).click();
   await expect(page).toHaveURL(/\/api\/model-fit\/$/);
-  await expect(page.locator('.api-reference')).toContainText('ema_decay');
+  await expect(page.locator('.api-reference')).toContainText('checkpoint');
 });
 
-test('aliases and external reexports identify their source without invented interfaces', async ({
-  page,
-}) => {
-  await page.goto('/api/rf-requestbase/');
-  await page.locator('.api-reference').getByRole('link', { name: 'rf.Leaf', exact: true }).click();
-  await expect(page).toHaveURL(/\/api\/rf-leaf\/$/);
-  await page.goto('/api/rf-earlystopping/');
+test('options of a data source are listed one by one, and internals stay out', async ({ page }) => {
+  await page.goto('/api/rf-data/');
   const reference = page.locator('.api-reference');
-  await expect(reference).toContainText('lightning.pytorch.callbacks.EarlyStopping');
-  await expect(
-    reference.getByRole('link', { name: 'Read the upstream reference ↗' }),
-  ).toHaveAttribute('href', /^https:\/\/lightning.ai\//);
+  for (const option of ['sample', 'readers', 'chunk'])
+    await expect(
+      reference
+        .locator('.api-table')
+        .first()
+        .getByRole('rowheader', { name: new RegExp(`^${option}`) }),
+    ).toHaveCount(1);
+  await page.goto('/api/rf-profile/');
   await expect(reference.getByRole('heading', { name: 'Signature' })).toHaveCount(0);
+  await expect(reference).toContainText('What one pass over some data measured');
+  await expect(reference.locator('.api-fields')).not.toContainText('native');
 });
 
 test('API navigation and signatures remain readable without JavaScript', async ({ browser }) => {
@@ -92,8 +85,7 @@ test('API navigation and signatures remain readable without JavaScript', async (
       .getByRole('link', { name: 'rf.Model', exact: true })
       .click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('rf.Model');
-    await page.locator('.api-overloads summary').click();
-    await expect(page.locator('.api-overloads')).toContainText('preset: str');
+    await expect(page.locator('.api-signature').first()).toContainText('preset: str');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
       await page.evaluate(() => innerWidth),
     );

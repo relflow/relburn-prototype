@@ -1,6 +1,6 @@
 ---
 title: Online vocabulary
-description: Understand label admission, cold starts, mutable training state, vocabulary growth, and deployment boundaries.
+description: Understand label admission, cold starts, vocabulary growth, and deployment boundaries.
 tableOfContents:
   maxHeadingLevel: 2
 ---
@@ -21,28 +21,48 @@ The [Category](/data-types/category/), [Set](/data-types/set/), and
 ## Follow one field through its lifecycle
 
 An online vocabulary belongs to a **field address**, such as `/next_category`.
-It maps labels to model-owned rows. Repeated records at that address use the
-same field state; a different Category field has its own vocabulary even when
-some strings happen to match.
+It holds the labels that field has learned, in the order they came, and how often
+training read each one.
 
 | Phase | Vocabulary and field state | Parameters |
 | --- | --- | --- |
-| Encoding a training batch | Capture batch-local labels and pristine exposure for the supplied records. | No optimizer step occurs. |
-| Binding before forward | Resolve local IDs against the owning model and admit new labels. | Allocate additional rows when needed. |
-| Training batch start | Use the committed label-to-row mapping. | Initialize still-zero admitted content rows before learning uses them. |
-| Training forward and optimization | Apply pristine observation statistics to the model. | Gradients update representations and requested prediction heads. |
-| Validation, test, prediction | Look up existing labels without automatic admission or training-count updates. | Use the fitted parameters. |
-| Save and load | Restore label identity and storage alongside model state. | Restore the corresponding learned rows. Full optimizer continuation requires a training checkpoint. |
+| Profiling, before the first step | Admit and count every label that the profile reads. | Allocate a row for each. |
+| Training | Admit labels the profile did not read, as they come, and count every label again. | Grow to hold them. Gradients update representations and requested prediction heads. |
+| Validation, test, prediction | Look up existing labels. Nothing is admitted or counted. | Use the fitted parameters. |
+| Save and load | Restore labels, their order, and their counts alongside model state. | Restore the corresponding learned rows. Continuing the optimizer requires a training checkpoint. |
 
-The table follows the data-module path. In every path, the `strata` passed to
-encoding determines whether admission and observation learning are enabled.
-Calling `model.encode(..., strata="train")` directly admits new labels and
-updates counts immediately, even without `fit` or a backward pass. Treat it as a mutation, rather than a dry-run inspection.
-Torch's training/evaluation flag does not replace the encoding split.
+A profile of a sample is therefore enough to start with: `rf.Data(..., sample=0.01)`
+measures one row in a hundred, and training admits the labels it missed.
 
-These phases are implemented separately by
-[observation and binding](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/category.py#L191)
-and [model-owned learning](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/category.py#L396).
+`model.encode(rows, strata="train")` also admits and counts the labels in its rows,
+without `fit` or a training step. Treat it as a mutation, rather than a dry-run
+inspection. The other strata change nothing.
+
+## One label, one representation
+
+Equal labels share one representation across every Category and Set of a model. A
+city where a customer lives and a city they flew to are learned together, and a
+field that rarely holds a label reads what the other fields learned of it. Each
+field still keeps its own labels, order, and counts, so its predictions name only
+labels that it has learned itself. A Group shares nothing: how its labels lean is
+its own.
+
+Equal labels should therefore mean the same thing. Where they don't, as with a
+store numbered `1` and a status of `1`, name them apart in a preprocessor. Labels
+match to the letter, so trim or lowercase text there too:
+
+```python
+import polars as pl
+import relflow as rf
+
+
+@rf.preprocess
+def tidy_labels(frame: pl.DataFrame) -> pl.DataFrame:
+    return frame.with_columns(
+        pl.format("store {}", "store").alias("store"),
+        pl.col("city").str.strip_chars().str.to_lowercase(),
+    )
+```
 
 ## Continue fitting on a later cohort
 
@@ -67,8 +87,6 @@ describes the next observed shopping category. Keep a separate, fixed test
 cohort to compare the initial and updated models on the same decisions.
 
 ```python
-from pathlib import Path
-
 import relflow as rf
 
 
@@ -78,85 +96,54 @@ class ShoppingModel(rf.Model):
     region = rf.Category
     preferred_channel = rf.Category
     account_age_days = rf.Number
-    next_category = rf.Category(predict=True, topk=[3])
+    next_category = rf.Category(predict=True, top=3)
 
 
-def fit_cohort(model: rf.Model, directory: Path) -> None:
-    """Fit one prepared cohort using a fresh data module for this model."""
-    data = rf.ArrowDataModule(
-        train=directory / "train.parquet",
-        validate=directory / "validation.parquet",
-        num_workers=0,
-        pin_memory=False,
-    )
+def fit_cohort(model: rf.Model, directory: str) -> None:
+    """Fit one prepared cohort, from what the model already learned."""
     model.fit(
-        data,
+        f"{directory}/train.parquet",
+        validate=f"{directory}/validation.parquet",
         batch_size=128,
         learning_rate=1e-4,
-        max_epochs=8,
+        epochs=8,
     )
 
 
-if __name__ == "__main__":
-    model = ShoppingModel(preset="small")
-    fit_cohort(model, Path("cohorts/initial"))
-    before: tuple[str, ...] = rf.Category.vocabulary(
-        model, "/next_category"
-    )
+model = ShoppingModel(preset="small")
+fit_cohort(model, "cohorts/initial")
+before = model.profiled.learned("/next_category")
 
-    fit_cohort(model, Path("cohorts/update"))
-    after: tuple[str, ...] = rf.Category.vocabulary(
-        model, "/next_category"
-    )
-    admitted: set[str] = set(after) - set(before)
-    exposure: dict[str, int] = rf.Category.counts(
-        model, "/next_category"
-    )
+fit_cohort(model, "cohorts/update")
+after = model.profiled.learned("/next_category")
 
-    print(admitted)
-    print(exposure)
-    model.save("shopping-updated.rf")
+print(set(after["labels"]) - set(before["labels"]))
+print(dict(zip(after["labels"], after["counts"])))
+model.save("shopping-updated.rf")
 ```
 
 The second fit keeps the model's existing vocabulary and learned state while
 starting a new optimizer run. It can learn new categories and revise older
 representations. Vocabulary retention alone does not preserve old-cohort
 quality: include representative older examples and evaluate those cohorts
-explicitly. The [training lifecycle](/advanced/training/) explains full
-checkpoint continuation through `ckpt_path`.
+explicitly. [Checkpoints and state](/advanced/checkpoints-and-state/) explains
+how to carry on a run that was cut short instead.
 
-The inspection calls return snapshots. Editing `exposure` or constructing a
-different tuple does not edit the model. Counts describe accumulated training
-exposure, including repeated epochs and repeated training-mode encoding;
-they are not unique-customer counts or a confidence score. Input augmentation
-does not erase the original exposure. See the
-[snapshot and counter implementation](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/category.py#L63).
+The inspection calls return snapshots. Editing them does not edit the model.
+Counts describe accumulated training exposure, including repeated epochs; they are
+not unique-customer counts or a confidence score. Hiding an input does not erase
+the original exposure.
 
-## Admission leaves a neutral row until training starts
+## A label admitted later starts untrained
 
-Category and Set content rows start at zero. When training-mode encoding
-admits another label, its new content row also stays at zero. Merely finding
-a label in `vocabulary(...)` is therefore insufficient evidence that its
-representation has learned anything.
+Merely finding a label in `learned(...)["labels"]` is insufficient evidence that its
+representation has learned anything. A label that training admits starts from a
+row that has seen no example, and leaves the rows of every other label as they
+were. The examples that follow teach it.
 
-At training-batch start, the registered callback gives every still-zero
-assigned content row a deterministic random initialization. Already nonzero
-rows keep their values. The callback prevents many newly admitted labels
-from remaining indistinguishable zero vectors throughout learning. Decoder
-growth initially uses silent output rows as well.
-
-This is why zero content rows after a standalone training-mode `encode`
-are expected. Resume the normal training lifecycle before interpreting the
-new labels as learned. Direct custom training loops must retain the binding,
-initialization, and statistics lifecycle supplied by relflow's registered
-components and callbacks.
-
-The exact row behavior is specified by the
-[admitted-row callback](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/shared/vocabulary.py#L453)
-and its [initialization tests](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/shared/test_vocabulary_growth.py#L744).
-Growth tests compare existing logits with floating-point tolerance when
-matrix dimensions change; admission is not a promise of bit-for-bit equality
-for every returned probability.
+Before a validation pass, relflow logs a warning for each field with labels that
+training has read fewer than ten times. Continue training, and evaluate low-exposure
+labels separately.
 
 ## Separate unknown content from missing values
 
@@ -167,103 +154,47 @@ for every returned probability.
 | A null Category field | The field's separate null state. |
 | Floating-point NaN in Category | The `other` state, without vocabulary admission. |
 | An empty Set | A valued set containing no members. |
-| A Set containing unknown members | Known members remain usable; unknown-member presence uses the shared learned unavailable representation. Their unseen identities cannot be recovered from it. |
+| A Set containing unknown members | Known members remain usable; unknown-member presence uses a learned unavailable representation. Their unseen identities cannot be recovered from it. |
 
-An unfamiliar Category label contributes no label-specific content vector.
-Its valued state remains distinct from null. Set has an additional learned
-unavailable representation, so a set with unknown members can differ from
-an empty set. The
-[Category embedding](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/category.py#L294)
-and [Set pooling](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/set.py#L334)
-own these different fallback behaviors.
+`unknown` simulates unavailable known input content during training: by default, one
+known label in a hundred reads as an unknown one. It leaves the answers intact. This
+trains fallback behavior; it does not add a new identity to the output vocabulary
+during prediction.
 
-`p_unavailable` simulates unavailable known input content during training.
-It leaves the reconstruction answer intact. This trains fallback behavior;
-it does not add a new identity to the output vocabulary during prediction.
-Keep source scalar types and any `strip`/`cased` policy consistent between
-training and serving: folding changes the keys and written labels.
+For a Category target, the model can only name labels it has learned.
+Evaluate answer coverage alongside performance on known labels: `validate` reports
+`coverage.content` beside `accuracy.content`. Set also returns learned labels, with
+independent probabilities. Its `threshold` filters returned members without changing
+the training objective; `threshold=None` keeps all of them. An empty filtered result
+does not establish that unseen memberships are impossible.
 
-For a Category target, the model can only name populated vocabulary labels.
-Evaluate answer coverage alongside performance on known labels. Set also
-returns populated labels, with independent probabilities. Its output
-`threshold` filters returned pairs without changing the training objective;
-`threshold=None` keeps all populated entries. An empty filtered result does
-not establish that unseen memberships are impossible.
+## Budget for a growing vocabulary
 
-## Budget for labels and allocation separately
-
-Storage grows geometrically as new labels arrive. **Populated labels** and
-**allocated rows** are different quantities: spare capacity is not another
-class, does not belong in `vocabulary(...)`, and must not enlarge a reported
-top-k result. Use `len(rf.Category.vocabulary(model, "/next_category"))`
-when you need the number of populated labels.
-
-There is no public `size` or `capacity` constructor option on these fields.
-Automatic growth removes a fixed allocation ceiling; memory consumption
-still grows with the state you retain. The
-[storage contract tests](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/shared/test_vocabulary_storage.py#L62)
-cover spare allocation, schema/checkpoint preservation, and top-k limits.
+Storage grows as new labels arrive. There is no `size` or `capacity` option on these
+fields. Growth removes a fixed allocation ceiling; memory consumption still grows
+with the state you retain.
 
 | Type | Identity state and output support |
 | --- | --- |
 | [Category](/data-types/category/) | Learns label-specific representations and grows a target's named output support. |
 | [Set](/data-types/set/) | Learns memberships over a growing vocabulary; returned probabilities are independent. |
 | [Enum](/data-types/enum/) | Uses a fixed declared label set. An undeclared non-null value is an error, including during evaluation. |
-| [Group](/data-types/group/) | Keeps a fixed group count, but stores trainable assignment logits for each admitted identity. Vocabulary memory still grows. |
+| [Group](/data-types/group/) | Keeps a fixed group count, and one number per group for each admitted label. Vocabulary memory still grows, far more slowly than a Category's. |
 | [Hash](/data-types/hash/) | Represents identifier matching without a persistent learned identity vocabulary; it does not learn a personal profile for every new ID. |
 
-Group's explicit `assign` and `override` helpers have their own mutation
-rules and can admit identities outside the automatic training path. Use
-them on an idle model with unshared vocabulary state, as described in
-[Group's Request Methods](/data-types/group/#request-methods).
-
-## Preserve ownership across workers, ranks, and checkpoints
-
-Prefetched batches carry a batch-local label dictionary. Before forward,
-the owning model binds those local IDs to its live vocabulary. Training
-growth gathers new labels across participating distributed ranks before
-publishing their model-owned IDs. Vocabulary integers are therefore internal
-addresses, not durable business identifiers.
-
-Keep encoded batches attached to the model and binding lifecycle that owns
-them. When extending the loader, preserve the full encoded batch and its
-bindings rather than copying leaf tensors into an unrelated model. The
-[binding implementation](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/shared/vocabulary.py#L108)
-and [prefetch/rebinding tests](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/shared/test_vocabulary_growth.py#L157)
-define that boundary.
-
-Live growth migrates the affected parameters, gradients, and supported
-optimizer state together. Existing optimizer groups and scheduler objects
-remain in place within one fit. An application that replaces an embedding
-parameter directly can leave its optimizer pointing at the old tensor;
-use the framework's lifecycle instead. The
-[resize contract](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/shared/resize.py#L68)
-supports Adam/AdamW moments and SGD momentum and rejects unsupported state
-entries before applying a change. The
-[distributed growth test](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/shared/test_distributed_vocabulary_growth.py#L227)
-exercises CPU DDP with prefetched workers and gradient accumulation; other
-parallel strategies need their own validation.
-
-Save and restore label metadata together with its learned rows. Independently
-trained models can assign different row numbers to the same label. Loading
-only selected weight tensors or hand-copying a vocabulary dictionary loses
-that relationship. `model.save` / `rf.Model.load` preserve model state;
-resuming optimizer, scheduler, and Trainer progress uses a full Lightning
-checkpoint. The [growth and resume tests](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/shared/test_vocabulary_growth.py#L485)
-exercise restoring training state before further admissions.
+Group's explicit `assign` and `override` helpers can admit labels outside training,
+as described in [Group's reference](/data-types/group/).
 
 ## Diagnose coverage, exposure, and retention separately
 
-Use vocabulary snapshots to answer **can the model name this label?**
-Use training counts (`rf.Category.counts`; Set keeps none) to answer **has
-this label been observed during training?** Use held-out cohorts to answer **does the current model predict
-it usefully?** None of those questions substitutes for the other two.
+Use the learned labels to answer **can the model name this label?**
+Use their counts to answer **has this label been observed during training?**
+Use held-out cohorts to answer **does the current model predict it usefully?**
+None of those questions substitutes for the other two.
 
-The selected [Evidence library](/evidence/) keeps measurements tied to their
+The [Evidence library](/evidence/) keeps measurements tied to their
 recorded release and protocol. Start with the checks on
-[admission followed by continued learning](/evidence/P059/),
+[labels that are let in later](/evidence/P059/),
 [unknown target coverage](/evidence/P056/), and
 [retention when old examples stop arriving](/evidence/P086/).
-Inspect their selected CI records and controls; they do not establish the
-quality of a new deployment cohort or silently become measurements of the
-implementation described above.
+They do not establish the quality of a new deployment cohort.

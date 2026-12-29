@@ -52,86 +52,33 @@ const pythonRules = [
     note: reference.options.embed,
   },
   {
-    pattern: /\bn_dim\s*=\s*(\d+)\b/g,
+    pattern: /\bsize\s*=\s*(\d+)\b/g,
+    accept: (_match, context, offset) => context.callAt(offset) === 'rf.Vector',
     note: (match) => reference.options.vectorWidth({ width: match[1] }),
-  },
-  {
-    pattern: /\bstrip\s*=\s*True\b/g,
-    note: reference.options.strip,
-  },
-  {
-    pattern: /\bcased\s*=\s*False\b/g,
-    note: reference.options.uncased,
   },
   {
     pattern: /\bthreshold\s*=\s*(?:\[[^\]]*\]|None\b|0?\.\d+\b|[01]\b)/g,
     note: reference.options.threshold,
   },
   {
-    pattern: /\btopk\s*=\s*\[[^\]]*\]/g,
-    note: reference.options.topk,
+    pattern: /\btop\s*=\s*\d+\b/g,
+    note: reference.options.top,
   },
   {
     pattern: /\bobjective\s*=\s*["'](?:mae|mse|huber|l1|l2)["']/g,
     note: reference.options.objective,
   },
   {
-    pattern: /\bmax_length\s*=\s*(\d+)\b/g,
-    note: (match) => reference.options.maxLength({ tokens: match[1] }),
+    pattern: /\bhurdle\s*=\s*(?:\([^)]*\)|["'][^"']+["']|-?\d+(?:\.\d+)?)/g,
+    note: reference.options.hurdle,
   },
   {
-    pattern: /\bstore\s*=\s*["'][^"']+["']/g,
-    accept: (_match, context, offset) =>
-      ['rf.Text', 'rf.Image', 'rf.Audio', 'rf.Video'].includes(context.callAt(offset)),
-    note: reference.options.store,
+    pattern: /\binto\s*=\s*["'][^"']+["']/g,
+    note: reference.options.into,
   },
   {
-    pattern: /\bcache\s*=\s*(?:True|False|\d+)\b/g,
-    accept: (_match, context, offset) =>
-      ['rf.Text', 'rf.Image', 'rf.Audio', 'rf.Video'].includes(context.callAt(offset)),
-    note: reference.options.cache,
-  },
-  {
-    pattern: /\bmemory\s*=\s*(?:None|\d+)\b/g,
-    accept: (_match, context, offset) =>
-      ['rf.Text', 'rf.Image', 'rf.Audio', 'rf.Video'].includes(context.callAt(offset)),
-    note: reference.options.memory,
-  },
-  {
-    pattern: /\btokenizer_batch_size\s*=\s*\d+\b/g,
-    accept: (_match, context, offset) => context.callAt(offset) === 'rf.Text',
-    note: reference.options.tokenizerBatchSize,
-  },
-  {
-    pattern: /\bresident\s*=\s*(?:None|\d+)\b/g,
-    accept: (_match, context, offset) =>
-      ['rf.Text', 'rf.Image', 'rf.Audio', 'rf.Video'].includes(context.callAt(offset)),
-    note: reference.options.resident,
-  },
-  {
-    pattern: /\bbase\s*=\s*["'][^"']+["']/g,
-    accept: (_match, context, offset) =>
-      ['rf.Image', 'rf.Audio', 'rf.Video'].includes(context.callAt(offset)),
-    note: reference.options.base,
-  },
-  {
-    pattern: /\bimmutable\s*=\s*True\b/g,
-    accept: (_match, context, offset) =>
-      ['rf.Image', 'rf.Audio', 'rf.Video'].includes(context.callAt(offset)),
-    note: reference.options.immutable,
-  },
-  {
-    pattern: /\bmax_windows\s*=\s*(\d+)\b/g,
-    accept: (_match, context, offset) => ['rf.Audio', 'rf.Video'].includes(context.callAt(offset)),
-    note: (match) => reference.options.maxWindows({ count: match[1] }),
-  },
-  {
-    pattern: /\bformat\s*=\s*["'](?:parquet|ipc)["']/g,
-    accept: (_match, context, offset) => context.callAt(offset) === 'rf.Writer',
-    note: reference.options.format,
-  },
-  {
-    pattern: /\bn_groups\s*=\s*(\d+)\b/g,
+    pattern: /\brf\.Group\(\s*(\d+)\b/g,
+    capture: 1,
     note: (match) => reference.options.groupCount({ count: match[1] }),
   },
   {
@@ -144,13 +91,14 @@ const pythonRules = [
     note: reference.options.delta,
   },
   {
-    pattern: /\bquery(?=\s*=)/g,
-    note: reference.options.query,
+    pattern: /\bsource(?=\s*=)/g,
+    accept: (_match, context, offset) => Boolean(context.callAt(offset)),
+    note: reference.options.source,
   },
   ...[
-    /\bquery\s*=\s*["']([^"']+)["']/g,
-    /\bquery\s*=\s*\(\s*["']([^"']+)["']/g,
-    /\bquery\s*=\s*\(\s*["'][^"']+["']\s*,\s*["']([^"']+)["']/g,
+    /\bsource\s*=\s*["']([^"']+)["']/g,
+    /\bsource\s*=\s*\(\s*["']([^"']+)["']/g,
+    /\bsource\s*=\s*\(\s*["'][^"']+["']\s*,\s*["']([^"']+)["']/g,
   ].map((pattern) => ({
     pattern,
     capture: 1,
@@ -170,10 +118,6 @@ const pythonRules = [
   {
     pattern: /\bvalues\s*=\s*\([^)]*\)/g,
     note: reference.options.values,
-  },
-  {
-    pattern: /\bpattern\s*=\s*["'][^"']+["']/g,
-    note: reference.options.pattern,
   },
   {
     pattern: /\btask(?=\s*=)/g,
@@ -197,11 +141,16 @@ const pythonRules = [
     note: (match) => reference.workflows[match[2].slice(1)],
   },
   {
+    pattern: /\.profiled(\.learned)(?=\s*\()/g,
+    capture: 1,
+    note: reference.workflows.learned,
+  },
+  {
     pattern: /\bbatch_size\s*=\s*(\d+)\b/g,
     note: (match) => reference.options.batchSize({ size: match[1] }),
   },
   {
-    pattern: /\bretain\s*=\s*\([^)]*\)/g,
+    pattern: /\bretain\s*=\s*[\[(][^\])]*[\])]/g,
     note: reference.options.retain,
   },
 ];
@@ -211,10 +160,6 @@ const shellRules = [
   {
     pattern: /\buv run\b/g,
     note: reference.syntax.uvRun,
-  },
-  {
-    pattern: /relflow\[text\]/g,
-    note: reference.syntax.textDependencies,
   },
 ];
 

@@ -12,7 +12,6 @@ const types = [
   'number',
   'ordinal',
   'period',
-  'quantile',
   'set',
   'text',
   'vector',
@@ -40,24 +39,17 @@ function restore(node) {
   return node.value;
 }
 
-function rich(content, extra = {}) {
-  return {
-    state: { valued: 0.96, null: 0.01, padded: 0.01, masked: 0.01, other: 0.01 },
-    content,
-    inferred: true,
-    ...extra,
-  };
+/** One target's answer as predict returns it. */
+function answer(content, extra = {}) {
+  return { ...content, present: 0.96, ...extra };
 }
 
 function prediction(content, extra = {}) {
-  return tree(
-    { predictions: { answer: rich(content, extra) } },
-    { id: 'fixture', predictions: true },
-  ).children[0].children[0];
+  return tree({ answer: answer(content, extra) }, { id: 'fixture', predictions: true }).children[0];
 }
 
-test('all 39 authored output rows retain all 59 rich leaves and every returned field', () => {
-  assert.equal(examples.length, 39);
+test('every authored output row retains its predictions and every returned field', () => {
+  assert.equal(examples.length, 36);
   const kinds = {};
   for (const example of examples) {
     const before = JSON.stringify(example.output);
@@ -97,9 +89,9 @@ test('all 39 authored output rows retain all 59 rich leaves and every returned f
     );
   }
   assert.deepEqual(kinds, {
-    probability: 21,
+    probability: 20,
     category: 8,
-    scalar: 23,
+    scalar: 20,
     memberships: 3,
     empty: 1,
     vector: 3,
@@ -107,36 +99,33 @@ test('all 39 authored output rows retain all 59 rich leaves and every returned f
 });
 
 test('numeric and string ordinal labels remain scalar values without invented confidence', () => {
-  assert.deepEqual(predictionView(20), { kind: 'scalar', value: 20 });
-  assert.deepEqual(predictionView('high'), { kind: 'scalar', value: 'high' });
-  assert.deepEqual(predictionView('17'), { kind: 'scalar', value: '17' });
-  assert.deepEqual(predictionView(-1), { kind: 'scalar', value: -1 });
-  assert.equal(
-    prediction(1190).view.value,
-    1190,
-    'Quantile outputs remain source-unit scalars rather than percentiles.',
-  );
+  for (const value of [20, 'high', '17', -1, null])
+    assert.deepEqual(predictionView(answer({ value })), { kind: 'scalar', value });
+  assert.equal(prediction({ value: 1190 }).view.value, 1190);
 });
 
-test('Boolean event probability stays separate from the field-state distribution', () => {
-  const node = prediction({ probability: 0.12 });
+test('Boolean event probability stays separate from the presence of a value', () => {
+  const node = prediction({ value: false, probability: 0.12 });
   assert.deepEqual(node.view, { kind: 'probability', probability: 0.12 });
-  assert.equal(node.value.state.valued, 0.96);
-  assert.equal(
-    node.returned
-      .find((child) => child.name === 'state')
-      .children.find((child) => child.name === 'valued').value,
-    0.96,
-  );
-  assert.equal(node.returned.find((child) => child.name === 'inferred').value, true);
+  assert.equal(node.returned.find((child) => child.name === 'value').value, false);
+  assert.equal(node.returned.find((child) => child.name === 'present').value, 0.96);
 });
 
-test('Set membership scores and partial top-k probabilities are never renormalized', () => {
+test('a hurdle and a task add fields without changing the answer', () => {
+  const node = prediction({ value: 0, cleared: 0.3 }, { inferred: true });
+  assert.deepEqual(node.view, { kind: 'scalar', value: 0 });
+  assert.deepEqual(
+    node.returned.map((child) => child.name),
+    ['value', 'cleared', 'present', 'inferred'],
+  );
+});
+
+test('Set membership scores and partial top probabilities are never renormalized', () => {
   const members = [
     { value: 'books', probability: 0.61 },
     { value: 'home', probability: 0.87 },
   ];
-  const memberships = prediction(members);
+  const memberships = prediction({ members });
   assert.equal(memberships.view.kind, 'memberships');
   assert.deepEqual(memberships.view.candidates, members);
   assert.equal(
@@ -144,101 +133,88 @@ test('Set membership scores and partial top-k probabilities are never renormaliz
     1.48,
   );
   const partial = {
-    value: '17',
+    value: 17,
     probability: 0.45,
-    topk: [
-      { value: '17', probability: 0.45 },
-      { value: '42', probability: 0.2 },
+    top: [
+      { value: 17, probability: 0.45 },
+      { value: 42, probability: 0.2 },
     ],
   };
   const classification = prediction(partial);
   assert.equal(classification.view.kind, 'category');
-  assert.equal(classification.view.value, '17');
-  assert.equal(typeof classification.view.value, 'string');
-  assert.deepEqual(classification.view.candidates, partial.topk);
+  assert.equal(classification.view.value, 17, 'A label keeps the type of its column.');
+  assert.deepEqual(classification.view.candidates, partial.top);
   assert.equal(classification.view.probability, 0.45);
 });
 
-test('empty Set content is distinct from a vector, an empty branch, and a null record', () => {
-  assert.deepEqual(predictionView([]), { kind: 'empty' });
-  assert.deepEqual(predictionView([11.8, 19.2, 5.1]), {
+test('an empty Set answer is distinct from a vector, an empty branch, and a null record', () => {
+  assert.deepEqual(predictionView(answer({ members: [] })), { kind: 'empty' });
+  assert.deepEqual(predictionView(answer({ value: [11.8, 19.2, 5.1] })), {
     kind: 'vector',
     values: [11.8, 19.2, 5.1],
   });
-  assert.deepEqual(predictionView(null), { kind: 'scalar', value: null });
   const row = {
-    predictions: { claims: [null, { checks: rich([]) }], empty_history: [], no_history: null },
+    claims: [null, { checks: answer({ members: [] }) }],
+    empty_history: [],
+    no_history: null,
   };
   const root = tree(row, { id: 'nulls', predictions: true });
   assert.deepEqual(restore(root), row);
-  const fields = root.children[0].children;
+  const fields = root.children;
   assert.equal(fields.find((node) => node.name === 'empty_history').kind, 'list');
   assert.equal(fields.find((node) => node.name === 'empty_history').children.length, 0);
   assert.equal(fields.find((node) => node.name === 'no_history').value, null);
   assert.equal(fields.find((node) => node.name === 'claims').children[0].value, null);
 });
 
-test('rich-looking ordinary records are special only inside an opted-in predictions plane', () => {
-  const value = rich({ probability: 0.8 });
-  const row = {
-    inputs: { sample: value },
-    representations: [value],
-    predictions: { sample: value },
-  };
+test('records that look like answers are special only in an opted-in prediction row', () => {
+  const row = { sample: answer({ value: true, probability: 0.8 }), embedding: [0.1, -0.2] };
   const generic = tree(row, { id: 'generic' });
   assert.equal(nodes(generic).filter((node) => node.kind === 'prediction').length, 0);
   assert.deepEqual(restore(generic), row);
   const decorated = tree(row, { id: 'decorated', predictions: true });
   assert.equal(nodes(decorated).filter((node) => node.kind === 'prediction').length, 1);
   assert.deepEqual(restore(decorated), row);
-  assert.equal(tree(value, { id: 'root-value', predictions: true }).kind, 'record');
 });
 
-test('unrecognized leaf type content and extra returned fields remain lossless', () => {
-  const content = {
+test('unrecognized answers and extra returned fields remain lossless', () => {
+  const value = {
     interval: [1.25, 4.75],
-    method: 'extension-owned',
+    method: 'postprocessor-owned',
     detail: { empty: '', missing: null },
   };
-  const node = prediction(content, {
-    inferred: false,
-    provenance: { version: 7 },
-    diagnostics: [null, false, 0],
-  });
+  const node = prediction({ value }, { provenance: { version: 7 }, diagnostics: [null, false, 0] });
   assert.equal(node.view.kind, 'structured');
-  assert.equal(node.value.inferred, false);
   assert.deepEqual(restore(node), node.value);
-  assert.deepEqual(node.returned.find((child) => child.name === 'content').value, content);
-  const additional = prediction({ value: 'label', probability: 0.75, extension_note: 'retain me' });
-  assert.deepEqual(restore(additional).content, {
+  assert.deepEqual(node.returned.find((child) => child.name === 'value').value, value);
+  const additional = prediction({ value: 'label', probability: 0.75, note: 'retain me' });
+  assert.deepEqual(restore(additional), {
     value: 'label',
     probability: 0.75,
-    extension_note: 'retain me',
+    note: 'retain me',
+    present: 0.96,
   });
 });
 
 test('standalone tree notes follow JSON Pointer paths without changing returned or copied values', () => {
-  const row = {
-    predictions: { 'a/b~c': rich(42.5) },
-    representations: [{ embedding: [0.1, -0.2] }],
-  };
+  const row = { 'a/b~c': answer({ value: 42.5 }), embedding: [0.1, -0.2] };
   const before = JSON.stringify(row);
   const root = tree(row, {
     id: 'reference',
     predictions: true,
     notes: {
-      '/predictions/a~1b~0c': 'Source-unit numeric output.',
-      '/predictions/a~1b~0c/state': 'Field states, not answer confidence.',
-      '/representations/0/embedding': 'A fixed-width learned vector.',
+      '/a~1b~0c': 'Source-unit numeric output.',
+      '/a~1b~0c/present': 'Presence, not answer confidence.',
+      '/embedding': 'A fixed-width learned vector.',
     },
   });
-  const leaf = root.children[0].children[0];
+  const [leaf, embedding] = root.children;
   assert.equal(leaf.note, 'Source-unit numeric output.');
   assert.equal(
-    leaf.returned.find((node) => node.name === 'state').note,
-    'Field states, not answer confidence.',
+    leaf.returned.find((node) => node.name === 'present').note,
+    'Presence, not answer confidence.',
   );
-  assert.equal(root.children[1].children[0].children[0].note, 'A fixed-width learned vector.');
+  assert.equal(embedding.note, 'A fixed-width learned vector.');
   assert.deepEqual(restore(root), row);
   assert.equal(JSON.stringify(row), before);
 });
@@ -256,13 +232,11 @@ test('input context follows nested record positions without becoming returned pr
     ],
   };
   const row = {
-    predictions: {
-      groups: [{ items: [{ demand: rich(8.6) }, { demand: rich(4.2) }, { demand: rich(1) }] }],
-    },
+    groups: [{ items: [8.6, 4.2, 1].map((value) => ({ demand: answer({ value }) })) }],
   };
   const before = JSON.stringify({ inputs, row });
   const root = tree(row, { id: 'alignment', predictions: true, inputs });
-  const group = root.children[0].children[0].children[0];
+  const group = root.children[0].children[0];
   assert.ok(group.context.includes('site: "north"'));
   const items = group.children[0].children;
   assert.ok(items[0].context.includes('sku: "notebook"'));

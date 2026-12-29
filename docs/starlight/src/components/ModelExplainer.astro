@@ -161,7 +161,7 @@ const source = JSON.stringify(payload)
         <div><dt>Learning</dt><dd data-model-learning>{overview.learning}</dd></div>
         <div><dt>Prediction output</dt><dd data-model-output>{overview.output}</dd></div>
       </dl>
-      <div class="me-output-address" data-model-address-wrap>
+      <div class="me-output-address" data-model-address-wrap hidden={!overview.address}>
         <span>Output location after fitting</span><code data-model-address>{overview.address}</code>
       </div>
       <p class="me-requirement" data-model-requirement hidden></p>

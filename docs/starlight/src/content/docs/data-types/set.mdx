@@ -16,13 +16,13 @@ or many labels.
 
 ## Input values
 
-Supply a list of scalar labels. The supported label types are strings,
+Supply a list of scalar labels, or a single label for a set of one. The supported label types are strings,
 integers, floats, Booleans, and bytes; use one compatible scalar type per
 field. Order and duplicates do not change membership.
 
 An empty list is a known empty set. A null collection has a separate state.
-Null members and floating-point NaN members are dropped. The vocabulary grows
-during training and is reused for validation, test, and prediction. Unknown
+Null members and floating-point NaN members are dropped. The vocabulary is learned
+from the training data and is reused for validation, test, and prediction. Unknown
 members share an unavailable representation, so their individual identities
 cannot be recovered from it.
 
@@ -32,19 +32,19 @@ per-purchase relationships. See [Context branches](/concepts/branches/).
 
 ## Standardization and processor pipelines
 
-Optional string folding is applied before vocabulary lookup. The encoder
-deduplicates membership labels and maps known members to learned embedding
+The encoder deduplicates membership labels and maps known members to learned embedding
 rows. It averages their content embeddings and adds a shared unavailable
 representation when unfamiliar members are present, then combines that
 content with the field’s state embedding.
 
 An empty valued set and a null collection remain distinct. During training,
-`p_unavailable` can hide known positive input members while leaving the full
-reconstruction target unchanged.
+`unknown` can hide known input members while leaving the answer unchanged.
+A label that several Set and [Category](/data-types/category/) fields hold is
+learned once, from all of them, while each field keeps its own vocabulary.
 
 ## How is this leaf trained?
 
-Content reconstruction uses binary cross-entropy independently for each
+Sets train with binary cross-entropy independently for each
 populated vocabulary label: present members are positives and absent
 known members are negatives. The content term is averaged across the
 selected known memberships.
@@ -54,8 +54,8 @@ filters results after prediction and does not change this objective.
 
 ### Predictions
 
-For a decoded target, `content` contains label/probability pairs for populated
-vocabulary labels. Labels are written as strings. Each probability describes
+For a target, `members` contains label/probability pairs for populated
+vocabulary labels. Labels keep the type of their column. Each probability describes
 membership independently; the probabilities do not need to sum to one.
 
 `threshold=0.5` keeps pairs whose probability is at least `0.5`. The default,
@@ -76,56 +76,45 @@ means no known label met the selected threshold.
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `predict` | `False` | Set `predict=True` to hide the field from inputs and learn it as a supervised target. |
-| `threshold` | `None` | Filter written label/probability pairs at a threshold in `[0, 1]`; `None` includes every populated label. |
-| `strip` | `False` | Trim surrounding whitespace from string members. |
-| `cased` | `True` | Set `cased=False` to lowercase string members before lookup. |
-| `p_unavailable` | `0.01` | Independently drop known positive input labels at this rate during training, while preserving targets. |
+| `threshold` | `None` | Filter returned label/probability pairs at a threshold in `[0, 1]`; `None` includes every populated label. |
+| `unknown` | `0.01` | Read known input members as unknown at this rate during training, while preserving answers. |
 
-String matching is exact by default. Folding affects vocabulary snapshots
-and written labels as well as input lookup.
+Labels match exactly. Trim or lowercase text in a
+[preprocessor](/advanced/data-modules/) when spelling varies.
 
-### Request methods
+### Inspect what it learned
 
-Use `rf.Set.vocabulary` to inspect all unique labels admitted to one field
-across its observed training data.
-
-| Method | Returns | Purpose |
-| --- | --- | --- |
-| `vocabulary(source, address)` | An immutable tuple of populated labels | Read this field's unique vocabulary in its stored order. |
+A trained model’s profile holds every label admitted to a field. For a Set field
+at `/purchased_categories`:
 
 ```python
-labels: tuple[str, ...] = rf.Set.vocabulary(model, "/purchased_categories")
-unique_label_count: int = len(labels)
+learned = model.profiled.learned("/purchased_categories")
+labels, counts = learned["labels"], learned["counts"]
 ```
 
 The address identifies the Set field, rather than one customer's set of
-values. Each Set field maintains its own vocabulary. The tuple preserves label
-types and configured string folding, excludes the unavailable sentinel, and
-does not change when later training admits more labels; call the method again
-for a fresh snapshot.
-
-`source` may be the model or its `interprocess_encoding_context`. The field must
-exist at the supplied absolute address and have the Set type.
+values. Labels are in the order they were first seen, and `counts` say how often
+each was read. They are a snapshot, and do not change when later training admits
+more labels; call the method again for a fresh one.
 
 ## Errors raised
 
 | When | Failure | What to check |
 | --- | --- | --- |
-| A threshold outside `[0, 1]` | Configuration validation rejects the threshold. | Use an allowed probability or `None` to keep all populated labels. |
-| Nested records or incompatible scalar label families | The source does not satisfy the membership-label contract. | Supply scalar labels of one compatible type; use a branch for members with fields. |
-| An inspection helper targets a missing or different leaf | `KeyError` or `TypeError` identifies the field/context mismatch. | Pass the Set field’s absolute schema address and a supported source. |
+| A threshold outside `[0, 1]` | `ValueError` names the threshold. | Use an allowed probability or `None` to keep all populated labels. |
+| A list of records | `ValueError`: the field reads lists of scalar labels. | Use a branch for members with fields, or `source="tags[*].name"` to read one value of each. |
 
 ### Footguns
 
 - **Dropping unfamiliar members and calling the result empty.** Preserve
   the distinction between an empty set, a null, and members outside the learned
   vocabulary. Test disjoint-label inputs: in
-  [P064](/evidence/#P064), transfer on its nonempty-set task depends on
+  [P058](/evidence/#P058), telling a set of new members from an empty one depends on
   training the unavailable-member fallback.
 - **Scoring only members the vocabulary can name.** Report member coverage
   and complete-set coverage alongside quality, and count unseen target members
-  in external evaluation. [P063](/evidence/#P063) includes
-  partially known and entirely unfamiliar target sets to expose this gap.
+  in external evaluation. `validate` measures both, as `coverage.content` and
+  `coverage.set`.
 - **Renormalizing membership probabilities to sum to one.** Several labels
   can be likely together; renormalization changes what their scores mean.
   Evaluate membership decisions separately.
@@ -134,8 +123,7 @@ exist at the supplied absolute address and have the Set type.
 - **Reading a filtered empty result as a known empty answer.** No vocabulary
   label may have reached your output threshold. Inspect unfiltered scores with
   `threshold=None` and check vocabulary coverage before interpreting the empty
-  list; the [threshold writer test](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/test_set.py#L218)
-  demonstrates that this option filters the written candidates.
+  list.
 
 ## Relevant evidence
 

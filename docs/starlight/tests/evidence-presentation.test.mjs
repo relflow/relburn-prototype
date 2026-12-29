@@ -58,18 +58,36 @@ test('an independent experiment owns new metric semantics and labels without a s
   );
 });
 
-// Presentation tests use invented values, independent of downloaded CI measurements.
+// Presentation tests use invented values, independent of recorded measurements.
 const selectedPublication = process.env.RELFLOW_EVIDENCE_PUBLICATION;
-delete process.env.RELFLOW_EVIDENCE_PUBLICATION;
+process.env.RELFLOW_EVIDENCE_PUBLICATION = '';
 const { evidenceEntries } = await import('../src/evidence/data.ts');
-if (selectedPublication !== undefined)
-  process.env.RELFLOW_EVIDENCE_PUBLICATION = selectedPublication;
+if (selectedPublication === undefined) delete process.env.RELFLOW_EVIDENCE_PUBLICATION;
+else process.env.RELFLOW_EVIDENCE_PUBLICATION = selectedPublication;
+const claims = (values) => ({
+  checks: Object.fromEntries(Object.entries(values).map(([name, value]) => [name, { value }])),
+});
 const metrics = {
-  P001: { measured: { baseline_rmse: 1, rmse: 0.3, nrmse: 0.2 }, permutation_drift: 0.01 },
-  P021: { category_oov_auc: 0.5, hash_auc: 0.8 },
-  P047: { arms: { extended: { before: { w: { rmse: 2 } }, after: { w: { rmse: 1 } } } } },
-  P048: { arms: { selective_reset: { before: { u: { rmse: 2 } }, after: { u: { rmse: 1 } } } } },
-  P060: { full: 0.8, partial: 0.5, none: 0.1 },
+  P001: claims({
+    'variance explained before training': 0.01,
+    'variance explained on new bags': 0.98,
+    'variance explained on bags of seven to ten': 0.95,
+  }),
+  P021: claims({
+    'ranking of pairs read through hashes': 0.8,
+    'ranking of pairs read as categories': 0.5,
+  }),
+  P047: claims({
+    'variance of the new target explained at once': 0.1,
+    'variance of the new target explained after training on': 0.99,
+    'least variance of an old target explained before': 0.98,
+    'least variance of an old target explained after training on': 0.97,
+  }),
+  P060: claims({
+    'error of the chance as a Category': 0.01,
+    'error of the chance for new identities': 0.02,
+    'error of the chance as a Boolean': 0.03,
+  }),
 };
 const entry = (id) => {
   const selected = evidenceEntries.find((candidate) => candidate.id === id);
@@ -93,36 +111,32 @@ test('metric lookup preserves literal keys and Python array indexes without coer
   }
 });
 
-test('the opening sum comparison uses recorded source-unit RMSE, leaving drift secondary', () => {
+test('the opening sum comparison sets training against the untrained model', () => {
   const selected = entry('P001');
   const chart = comparison(selected);
-  assert.equal(chart.metric, 'RMSE');
-  assert.equal(chart.kind, 'Baseline reference');
+  assert.equal(chart.metric, 'Share of the variance explained');
   assert.deepEqual(
-    chart.points.map((point) => point.path),
-    [
-      ['measured', 'baseline_rmse'],
-      ['measured', 'rmse'],
-    ],
+    chart.points.map((point) => point.label),
+    ['Before training', 'New bags of one to six', 'Bags of seven to ten'],
   );
   assert.deepEqual(
     chart.points.map((point) => point.value),
-    [selected.result.metrics.measured.baseline_rmse, selected.result.metrics.measured.rmse],
+    [0.01, 0.98, 0.95],
   );
-  assert.equal(chart.domain[0], 0);
-  assert.equal(typeof selected.result.metrics.permutation_drift, 'number');
+  assert.deepEqual(chart.domain, [0, 1]);
 });
 
 test('primary values and verdicts follow the selected record independently', () => {
-  const selected = entry('P001');
-  selected.result.metrics.measured.baseline_rmse = 7;
-  selected.result.metrics.measured.rmse = 9;
+  const selected = entry('P060');
+  const { checks } = selected.result.metrics;
+  checks['error of the chance as a Category'].value = 7;
+  checks['error of the chance as a Boolean'].value = 9;
   selected.result.outcome = 'not_met';
   selected.result.checks = { 'Synthetic unmet criterion': false };
   const chart = comparison(selected);
   assert.deepEqual(
     chart.points.map((point) => point.value),
-    [7, 9],
+    [7, 0.02, 9],
   );
   assert.equal(chart.available, true);
   assert.equal(status(selected).id, 'not_met');
@@ -151,34 +165,26 @@ test('no chart substitutes authored claims for missing, erroneous, or unmatched 
     assert.ok(chart.points.every((point) => point.value === null));
   }
   const selected = entry('P021');
-  delete selected.result.metrics.hash_auc;
+  delete selected.result.metrics.checks['ranking of pairs read through hashes'];
   assert.equal(comparison(selected).available, false);
 });
 
 test('paired comparisons retain their metric, target, and time-point identity', () => {
   const hash = comparison(entry('P021'));
-  assert.equal(hash.metric, 'AUC');
+  assert.equal(hash.metric, 'Ranking of matching pairs above others');
   assert.deepEqual(
     hash.points.map((point) => point.path),
-    [['category_oov_auc'], ['hash_auc']],
+    ['ranking of pairs read through hashes', 'ranking of pairs read as categories'].map((claim) => [
+      'checks',
+      claim,
+      'value',
+    ]),
   );
-  for (const [id, arm, target] of [
-    ['P047', 'extended', 'w'],
-    ['P048', 'selective_reset', 'u'],
-  ]) {
-    const chart = comparison(entry(id));
-    assert.equal(chart.kind, 'Before and after');
-    assert.equal(chart.metric, 'RMSE');
-    assert.deepEqual(
-      chart.points.map((point) => point.path),
-      ['before', 'after'].map((stage) => ['arms', arm, stage, target, 'rmse']),
-    );
-  }
+  for (const id of ['P047', 'P048']) assert.equal(comparison(entry(id)).kind, 'Before and after');
   const calibrated = comparison(entry('P060'));
-  assert.equal(calibrated.metric, 'Probability');
-  assert.equal(calibrated.kind, 'Recorded conditions');
+  assert.equal(calibrated.metric, 'Error of the chance');
+  assert.equal(calibrated.kind, 'Controlled comparison');
   assert.equal(calibrated.points.length, 3);
-  assert.deepEqual(calibrated.domain, [0, 1]);
 });
 
 test('all plotted values are traceable to exact selected metric paths', () => {
@@ -203,27 +209,15 @@ test('primary type tags are the same source used by the leaf reference tables', 
     assert.equal(new Set(subjects.map((item) => item.id)).size, subjects.length);
   }
   assert.deepEqual(typesFor(entry('P021')), ['Category', 'Hash']);
-  assert.deepEqual(
-    typesFor(entry('P060')),
-    ['Category'],
-    'Yes/no outcomes in this experiment use Category, not Boolean.',
-  );
+  assert.deepEqual(typesFor(entry('P060')), ['Category', 'Boolean']);
   assert.deepEqual(typesFor(entry('P069')), ['Enum']);
-  assert.deepEqual(typesFor(entry('P070')), ['Enum']);
-  assert.deepEqual(typesFor(entry('P100')), ['Number', 'Ordinal', 'Category']);
+  assert.deepEqual(typesFor(entry('P100')), ['Ordinal', 'Category']);
   assert.deepEqual(
     experimentsForType(evidenceEntries, 'Group').map((item) => item.id),
-    ['P108', 'P109', 'P110', 'P111', 'P112'],
+    ['P108', 'P112', 'P901', 'P904'],
   );
-  assert.ok(
-    !typesFor({ tags: null }).includes('Group'),
-    'Retired Cluster results must not become current Group evidence.',
-  );
-  assert.ok(
-    !typesFor(entry('P093')).includes('Period'),
-    'Elapsed Number inputs are not calendar-part evidence.',
-  );
-  assert.equal(question(entry('P001')), 'Can relflow add a list of numbers?');
+  assert.deepEqual(typesFor({ tags: null }), []);
+  assert.match(question(entry('P001')), /^Can it add a list of numbers/);
   assert.ok(evidenceEntries.every((item) => question(item).endsWith('?')));
 });
 
@@ -250,23 +244,14 @@ test('every experiment has a complete individual explanation and explicit primar
   assert.equal(texts.size, evidenceEntries.length, 'Every setup is individually authored.');
 });
 
-test('limitation proofs and confounded comparisons retain their scientific scope', async () => {
-  assert.match(entry('P028').review.note, /limitation.*not.*succeeded/);
-  assert.match(entry('P024').review.note, /shortcut/);
-  assert.match(entry('P068').review.note, /does not mean.*extrapolated/);
-  assert.equal(entry('P043').review.comparison.kind, 'Recorded conditions');
-  assert.match(entry('P043').review.note, /different training budgets/);
-  const operations = comparison(entry('P027'));
-  assert.equal(operations.points.length, 12);
-  assert.equal(operations.metric, 'Normalized RMSE');
+test('limitation proofs and controls retain their scientific scope', async () => {
+  assert.match(entry('P024').review.note, /warning about tasks/);
+  assert.match(entry('P100').review.note, /does not go on counting/);
+  assert.match(entry('P112').review.note, /save parameters, and not to do better/);
   const sensors = comparison(entry('P074'));
-  assert.equal(sensors.metric, 'MSE');
-  assert.deepEqual(
-    sensors.points.map((point) => point.path),
-    ['100', '010', '001', '111'].map((pattern) => ['patterns', pattern, 'mse']),
-  );
-  assert.equal(entry('P080').review.comparison.metric, 'Adjusted Rand index');
-  assert.equal(entry('P096').review.comparison.metric, 'False positive rate');
+  assert.equal(sensors.metric, 'Mean squared error');
+  assert.equal(sensors.kind, 'Baseline reference');
+  assert.equal(sensors.points.at(-1).label, 'Every sensor, best estimate');
 });
 
 test('human-readable criterion labels retain separate criterion identities and original records', async () => {
@@ -283,13 +268,10 @@ test('human-readable criterion labels retain separate criterion identities and o
     assert.ok(labels.every((label) => label.length && !/\bnRMSE\b|\bSD\b/.test(label)));
     assert.equal(JSON.stringify(entry.result), copy);
   }
+  const labelled = { review: { criteria: { prefixes: { 101: 'Sensors 1 and 3 visible' } } } };
   assert.equal(
-    criterionLabel(entry('P074'), '101: tracks conditional mean'),
+    criterionLabel(labelled, '101: tracks conditional mean'),
     'Sensors 1 and 3 visible: tracks conditional mean',
-  );
-  assert.equal(
-    criterionLabel(entry('P061'), '0.2: evaluation preserves mapping and exposures'),
-    '20% input unavailability: evaluation preserves mapping and exposures',
   );
   assert.equal(
     criterionLabel(entry('P001'), 'Seen-length nRMSE below 0.35'),
@@ -310,32 +292,19 @@ test('script-owned tags cover every current proof without central ID membership 
       (entry) => entry.tags && capabilities.some((group) => group.id === entry.tags.capability),
     ),
   );
-  assert.equal(capabilityFor(entry('P025')).id, 'structure');
+  assert.equal(capabilityFor(entry('P021')).id, 'structure');
   assert.equal(capabilityFor(entry('P099')).id, 'representation');
   assert.throws(
     () => capabilityFor({ id: 'P999', tags: null, archived: false }),
     /script metadata/,
   );
   for (const condition of conditions) assert.equal('experiments' in condition, false);
-  assert.ok(conditionsFor(entry('P025')).some((item) => item.id === 'unseen-identities'));
-  assert.ok(conditionsFor(entry('P002')).some((item) => item.id === 'longer-collections'));
+  assert.ok(conditionsFor(entry('P021')).some((item) => item.id === 'unseen-identities'));
+  assert.ok(conditionsFor(entry('P001')).some((item) => item.id === 'longer-collections'));
   for (const entry of evidenceEntries)
     assert.ok(conditionsFor(entry).length, `${entry.id}: review its evaluation conditions`);
-  assert.ok(conditionsFor(entry('P028')).some((item) => item.id === 'unseen-identities'));
   assert.ok(conditionsFor(entry('P074')).some((item) => item.id === 'new-combinations'));
-  assert.ok(conditionsFor(entry('P082')).some((item) => item.id === 'longer-collections'));
-  assert.ok(
-    !conditionsFor(entry('P075')).some(
-      (item) => item.id === 'longer-collections' || item.id === 'extrapolation',
-    ),
-    'P075 tests capacity at lengths already seen during fitting',
-  );
-  assert.ok(
-    !conditionsFor(entry('P111')).some((item) => item.id === 'unseen-identities'),
-    'P111 tests new observations of known identities',
-  );
   assert.ok(typesFor(entry('P089')).includes('Boolean'));
-  assert.ok(typesFor(entry('P090')).includes('Number'));
 });
 
 test('tag assignments follow script metadata without registering experiment IDs', async () => {

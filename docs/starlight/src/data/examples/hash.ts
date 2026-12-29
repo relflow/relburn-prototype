@@ -50,9 +50,9 @@ class Account(rf.Model):
       ],
     },
     answers: { needs_review: false },
-    output: { predictions: { needs_review: prediction({ probability: 0.18 }) } },
+    output: { needs_review: prediction({ probability: 0.18 }) },
     outputNote: 'The Boolean target returns the probability that review is needed. The identifier fields provide context and are not decoded into new IDs.',
-    takeaway: 'Matching identifiers share hash content within the encoded batch. The model can learn whether the same actor appears as the owner and in the supplied events.',
+    takeaway: 'Matching identifiers have the same representation. The model can learn whether the same actor appears as the owner and in the supplied events.',
   },
   {
     id: 'candidates',
@@ -119,12 +119,10 @@ class ProductReview(rf.Model):
     },
     answers: { candidates: [{ purchased: true }, { purchased: false }] },
     output: {
-      predictions: {
-        candidates: [
-          { purchased: prediction({ probability: 0.76 }) },
-          { purchased: prediction({ probability: 0.21 }) },
-        ],
-      },
+      candidates: [
+        { purchased: prediction({ probability: 0.76 }) },
+        { purchased: prediction({ probability: 0.21 }) },
+      ],
     },
     outputNote: 'The two probabilities stay aligned with the two supplied candidates. No additional products or identifiers are generated.',
     takeaway: 'Hash relationships can cross branch boundaries. Keep record order and configure matching Hash fields consistently; the target remains an ordinary Boolean field.',
@@ -176,7 +174,7 @@ class Availability(rf.Model):
       ],
     },
     answers: { available_units: 6 },
-    output: { predictions: { available_units: prediction(5.7) } },
+    output: { available_units: prediction(5.7) },
     outputNote: 'The numeric target returns an estimated quantity in units. A Hash field does not turn the prediction into an exact database lookup.',
     takeaway: 'Identity matching supplies one kind of context; the answer can have a different type. Number learns the quantity while Hash supplies identifier relationships.',
   },

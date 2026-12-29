@@ -11,7 +11,7 @@ import { outputs } from '../../../data/data-types/predictions';
 
 Use `rf.Category` for one label whose vocabulary comes from your data:
 a product category, a region, or a support queue. relflow maintains the
-vocabulary during training, so you do not need to build an integer encoding
+vocabulary for you, so you do not need to build an integer encoding
 or one-hot columns first.
 
 <TypeChoice group="labels" />
@@ -25,8 +25,8 @@ bytes. Use one compatible scalar type within a field. Numeric labels are
 identities: their numerical distance has no meaning to `Category`. Use
 [Number](/data-types/number/) when magnitude matters.
 
-Training can admit new labels. Validation, test, and prediction reuse the
-learned vocabulary. An unfamiliar input label remains a valued input with
+relflow learns the labels when it measures the training data, and training can
+admit new ones. Validation, test, and prediction reuse the learned vocabulary. An unfamiliar input label remains a valued input with
 unavailable label content; it is distinct from a null. A newly admitted label
 still needs training before the model learns what that label means.
 
@@ -34,15 +34,18 @@ Floating-point NaN uses the `other` state rather than becoming a label.
 
 ## Standardization and processor pipelines
 
-String labels can be stripped or lowercased before vocabulary lookup.
 The vocabulary maps each admitted scalar label to a learned embedding row;
-the content embedding is combined with the field’s state embedding.
+the content embedding is combined with the field’s state embedding. A model
+has one table of these rows, so a label that several Category and
+[Set](/data-types/set/) fields hold is learned once, from all of them. Each field
+keeps its own vocabulary: it only knows, and only predicts, labels it has held.
 
-Only training admits new labels. Unknown input content contributes no known
-label embedding, while its state stays `valued`. Newly admitted rows begin
-neutral and need subsequent training exposure to learn a representation.
-`p_unavailable` hides known input content during training without changing
-the reconstruction answer.
+Labels match exactly. Trim or lowercase text in a
+[preprocessor](/advanced/data-modules/) when spelling varies.
+
+Only training data admits labels. Unknown input content contributes no known
+label embedding, while its state stays `valued`. `unknown` hides known input
+content during training, so that the model learns what an unfamiliar label means.
 
 ## How is this leaf trained?
 
@@ -50,14 +53,13 @@ Content reconstruction uses multiclass cross-entropy over populated vocabulary
 labels. Unknown target identities supply no label-classification loss; they are
 still counted when reporting target vocabulary coverage.
 
-A softmax supplies the returned class probabilities. Spare allocation and
-the unavailable sentinel are not prediction classes.
+A softmax supplies the returned class probabilities over the labels this field
+has learned.
 
 ### Predictions
 
-A decoded target returns the selected label in `content.value` and its
-probability in `content.probability`. Labels are written as strings.
-Predictions select labels from the populated vocabulary; target labels outside
+A target returns the selected label in `value` and its probability in
+`probability`. Labels keep the type of their column. Predictions select labels from the populated vocabulary; target labels outside
 that vocabulary cannot be returned.
 
 <ValueTree
@@ -73,45 +75,36 @@ that vocabulary cannot be returned.
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `predict` | `False` | Set `predict=True` to hide the field from inputs and learn it as a supervised target. |
-| `topk` | `None` | Request ranked candidates and top-k metrics, such as `topk=[3]`. Values must be integers greater than one. |
-| `strip` | `False` | Trim surrounding whitespace from string labels before lookup. |
-| `cased` | `True` | Set `cased=False` to lowercase string labels before lookup. |
-| `p_unavailable` | `0.01` | Hide known input label content at this rate during training; reconstruction targets stay intact. |
+| `top` | `0` | Also return this many of the likeliest labels, as `top`, and report top-k accuracy. |
+| `unknown` | `0.01` | Read known input labels as unknown at this rate during training; answers stay intact. |
 
-String matching is exact by default. When folding is enabled, vocabulary
-snapshots and predictions carry the folded labels. Top-k output is capped by
-the number of known labels; the largest requested `k` determines its width.
+`top` is capped by the number of known labels.
 
-### Request methods
+### Inspect what it learned
 
-Inspect a field by passing its absolute schema address. These helpers return
-snapshots, so inspecting or changing the returned values does not modify the
-model. For a trained model with a Category field at `/next_category`:
-
-| Method | Returns | Purpose |
-| --- | --- | --- |
-| `vocabulary(source, address)` | A tuple of populated labels | Read the unique labels admitted to this field, in vocabulary order. |
-| `counts(model, address)` | A dictionary mapping each populated label to an integer | Inspect observed training exposure for the vocabulary, excluding the internal prior. |
+A trained model’s profile holds what it learned of every field, by its address.
+For a Category field at `/next_category`:
 
 ```python
-labels: tuple[str, ...] = rf.Category.vocabulary(model, "/next_category")
-counts: dict[str, int] = rf.Category.counts(model, "/next_category")
+learned = model.profiled.learned("/next_category")
+counts = dict(zip(learned["labels"], learned["counts"]))
 ```
 
-`vocabulary` accepts either a model or its `interprocess_encoding_context`;
-`counts` requires the model. Labels retain their scalar types and any configured
-string folding. A populated label may still have a zero count; admission alone
-does not establish training exposure or a useful learned representation.
-Repeated training exposure can increase counts, so they are not counts of
-unique observations.
+`labels` are in the order they were first seen, which is the order of the
+vocabulary, and `counts` say how often each was read, by the profile and by
+training. They are snapshots, so changing them does not modify the model.
+A populated label may still have a small count; admission alone does not
+establish training exposure or a useful learned representation. Repeated
+training exposure can increase counts, so they are not counts of unique
+observations.
 
 ## Errors raised
 
 | When | Failure | What to check |
 | --- | --- | --- |
-| Invalid `topk` or `p_unavailable` | Configuration validation rejects the option. | Use top-k integers greater than one and an allowed probability. |
-| A container or incompatible mixture of label families | The source values do not satisfy the scalar-label contract. | Use one compatible scalar family, Set for memberships, or Branch for records. |
-| An inspection helper targets a missing or different leaf | `KeyError` or `TypeError` identifies the address or source mismatch. | Use the Category field’s absolute address and the supported model/context source. |
+| An `unknown` of 1 or more | `ValueError` names the option and its limit. | Use a rate from 0 up to, but not including, 1. |
+| Dates, a list, or a record supplied as one label | `ValueError`: the field reads booleans, integers, floats, text, or bytes. | Cast the column. Use Set for memberships, or Branch for records. |
+| A field that the model doesn’t have, passed to `learned` | `KeyError` names the address. | Use the Category field’s absolute address. |
 
 ### Footguns
 
@@ -119,6 +112,10 @@ unique observations.
   vocabulary coverage and score all held-out rows. [P056](/evidence/#P056)
   reports known-label and all-row accuracy separately; unfamiliar target labels
   cannot be returned.
+- **Giving one label two meanings.** Fields share what they learn of a label, so
+  a store numbered `1` and a status of `1` would be learned as the same thing.
+  Name them apart in a preprocessor. [P915](/evidence/#P915) shows what sharing
+  gains where a label does mean the same.
 - **Expecting a new identifier's spelling to supply its meaning.** Unknown
   categorical content shares a fallback, so retain useful context and evaluate
   new-identity cohorts explicitly. [P055](/evidence/#P055)
@@ -129,8 +126,8 @@ unique observations.
   the subsequent fitting that learns its new labels.
 - **Forcing every new identity to a uniform prediction.** Other visible
   fields can still carry decisive information. Evaluate confidence with that
-  context intact: [P061](/evidence/#P061) distinguishes weak
-  and strong context for previously unseen input identities.
+  context intact: [P061](/evidence/#P061) scores the chances it gives
+  people it has never seen.
 
 ## Relevant evidence
 

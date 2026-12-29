@@ -3,7 +3,6 @@ import { outputs } from '../../src/data/data-types/predictions';
 
 const leaves = [
   'number',
-  'quantile',
   'vector',
   'coordinates',
   'ordinal',
@@ -16,10 +15,9 @@ const leaves = [
   'period',
   'duration',
   'text',
-  'image',
-  'audio',
-  'video',
 ];
+/** These predict nothing, so their pages show no output. */
+const inputsOnly = ['hash', 'group', 'period', 'text'];
 const headings = [
   'Input values',
   'Standardization and processor pipelines',
@@ -34,7 +32,7 @@ interface Publication {
   results: Record<string, { mode: string; outcome: string }>;
 }
 
-test('all leaf references follow Number, show standalone output trees, and report selected publication outcomes', async ({
+test('all leaf references follow Number, show standalone output trees, and report recorded outcomes', async ({
   page,
   request,
 }) => {
@@ -52,7 +50,7 @@ test('all leaf references follow Number, show standalone output trees, and repor
       expect(response?.status()).toBe(200);
       const main = page.locator('main[data-pagefind-body]');
       await expect(main.locator('h2')).toHaveText(headings);
-      for (const title of ['Predictions', 'Request methods', 'Footguns', 'Related types'])
+      for (const title of ['Predictions', 'Footguns', 'Related types'])
         await expect(main.getByRole('heading', { level: 3, name: title, exact: true })).toHaveCount(
           1,
         );
@@ -67,32 +65,28 @@ test('all leaf references follow Number, show standalone output trees, and repor
       await expect(explanation).toHaveJSProperty('tagName', 'P');
       await expect(explanation).toHaveText(/\S/);
       const tree = main.locator('[data-value-tree]');
-      await expect(tree).toHaveCount(1);
-      await expect(tree).toContainText('Illustrative prediction output');
-      expect(JSON.parse((await tree.locator('[data-tree-source]').textContent())!)).toEqual(
-        outputs[leaf as keyof typeof outputs].value,
-      );
-      await tree.getByRole('button', { name: 'Collapse all', exact: true }).click();
-      await expect(tree.locator('details[open]')).toHaveCount(0);
-      await tree.getByRole('button', { name: 'Expand all', exact: true }).click();
-      await expect(tree.locator('details:not([open])')).toHaveCount(0);
-      if (['hash', 'text', 'image', 'audio', 'video', 'period'].includes(leaf)) {
-        await expect(tree.locator('[data-value-name="representations"]')).toHaveCount(1);
-        await expect(tree.locator('[data-value-name="predictions"]')).toHaveCount(0);
-        await expect(tree).toContainText('With embed=True');
-      } else {
-        await expect(tree.locator('[data-value-name="predictions"]')).toHaveCount(1);
+      await expect(tree).toHaveCount(inputsOnly.includes(leaf) ? 0 : 1);
+      if (!inputsOnly.includes(leaf)) {
+        await expect(tree).toContainText('Illustrative prediction output');
+        expect(JSON.parse((await tree.locator('[data-tree-source]').textContent())!)).toEqual(
+          outputs[leaf as keyof typeof outputs].value,
+        );
+        await tree.getByRole('button', { name: 'Collapse all', exact: true }).click();
+        await expect(tree.locator('details[open]')).toHaveCount(0);
+        await tree.getByRole('button', { name: 'Expand all', exact: true }).click();
+        await expect(tree.locator('details:not([open])')).toHaveCount(0);
+        await expect(tree.locator('[data-value-name="answer"]')).toHaveCount(1);
         await expect(tree).toContainText('not answer confidence');
       }
 
       const evidence = main.locator('.leaf-evidence');
       await expect(
-        evidence.getByRole('link', { name: `Publication ${publication.version}` }),
+        evidence.getByRole('link', { name: `Recorded with relflow ${publication.version}` }),
       ).toHaveAttribute('href', '/evidence/selected.json');
       await expect(evidence.locator('thead th')).toHaveText([
         'Proof ID',
         'Hypothesis being tested',
-        'Status per release version',
+        'Status in the recorded run',
       ]);
       const rows = evidence.locator('tr[data-proof]');
       const expectedIds = evidenceEntries

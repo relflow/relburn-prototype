@@ -23,12 +23,11 @@ untrained network; `model.fit(...)` learns from examples, and `model.predict(...
 uses the trained model. The schema also determines where nested predictions
 belong in the returned Polars DataFrame.
 
-Entries marked **serving** require the optional [`relflow[serving]` installation](/installation/#optional-dependencies).
-Supporting type aliases and leaf type contracts are listed separately so you can
-find them when integrating your own code.
+Supporting types are listed separately so you can find them when integrating
+your own code.
 
 The reference is generated from the Python source in this documentation version.
-Its source links identify the exact checkout revision: <a href={apiSources.schema}>schemas and model workflows</a> and
-<a href={apiSources.fields}>field implementations</a>.
-Use [the command line](/advanced/command-line/) to inspect a saved model, check
-its data contract, stream predictions, or start an HTTP deployment.
+Its source links identify the exact checkout revision: <a href={apiSources.schema}>schemas and model workflows</a> in Python, and
+<a href={apiSources.fields}>leaf types</a> in Rust.
+Use [the command line](/advanced/command-line/) to inspect a saved model, stream
+predictions, or start an HTTP server.

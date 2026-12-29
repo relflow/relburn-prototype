@@ -1,13 +1,10 @@
 [project]
 name = "relflow-docs"
 version = "0.1.0"
-description = "Static documentation publishing and Evidence verification for relflow"
+description = "Static documentation publishing for relflow"
 license = "Apache-2.0"
 requires-python = ">=3.12"
-dependencies = [
-    "griffe==2.4.1",
-    "pyyaml==6.0.3",
-]
+dependencies = ["griffe==2.4.1"]
 
 [dependency-groups]
 dev = ["pytest==9.0.3", "ruff==0.15.14"]
@@ -16,14 +13,11 @@ dev = ["pytest==9.0.3", "ruff==0.15.14"]
 package = false
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "../evidence/tests"]
-pythonpath = ["..", "../evidence", "../evidence/experiments"]
-norecursedirs = ["runtime"]
-markers = ["integration: explicit runtime, worker, distributed, or accelerator checks"]
+testpaths = ["tests"]
+pythonpath = [".."]
 
 [tool.ruff]
 line-length = 120
-extend-exclude = ["**/evidence/runs/**"]
 lint.extend-select = ["I"]
 
 [tool.ruff.lint.isort]

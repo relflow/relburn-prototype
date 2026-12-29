@@ -6,24 +6,12 @@ import { flatten } from '../src/lib/model-explainer/schema.ts';
 
 test('prediction addresses preserve root targets, repeated forecast slots, and claim targets', () => {
   const expected = {
-    tickets: ['predictions.escalated.content.probability', 'predictions.hours_to_resolve.content'],
-    churn: [
-      'predictions.churn_90d.content.probability',
-      'predictions.retained_revenue_90d.content',
-    ],
-    demand: [
-      'predictions.horizon[i].units_sold.content',
-      'predictions.horizon[i].stockout.content.probability',
-    ],
-    credit: ['predictions.default_12m.content.probability', 'predictions.loss_12m.content'],
-    maintenance: [
-      'predictions.failure_30d.content.probability',
-      'predictions.repair_cost_30d.content',
-    ],
-    claims: [
-      'predictions.claims[i].paid_amount.content',
-      'predictions.claims[i].is_fraudulent.content.probability',
-    ],
+    tickets: ['escalated.probability', 'hours_to_resolve.value'],
+    churn: ['churn_90d.probability', 'retained_revenue_90d.value'],
+    demand: ['horizon[i].units_sold.value', 'horizon[i].stockout.probability'],
+    credit: ['default_12m.probability', 'loss_12m.value'],
+    maintenance: ['failure_30d.probability', 'repair_cost_30d.value'],
+    claims: ['claims[i].paid_amount.value', 'claims[i].is_fraudulent.probability'],
   };
   for (const model of explainerCases) {
     const full = model.stages.at(-1);
@@ -49,10 +37,7 @@ test('deep output addresses retain each repeated ancestor rather than flattening
     (node) => node.path === '/claims/invoices/line_items/amount',
   );
   assert.ok(item);
-  assert.equal(
-    outputAddress(item, full.nodes),
-    'predictions.claims[i].invoices[j].line_items[k].amount.content',
-  );
+  assert.equal(outputAddress(item, full.nodes), 'claims[i].invoices[j].line_items[k].amount.value');
 });
 
 test('new training-label requirements survive inspection and unsupported heads fail closed', () => {

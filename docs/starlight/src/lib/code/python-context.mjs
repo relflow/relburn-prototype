@@ -42,7 +42,7 @@ export function pythonContext(source) {
   for (const match of masked.matchAll(/\b(\w+)\s*:\s*rf\.Model\b/g)) models.add(match[1]);
   for (const match of masked.matchAll(/\b(\w+)(?:\s*:\s*[\w.]+)?\s*=\s*([\w.]+)\s*\(/g)) {
     const [, target, callable] = match;
-    if (callable === 'rf.Model.load' || constructors.has(callable)) models.add(target);
+    if (callable === 'rf.load' || constructors.has(callable)) models.add(target);
     if (target === 'model' && /^[A-Z]\w*$/.test(callable)) constructors.add(callable);
   }
 

@@ -2,7 +2,7 @@
 export const versions = [
   {
     id: 'preview',
-    label: '0.7.0 preview',
+    label: '0.8.0 preview',
     detail: 'The docs you are reviewing',
     badge: 'PR',
     group: 'Development',
@@ -15,12 +15,12 @@ export const versions = [
     group: 'Development',
   },
   {
-    id: 'v0.6.0',
-    label: '0.6.0',
+    id: 'v0.7.0',
+    label: '0.7.0',
     detail: 'Latest published release',
     badge: 'Stable',
     group: 'Releases',
   },
+  { id: 'v0.6.0', label: '0.6.0', detail: 'Previous release', badge: '', group: 'Releases' },
   { id: 'v0.5.4', label: '0.5.4', detail: 'Previous release', badge: '', group: 'Releases' },
-  { id: 'v0.5.3', label: '0.5.3', detail: 'Previous release', badge: '', group: 'Releases' },
 ] as const;

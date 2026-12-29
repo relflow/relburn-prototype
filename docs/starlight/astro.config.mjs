@@ -74,7 +74,6 @@ export default defineConfig({
               label: 'Continuous data',
               items: [
                 { label: 'Number', slug: 'data-types/number' },
-                { label: 'Quantile', slug: 'data-types/quantile' },
                 { label: 'Vector', slug: 'data-types/vector' },
                 { label: 'Coordinates', slug: 'data-types/coordinates' },
                 { label: 'Ordinal', slug: 'data-types/ordinal' },
@@ -99,17 +98,8 @@ export default defineConfig({
               ],
             },
             {
-              label: 'Multimodal data',
-              items: [
-                { label: 'Text', slug: 'data-types/text' },
-                { label: 'Image', slug: 'data-types/image' },
-                { label: 'Audio', slug: 'data-types/audio' },
-                { label: 'Video', slug: 'data-types/video' },
-              ],
-            },
-            {
-              label: 'Other data',
-              items: [{ label: 'Custom leaf types', slug: 'advanced/custom-data-types' }],
+              label: 'Text data',
+              items: [{ label: 'Text', slug: 'data-types/text' }],
             },
           ],
         },
@@ -122,8 +112,8 @@ export default defineConfig({
               label: 'Data',
               items: [
                 { label: 'Data modules', slug: 'advanced/data-modules' },
+                { label: 'Profiles', slug: 'advanced/profiles' },
                 { label: 'Hurdle', slug: 'advanced/hurdle' },
-                { label: 'Distributed training & streaming', slug: 'advanced/distributed-data' },
               ],
             },
             {
@@ -149,14 +139,6 @@ export default defineConfig({
                 { label: 'Inference & deployment', slug: 'advanced/inference-and-deployment' },
                 { label: 'Embeddings', slug: 'advanced/embeddings' },
                 { label: 'Command line', slug: 'advanced/command-line' },
-              ],
-            },
-            {
-              label: 'Extensions',
-              items: [
-                { label: 'Custom data modules', slug: 'advanced/custom-data-modules' },
-                // Also listed under Leaf types; its frontmatter sets prev/next for this position.
-                { label: 'Custom leaf types', slug: 'advanced/custom-data-types' },
               ],
             },
           ],

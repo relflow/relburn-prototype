@@ -34,20 +34,13 @@ export const runtime: Concept = {
 
 # Use the ${scenario.modelClass} class schema shown below.
 if __name__ == "__main__":
-    data = rf.ArrowDataModule(
-        train="${scenario.id}/train.parquet",
-        validate="${scenario.id}/validation.parquet",
-        test="${scenario.id}/test.parquet",
-        predict="${scenario.id}/requests.parquet",
-    )
-
     model = ${scenario.modelClass}(preset="small")
-    model.fit(data, preset="small")
+    model.fit("${scenario.id}/train.parquet", preset="small")
 
-    validation_metrics = model.validate(data)
-    test_metrics = model.test(data)
-    results = model.predict(data, devices=1)`,
-          note: 'The paths name application-prepared files; each row keeps its related records together. The model methods bind the data module automatically. devices=1 collects prediction rows into one Polars DataFrame.',
+    validation_metrics = model.validate("${scenario.id}/validation.parquet")
+    test_metrics = model.test("${scenario.id}/test.parquet")
+    results = model.predict("${scenario.id}/requests.parquet")`,
+          note: 'The paths name application-prepared files; each row keeps its related records together. predict returns its rows as one Polars DataFrame.',
         },
         ...illustration.blocks.filter((block) => block.kind === 'prediction'),
       ],

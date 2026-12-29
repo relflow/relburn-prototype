@@ -46,33 +46,39 @@ function candidate(value: Value): value is Record<string, Value> & Candidate {
   return record(value) && 'value' in value && probability(value.probability);
 }
 
-/** Recognize only the public content shapes; unknown outputs retain their full value tree. */
-export function predictionView(content: Value): PredictionView {
-  if (content === null || typeof content !== 'object') return { kind: 'scalar', value: content };
-  if (Array.isArray(content)) {
-    if (!content.length) return { kind: 'empty' };
-    if (content.every((value) => typeof value === 'number' && Number.isFinite(value)))
-      return { kind: 'vector', values: content as number[] };
-    if (content.every(candidate))
-      return { kind: 'memberships', candidates: content as Candidate[] };
+/** Recognize only the public answers; unknown outputs retain their full value tree. */
+export function predictionView(answer: Record<string, Value>): PredictionView {
+  if (Array.isArray(answer.members)) {
+    if (!answer.members.length) return { kind: 'empty' };
+    if (answer.members.every(candidate))
+      return { kind: 'memberships', candidates: answer.members as Candidate[] };
     return { kind: 'structured' };
   }
-  if (probability(content.probability) && 'value' in content) {
-    if (
-      content.topk !== undefined &&
-      (!Array.isArray(content.topk) || !content.topk.every(candidate))
-    )
+  const { value } = answer;
+  if (probability(answer.probability)) {
+    if (typeof value === 'boolean') return { kind: 'probability', probability: answer.probability };
+    if (answer.top !== undefined && (!Array.isArray(answer.top) || !answer.top.every(candidate)))
       return { kind: 'structured' };
     return {
       kind: 'category',
-      value: content.value,
-      probability: content.probability,
-      candidates: (content.topk as Candidate[]) || [],
+      value,
+      probability: answer.probability,
+      candidates: (answer.top as Candidate[]) || [],
     };
   }
-  if (probability(content.probability) && Object.keys(content).length === 1)
-    return { kind: 'probability', probability: content.probability };
+  if (value === null || typeof value !== 'object') return { kind: 'scalar', value };
+  if (
+    Array.isArray(value) &&
+    value.length &&
+    value.every((item) => typeof item === 'number' && Number.isFinite(item))
+  )
+    return { kind: 'vector', values: value as number[] };
   return { kind: 'structured' };
+}
+
+/** What a target returns: how likely there is a value at all, beside the value or a Set's members. */
+function answered(value: Value): value is Record<string, Value> {
+  return record(value) && probability(value.present) && ('value' in value || 'members' in value);
 }
 
 /** Strings stay quoted so decoded codes, empty strings, booleans, and null are distinct. */
@@ -114,8 +120,7 @@ export function tree(value: Value, options: TreeOptions): ValueNodeData {
       ],
     };
     const part = path.at(-1);
-    if (typeof part === 'string' && !['predictions', 'representations', 'inputs'].includes(part))
-      node.field = part;
+    if (typeof part === 'string' && part !== 'embedding') node.field = part;
     if (typeof part === 'number' && record(input)) {
       const context = Object.entries(input)
         .filter(([, value]) => value !== null && typeof value !== 'object')
@@ -123,17 +128,9 @@ export function tree(value: Value, options: TreeOptions): ValueNodeData {
       if (context.length)
         node.context = context.map(([key, value]) => `${key}: ${formatValue(value)}`).join(' · ');
     }
-    if (
-      !raw &&
-      options.predictions &&
-      path[0] === 'predictions' &&
-      record(current) &&
-      'content' in current &&
-      record(current.state) &&
-      typeof current.inferred === 'boolean'
-    ) {
+    if (!raw && options.predictions && answered(current)) {
       node.kind = 'prediction';
-      node.view = predictionView(current.content);
+      node.view = predictionView(current);
       node.returned = Object.entries(current).map(([key, child]) =>
         visit(child, key, [...path, key], undefined, true),
       );
@@ -153,13 +150,7 @@ export function tree(value: Value, options: TreeOptions): ValueNodeData {
     } else if (record(current)) {
       node.kind = 'record';
       node.children = Object.entries(current).map(([key, child]) => {
-        const context =
-          !path.length && key === 'predictions'
-            ? options.inputs
-            : record(input)
-              ? input[key]
-              : undefined;
-        return visit(child, key, [...path, key], context, raw);
+        return visit(child, key, [...path, key], record(input) ? input[key] : undefined, raw);
       });
     }
     return node;

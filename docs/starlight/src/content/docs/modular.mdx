@@ -1,42 +1,40 @@
 ---
 title: Modular modeling
-description: Extend relflow with custom data sources, leaf types, and transformations around the model.
+description: Connect relflow to your own data sources and transform records around the model.
 ---
 
-Our vision with relflow is to create the predictive modeling framework for every possible task. We know that the standard data connectors and leaf types we build won’t always meet the complexities of enterprise scale modeling. In addressing this, we provide easily extensible solutions wherever possible.
+Our vision with relflow is to create the predictive modeling framework for every possible task. We know that the standard data connectors we build won’t always meet the complexities of enterprise scale modeling. In addressing this, a model reads from anything that can hand it records, and lets you prepare them in your own code.
 
 ## Custom data sources
 
-Relative to [data sources and connectors](/advanced/custom-data-modules/), relflow allows for data ingress through any boundary, either batch or in-memory.
+Relative to [data sources and connectors](/advanced/data-modules/), relflow allows for data ingress through any boundary, either batch or in-memory: files, cloud storage, Polars and Arrow data, SQL, or a Python function that makes records.
 
 :::tip[Interested in contributing?]
 
-[Join our Discord](https://discord.gg/DVyZUkvTFA) and [read the contributing guide](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/CONTRIBUTING.md).
+[Join our Discord](https://discord.gg/DVyZUkvTFA) and [read the contributing guide](https://github.com/relflow/relflow/blob/main/CONTRIBUTING.md).
 
 :::
 
-## Custom leaf types
+## Leaf types
 
-relflow modularity extends to leaf types as well. We provide several standard leaf types, each defined as a self-contained `rf.LeafType` and registered through a plugin registry. The individual leaf type references describe their accepted values, options, and predictions. The [Leaf types concept guide](/concepts/data-types/) explains the representation and leaf type contracts they share. This same registration system and contract allow users to define custom leaf types with full support for relflow systems. These custom additions can be either proprietary implementations or open-source contributions for the relflow community.
+The [leaf types](/concepts/data-types/) are where relflow decides what a value means, and they are built in. Each one is self-contained: it reads its values, represents them, and learns to predict them. The individual references describe their accepted values, options, and predictions.
 
-More information on implementing and registering a custom leaf type can be found in the [custom leaf type guide](/advanced/custom-data-types/).
+:::tip[Missing a leaf type?]
 
-:::tip[Interested in contributing?]
-
-[Join our Discord](https://discord.gg/DVyZUkvTFA) and [read the contributing guide](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/CONTRIBUTING.md).
+[Join our Discord](https://discord.gg/DVyZUkvTFA) and [read the contributing guide](https://github.com/relflow/relflow/blob/main/CONTRIBUTING.md).
 
 :::
 
 ## Custom data processors
 
-The modularity offered in custom data sources and in custom leaf types allows users to bring any data to the table, and to model it in any way desired.
+The modularity offered in custom data sources allows users to bring any data to the table.
 
 This last section of modularity allows users to provide transformations to existing data before it is passed to a relflow model or after it is emitted. This may be done in two ways:
 
 1. [Pre-processing](/advanced/data-modules/) for records before they are passed to a relflow model.
 2. [Post-processing](/api-map/#api-rf-postprocess) for records emitted by a relflow model.
 
-Additionally, users may choose to implement processors during training and/or inference. Users may utilize different processors during any [runtime](/concepts/runtime/) (training, validation, test, inference), and they may change the processors at any time.
+Processors belong to the model and are saved with it. Every [runtime](/concepts/runtime/) (training, validation, test, inference) runs the same ones, so a request can’t be prepared differently from the training data.
 
 ## Not enough?
 

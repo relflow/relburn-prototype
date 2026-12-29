@@ -30,13 +30,6 @@ const methods = entry.methods.map((method) => ({
     <a href={entry.sourceUrl}>View source ↗</a>
   </nav>
   {
-    entry.extra && (
-      <p class="api-install">
-        Requires <code>relflow[{entry.extra}]</code>.
-      </p>
-    )
-  }
-  {
     entry.external ? (
       <p>
         Re-exported from <code>{entry.external}</code>.{' '}

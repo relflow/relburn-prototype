@@ -1,0 +1,137 @@
+---
+title: Profiles
+description: Measure data before training, choose branch lengths, and tell how far new data has moved from what a model learned.
+tableOfContents:
+  maxHeadingLevel: 2
+---
+
+Before it trains, a model reads its data once and measures it. The result is a
+profile: a fingerprint of every field and every list in the data. relflow uses it to
+scale numbers and to give each label its first vocabulary entry. You can use it to
+look at your data through the schema, and to notice when new data stops looking like
+the data a model was trained on.
+
+`fit` profiles its training data itself, so most models never need the steps
+below.
+
+## Measure a source
+
+```python
+import relflow as rf
+
+
+class Order(rf.Branch):
+    """One order known at the customer's prediction cutoff."""
+
+    amount = rf.Number
+    category = rf.Category
+
+
+class Customer(rf.Model):
+    """A customer history and its future-purchase target."""
+
+    days_since_signup = rf.Number
+    orders = Order(length=32)
+    returns_in_30d = rf.Boolean(predict=True)
+
+
+model = Customer(preset="small")
+profile: rf.Profile = model.profile(rf.Data("purchase/train/*.parquet", sample=0.1))
+
+print(profile.table())
+print(profile.lists())
+```
+
+Profiling changes nothing about the model. `sample` reads a share of the rows, or
+the first so many of them.
+
+`profile.table()` has a row per field, which counts its values by state:
+
+| State | Counted values |
+| --- | --- |
+| `valued` | A value the leaf type reads. |
+| `hurdle` | A value that the field's [hurdle](/advanced/hurdle/) names. |
+| `null` | A missing value. |
+| `absent` | A value out of its path's reach, such as an element past the end of a list. |
+| `padded` | A place past the end of a list, up to its branch's length. |
+| `other` | A value that means nothing to the type, such as NaN. |
+
+`profile.lists()` has a row per branch: how many lists were read, the lengths that 50%,
+90%, and 99% of them stay within, the longest, and how many were cut. Choose a branch's
+`length` by it.
+
+## Read what a field learned
+
+`profile.learned(address)` returns what the leaf type itself measured:
+
+```python
+profile.learned("/orders/category")["labels"]         # in the order they came
+profile.learned("/orders/category")["counts"]         # how often each was read
+profile.learned("/days_since_signup")["raw"]["mean"]  # before standardization
+```
+
+| Leaf type | What its profile keeps |
+| --- | --- |
+| [Number](/data-types/number/), [Duration](/data-types/duration/), [Ordinal](/data-types/ordinal/) | A mean and deviation, and a digest that gives any percentile. |
+| [Category](/data-types/category/), [Set](/data-types/set/), [Group](/data-types/group/) | Each label and how often it was read. |
+| [Enum](/data-types/enum/), [Boolean](/data-types/boolean/) | How often each declared label, or each of true and false, was read. |
+| [Text](/data-types/text/) | How many texts hold each word piece. |
+| [Hash](/data-types/hash/) | How often values repeat, and no value itself. |
+| [Period](/data-types/period/) | How many moments fall on each part of the calendar. |
+| [Vector](/data-types/vector/), [Coordinates](/data-types/coordinates/) | The mean and the spread. |
+
+A profile keeps to a small, fixed size for every field except those with a vocabulary,
+however many rows it reads.
+
+## Train from a profile
+
+Pass a profile to `fit` to bind the model to it, instead of measuring the training
+data again:
+
+```python
+model.fit("purchase/train/*.parquet", profile=profile)
+
+profile.save("purchase.profile")
+rf.Profile.load("purchase.profile")
+```
+
+This suits several models of the same fields, or data whose first pass is slow.
+Profiles of different rows add up as if one pass had read both, so the profiles of
+shards or of days can be merged: `monday.merge(tuesday)`.
+
+`fit` returns the profile the model ended with, which is also `model.profiled`. It
+holds the labels that training admitted, and is saved with the model.
+
+## Notice when data moves
+
+`drift` compares two profiles of the same fields:
+
+```python
+trained: rf.Model = rf.load("customer.rf")
+today: rf.Profile = trained.profile("s3://shop/purchase-requests/2026-12-29/")
+
+moved = today.drift(trained.profiled)
+print(moved.filter(moved["score"] > 0.1))
+```
+
+Each field has a row for its `states` and one for its `values`, and each branch has one
+for the `lengths` of its lists. The `score` runs from 0, the same, to 1, nothing in
+common.
+
+Two samples of the same data never measure exactly the same. `score` already leaves out
+what sampling alone would explain, about ninety-nine times in a hundred, so fresh samples
+of unchanged data almost always score nothing, however few rows they hold. The `measures`
+beside each score hold the numbers behind it:
+
+| Measure | Meaning |
+| --- | --- |
+| `ks` | For numbers and lengths, the largest gap between the two cumulative shares. |
+| `js` | For labels, words, and states, the Jensen-Shannon distance. |
+| `noise` | What sampling alone would give at most. |
+| `times_noise` | How many times that the distance is. Under 1 is chance, and over 2 almost certainly is not. |
+| `unseen` | The share of values that the reference never read. |
+
+A drift score says that the data moved, not that the model got worse. Compare
+predictions with their answers, once those are known, before retraining on it alone.
+The [profile experiments](/evidence/?q=profile) measure which moves score, and how often
+unchanged data does.

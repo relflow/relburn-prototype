@@ -18,7 +18,7 @@ The bundled presets are `small` and `medium`. Select a preset when constructing
 the model to choose its architecture defaults, and select it again on `fit` to
 choose its training defaults. These are independent choices.
 
-The examples below use `small` for both. The `train` preset supplies the batch size,
+The examples below use `small` for both. The preset given to `fit` supplies the batch size,
 optimizer settings, training budget, and parameter averaging. You do not need to
 set those options individually to get started.
 
@@ -26,24 +26,24 @@ set those options individually to get started.
 
 | Method | Purpose | Returns |
 | --- | --- | --- |
-| `model.fit(data, preset="small")` | Train on historical examples with preset defaults. | The fitted model. |
-| `model.validate(data)` | Evaluate the validation split while choosing a model. | A list of metric dictionaries. |
-| `model.test(data)` | Evaluate the held-out test split after making model choices. | A list of metric dictionaries. |
-| `model.predict(data, devices=1)` | Predict the answers for new request records. | An eager Polars DataFrame. |
+| `model.fit(data, preset="small")` | Train on historical examples with preset defaults. | The [profile](/advanced/profiles/) of the training data. |
+| `model.validate(data)` | Evaluate the validation split while choosing a model. | A dictionary of metrics. |
+| `model.test(data)` | Evaluate the held-out test split after making model choices. | A dictionary of metrics. |
+| `model.predict(data)` | Predict the answers for new request records. | An eager Polars DataFrame. |
 
-Use a data module to stream prepared files from disk or cloud storage. Training,
+Pass paths, frames, or an [`rf.Data`](/advanced/data-modules/) to stream prepared files from disk or cloud storage. Training,
 validation, and test records include the historical target answers; prediction
 requests supply the known inputs. In all cases, the same model schema applies.
 
 ## Keep the fitted model
 
-Use `model.save(...)` and `rf.Model.load(...)` to keep the schema, learned
+Use `model.save(...)` and `rf.load(...)` to keep the schema, learned
 parameters, and field state for later predictions. See
 [checkpoints and model state](/advanced/checkpoints-and-state/) for persistence
 and continuing a training run.
 
 For custom sources or preprocessing, continue with
-[data modules](/advanced/data-modules/). Training policy overrides and learned
+[data](/advanced/data-modules/). Training policy overrides and learned
 state are covered in [Advanced Usage](/advanced/training/).
 
 <ConceptPage concept={runtime} />

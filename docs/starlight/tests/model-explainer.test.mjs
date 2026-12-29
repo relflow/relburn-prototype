@@ -238,7 +238,6 @@ test('custom leaf names require explicit declarations and remain distinct from b
 test('all retained leaf example schemas can supply the shared model view', async () => {
   const types = [
     'number',
-    'quantile',
     'vector',
     'ordinal',
     'category',
@@ -259,5 +258,5 @@ test('all retained leaf example schemas can supply the shared model view', async
       count++;
     }
   }
-  assert.equal(count, 39);
+  assert.equal(count, 36);
 });

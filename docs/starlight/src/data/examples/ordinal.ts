@@ -38,7 +38,7 @@ class Review(rf.Model):
     },
     inputs: { amount_usd: 750, hours_waiting: 18, customer_tier: 'enterprise' },
     answers: { priority: 'high' },
-    output: { predictions: { priority: prediction('high') } },
+    output: { priority: prediction('high') },
     outputNote: 'Content is the decoded label itself. The declaration maps low, normal, and high to numeric ranks 0, 1, and 2; no class probabilities are returned.',
     takeaway: 'An error from low to high is two rank steps. The declared order supplies that distance instead of treating every incorrect label as an unrelated class.',
   },
@@ -75,8 +75,8 @@ class ScheduledTask(rf.Model):
     },
     inputs: { current_offset: -2, remaining_hours: 6, available_hours: 8 },
     answers: { next_offset: -1 },
-    output: { predictions: { next_offset: prediction(-1) } },
-    outputNote: 'Without values, content is a native integer rank. The numeric readout is rounded to the nearest integer before being written.',
+    output: { next_offset: prediction(-1) },
+    outputNote: 'Without declared values, the prediction is a native integer rank. The numeric readout is rounded to the nearest integer before being written.',
     takeaway: 'Negative ranks and ranks absent from training are valid without vocabulary admission. Numeric gaps keep their size; accepting an unseen rank does not establish prediction quality there.',
   },
   {
@@ -140,12 +140,10 @@ class Inspection(rf.Model):
       ],
     },
     output: {
-      predictions: {
-        components: [
-          { grade: prediction(20), repair_hours: prediction(1.7) },
-          { grade: prediction(10), repair_hours: prediction(2.8) },
-        ],
-      },
+      components: [
+        { grade: prediction(20), repair_hours: prediction(1.7) },
+        { grade: prediction(10), repair_hours: prediction(2.8) },
+      ],
     },
     outputNote: 'Each result stays aligned with its supplied component. Grade returns a native integer label, while repair_hours returns a continuous measurement.',
     takeaway: 'The declared labels 10, 20, and 30 occupy adjacent ranks 0, 1, and 2. Their label gaps do not become ten-step distances, and their integer types survive prediction writing.',

@@ -57,7 +57,7 @@ const zero = ((0 - min) / (max - min)) * 100;
     ) : (
       <p class="unavailable">
         {!entry.result
-          ? 'No measured comparison is available in the selected publication.'
+          ? 'No measured comparison is available for this experiment.'
           : entry.result.outcome === 'error'
             ? 'The selected execution reported an error; no learning comparison is shown.'
             : !entry.sourceMatches

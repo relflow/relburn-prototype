@@ -49,8 +49,8 @@ November 10, 2026. [Inspect the pinned leaderboard](https://github.com/PriorLabs
 ## Count the whole model
 
 A retained Amazon item-lifetime-value model has **926,554 task-trained
-parameters**. Counting its shared frozen text encoder gives a broader
-picture:
+parameters**. It was trained before relflow 0.8, and read text through a frozen
+encoder that relflow no longer uses. Counting that encoder gives a broader picture:
 
 | What is counted | Parameters |
 | --- | ---: |

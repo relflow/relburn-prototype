@@ -15,7 +15,7 @@ const descriptions = signature.parameters.some((parameter) => parameter.descript
   {signature.text && <Prose text={signature.text} sourceDocstring />}
   {
     signature.parameters.length > 0 && (
-      <table class="api-table">
+      <table class:list={['api-table', { 'api-described': descriptions }]}>
         <caption>Parameters</caption>
         <thead>
           <tr>
@@ -36,6 +36,8 @@ const descriptions = signature.parameters.some((parameter) => parameter.descript
               <td data-label="Default">
                 {parameter.kind.startsWith('variadic') ? (
                   'Variadic'
+                ) : parameter.kind === 'option' ? (
+                  'Optional'
                 ) : parameter.default === null ? (
                   'Required'
                 ) : (

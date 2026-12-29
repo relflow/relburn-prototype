@@ -33,13 +33,11 @@ class Customer(rf.Model):
     inputs: { region: 'north', purchased_categories: ['books', 'home'] },
     answers: { next_interests: ['home', 'sports'] },
     output: {
-      predictions: {
-        next_interests: prediction([
-          { value: 'books', probability: 0.61 },
-          { value: 'home', probability: 0.87 },
-          { value: 'sports', probability: 0.72 },
-        ]),
-      },
+      next_interests: prediction([
+        { value: 'books', probability: 0.61 },
+        { value: 'home', probability: 0.87 },
+        { value: 'sports', probability: 0.72 },
+      ]),
     },
     outputNote: 'Each pair is a known vocabulary label and its independent membership probability. These probabilities need not sum to one.',
     takeaway: 'One customer can have several interests. The 0.5 threshold filters the written pairs; it does not change the training objective.',
@@ -79,15 +77,13 @@ class SupportTicket(rf.Model):
     },
     answers: { actions: ['billing_review', 'invoice_help'] },
     output: {
-      predictions: {
-        actions: prediction([
-          { value: 'billing_review', probability: 0.91 },
-          { value: 'invoice_help', probability: 0.78 },
-        ]),
-      },
+      actions: prediction([
+        { value: 'billing_review', probability: 0.91 },
+        { value: 'invoice_help', probability: 0.78 },
+      ]),
     },
     outputNote: 'Several actions can be relevant together. The model returns membership probabilities for learned action labels.',
-    takeaway: 'Text supplies context; Set supplies the multi-label answer. Constructing this schema requires the relflow[text] dependencies and an available text encoder.',
+    takeaway: 'Text supplies context; Set supplies the multi-label answer. Each action keeps a probability of its own.',
   },
   {
     id: 'claims',
@@ -150,19 +146,17 @@ class ClaimReview(rf.Model):
       ],
     },
     output: {
-      predictions: {
-        claims: [
-          {
-            review_checks: prediction([
-              { value: 'receipt_check', probability: 0.89 },
-              { value: 'coverage_review', probability: 0.67 },
-            ]),
-          },
-          { review_checks: prediction([]) },
-        ],
-      },
+      claims: [
+        {
+          review_checks: prediction([
+            { value: 'receipt_check', probability: 0.89 },
+            { value: 'coverage_review', probability: 0.67 },
+          ]),
+        },
+        { review_checks: prediction([]) },
+      ],
     },
-    outputNote: 'Each output record stays aligned with its supplied claim. The second claim’s content list is empty because no known check reaches the 0.5 threshold.',
+    outputNote: 'Each output record stays aligned with its supplied claim. The second claim’s members list is empty because no known check reaches the 0.5 threshold.',
     takeaway: 'The branch preserves claim boundaries, and each Set holds that claim’s label memberships. The model does not generate a new list of claims.',
   },
 ];

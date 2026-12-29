@@ -1,9 +1,9 @@
 ---
 title: Installation
-description: Install relflow with uv or pip, choose optional dependencies, and check your Python environment.
+description: Install relflow with uv or pip, see where it runs, and check your Python environment.
 ---
 
-relflow requires Python 3.12 or newer. Install the core package to build and train models, then add optional dependencies for the capabilities you need.
+relflow requires Python 3.12 or newer. One package holds everything: model training, batch prediction, HTTP serving, and support for NVIDIA GPUs.
 
 ## Install
 
@@ -26,28 +26,23 @@ For the version check below, run `relflow --version` in the environment where yo
 
 </details>
 
-## Optional dependencies
+## Where it runs
 
-The core installation includes the built-in leaf types, model training, and batch prediction. Add extras for the capabilities you need:
+pip and uv choose the build for your machine:
 
-| Extra | Enables |
+| System | Trains and predicts on |
 | --- | --- |
-| `text` | [Text fields](/data-types/text/) backed by Hugging Face encoders. |
-| `image` | [Image fields](/data-types/image/) backed by Pillow and frozen vision encoders. |
-| `audio` | [Audio fields](/data-types/audio/) backed by SoundFile, SoXR, and frozen audio encoders. |
-| `video` | [Video fields](/data-types/video/) backed by PyAV, Pillow, and frozen video encoders. |
-| `serving` | [HTTP serving](/advanced/inference-and-deployment/). Ordinary batch prediction uses the core package. |
-| `duckdb` | DuckDB data sources through `rf.DuckDBDataModule`. |
-| `torchjd` | [UPGrad for multiple objectives](/advanced/masking-and-pretraining/) with `jacobian=True`. Requires PyTorch 2.9 or newer. |
-| `typing` | Type stubs for PyArrow and PyYAML. |
+| Linux on x86-64, with glibc 2.34 or later | NVIDIA GPUs, and the CPU where there is none |
+| Linux on x86-64, with glibc 2.28 or later | The CPU |
+| Linux on 64-bit ARM | The CPU |
+| macOS on Apple silicon | The CPU |
+| Windows on x86-64 | NVIDIA GPUs, and the CPU where there is none |
 
-List one or more extras in brackets. For example, to add text encoders and HTTP serving:
+A GPU needs NVIDIA’s driver, version 580 or newer, and nothing else: no CUDA toolkit. The first fit on a machine takes a few minutes longer, while relflow compiles its kernels for your GPU. They are kept for later runs.
 
-```sh
-uv add "relflow[text,serving]"
-```
+RHEL 9, Ubuntu 22.04, and Debian 12 are the first of their families with glibc 2.34. Alpine Linux and free-threaded builds of Python are not supported.
 
-With pip, use `python -m pip install` with the same quoted requirement.
+DuckDB is the one optional dependency. Install `duckdb` to read data with [`rf.Data.duckdb`](/advanced/data-modules/).
 
 ## Check the installation
 

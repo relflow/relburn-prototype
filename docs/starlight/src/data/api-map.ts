@@ -2,7 +2,6 @@
 export interface ApiEntry {
   name: string;
   guide?: string;
-  extra?: string;
   upstream?: string;
 }
 
@@ -15,493 +14,119 @@ export interface ApiSection {
 
 export const apiCatalog: ApiSection[] = [
   {
-    "id": "schema",
-    "title": "Build a model",
-    "description": "Declare records, choose architecture defaults, and configure how context reaches prediction targets.",
-    "entries": [
-      {
-        "name": "rf.Model",
-        "guide": "/concepts/models/"
-      },
-      {
-        "name": "rf.Branch",
-        "guide": "/concepts/branches/"
-      },
-      {
-        "name": "rf.Schema"
-      },
-      {
-        "name": "rf.Model.from_yaml"
-      },
-      {
-        "name": "rf.reconstruct",
-        "guide": "/advanced/masking-and-pretraining/"
-      },
-      {
-        "name": "rf.Attention"
-      },
-      {
-        "name": "rf.Mean"
-      },
-      {
-        "name": "rf.Transformer",
-        "guide": "/advanced/chronological-branches/"
-      },
-      {
-        "name": "rf.Conv",
-        "guide": "/advanced/chronological-branches/"
-      },
-      {
-        "name": "rf.forecast",
-        "guide": "/advanced/chronological-branches/"
-      },
-      {
-        "name": "rf.Forecast",
-        "guide": "/advanced/chronological-branches/"
-      },
-      {
-        "name": "rf.contrast",
-        "guide": "/advanced/chronological-branches/"
-      },
-      {
-        "name": "rf.Contrast",
-        "guide": "/advanced/chronological-branches/"
-      },
-      {
-        "name": "rf.Index",
-        "guide": "/concepts/branches/#position-records-by-their-index"
-      },
-      {
-        "name": "rf.presets",
-        "guide": "/concepts/runtime/"
-      },
-      {
-        "name": "rf.presets.SMALL",
-        "guide": "/concepts/runtime/"
-      },
-      {
-        "name": "rf.presets.MEDIUM",
-        "guide": "/concepts/runtime/"
-      },
-      {
-        "name": "rf.presets.get"
-      },
-      {
-        "name": "rf.presets.register"
-      },
-      {
-        "name": "rf.presets.Preset"
-      },
-      {
-        "name": "rf.presets.BranchDefaults"
-      },
-      {
-        "name": "rf.presets.LeafDefaults"
-      },
-      {
-        "name": "rf.presets.FitDefaults"
-      }
-    ]
+    id: 'schema',
+    title: 'Build a model',
+    description: 'Declare records, choose architecture defaults, and configure how context reaches prediction targets.',
+    entries: [
+      { name: 'rf.Model', guide: '/concepts/models/' },
+      { name: 'rf.Branch', guide: '/concepts/branches/' },
+      { name: 'rf.Branch.series', guide: '/advanced/chronological-branches/' },
+      { name: 'rf.Index', guide: '/concepts/branches/#position-records-by-their-index' },
+      { name: 'rf.Model.from_yaml' },
+      { name: 'rf.reconstruct', guide: '/advanced/masking-and-pretraining/' },
+      { name: 'rf.forecast', guide: '/advanced/chronological-branches/' },
+      { name: 'rf.contrast', guide: '/advanced/chronological-branches/' },
+      { name: 'rf.presets', guide: '/concepts/runtime/' },
+      { name: 'rf.Preset', guide: '/concepts/runtime/' },
+    ],
   },
   {
-    "id": "types",
-    "title": "Choose a representation",
-    "description": "Give each value a meaning that determines its encoding, objectives, and decoded output contract.",
-    "entries": [
-      {
-        "name": "rf.Number",
-        "guide": "/data-types/number/"
-      },
-      {
-        "name": "rf.Quantile",
-        "guide": "/data-types/quantile/"
-      },
-      {
-        "name": "rf.Ordinal",
-        "guide": "/data-types/ordinal/"
-      },
-      {
-        "name": "rf.Boolean",
-        "guide": "/data-types/boolean/"
-      },
-      {
-        "name": "rf.Category",
-        "guide": "/data-types/category/"
-      },
-      {
-        "name": "rf.Enum",
-        "guide": "/data-types/enum/"
-      },
-      {
-        "name": "rf.Set",
-        "guide": "/data-types/set/"
-      },
-      {
-        "name": "rf.Hash",
-        "guide": "/data-types/hash/"
-      },
-      {
-        "name": "rf.Group",
-        "guide": "/data-types/group/"
-      },
-      {
-        "name": "rf.Period",
-        "guide": "/data-types/period/"
-      },
-      {
-        "name": "rf.Duration",
-        "guide": "/data-types/duration/"
-      },
-      {
-        "name": "rf.Text",
-        "guide": "/data-types/text/"
-      },
-      {
-        "name": "rf.Image",
-        "guide": "/data-types/image/"
-      },
-      {
-        "name": "rf.Audio",
-        "guide": "/data-types/audio/"
-      },
-      {
-        "name": "rf.Video",
-        "guide": "/data-types/video/"
-      },
-      {
-        "name": "rf.Vector",
-        "guide": "/data-types/vector/"
-      },
-      {
-        "name": "rf.Coordinates",
-        "guide": "/data-types/coordinates/"
-      }
-    ]
+    id: 'types',
+    title: 'Choose a representation',
+    description: 'Give each value a meaning that determines its encoding, objectives, and decoded output contract.',
+    entries: [
+      { name: 'rf.Number', guide: '/data-types/number/' },
+      { name: 'rf.Ordinal', guide: '/data-types/ordinal/' },
+      { name: 'rf.Boolean', guide: '/data-types/boolean/' },
+      { name: 'rf.Category', guide: '/data-types/category/' },
+      { name: 'rf.Enum', guide: '/data-types/enum/' },
+      { name: 'rf.Set', guide: '/data-types/set/' },
+      { name: 'rf.Hash', guide: '/data-types/hash/' },
+      { name: 'rf.Group', guide: '/data-types/group/' },
+      { name: 'rf.Period', guide: '/data-types/period/' },
+      { name: 'rf.Duration', guide: '/data-types/duration/' },
+      { name: 'rf.Text', guide: '/data-types/text/' },
+      { name: 'rf.Vector', guide: '/data-types/vector/' },
+      { name: 'rf.Coordinates', guide: '/data-types/coordinates/' },
+    ],
   },
   {
-    "id": "data",
-    "title": "Load and prepare data",
-    "description": "Supply named data splits and turn source records into the observations described by your schema.",
-    "entries": [
-      {
-        "name": "rf.ArrowDataModule",
-        "guide": "/advanced/data-modules/"
-      },
-      {
-        "name": "rf.PolarsDataModule"
-      },
-      {
-        "name": "rf.DuckDBDataModule"
-      },
-      {
-        "name": "rf.CustomDataModule",
-        "guide": "/advanced/custom-data-modules/"
-      },
-      {
-        "name": "rf.SyntheticDataModule"
-      },
-      {
-        "name": "rf.source"
-      },
-      {
-        "name": "rf.preprocess",
-        "guide": "/advanced/data-modules/"
-      },
-      {
-        "name": "rf.Preprocessor"
-      }
-    ]
+    id: 'data',
+    title: 'Load and prepare data',
+    description: 'Supply data and turn source records into the observations described by your schema.',
+    entries: [
+      { name: 'rf.Data', guide: '/advanced/data-modules/' },
+      { name: 'rf.preprocess', guide: '/advanced/data-modules/' },
+      { name: 'rf.Processor', guide: '/advanced/data-modules/' },
+    ],
   },
   {
-    "id": "inspection",
-    "title": "Inspect artifacts and data",
-    "description": "Check the declared learning contract and its input sources before training or deployment.",
-    "entries": [
-      {
-        "name": "rf.inspect",
-        "guide": "/advanced/command-line/"
-      },
-      {
-        "name": "rf.check",
-        "guide": "/advanced/command-line/"
-      }
-    ]
+    id: 'inspection',
+    title: 'Measure data',
+    description: 'Check what a model reads, and compare one set of records with another.',
+    entries: [
+      { name: 'model.profile', guide: '/advanced/profiles/' },
+      { name: 'rf.Profile', guide: '/advanced/profiles/' },
+    ],
   },
   {
-    "id": "training",
-    "title": "Train and evaluate",
-    "description": "Fit a model, evaluate held-out data, and configure optimization or selected runtime compilation.",
-    "entries": [
-      {
-        "name": "model.fit",
-        "guide": "/concepts/runtime/"
-      },
-      {
-        "name": "model.validate",
-        "guide": "/concepts/runtime/"
-      },
-      {
-        "name": "model.test",
-        "guide": "/concepts/runtime/"
-      },
-      {
-        "name": "model.track"
-      },
-      {
-        "name": "model.compile"
-      },
-      {
-        "name": "rf.adamw"
-      },
-      {
-        "name": "rf.EarlyStopping",
-        "upstream": "https://lightning.ai/docs/pytorch/stable/api/lightning.pytorch.callbacks.EarlyStopping.html"
-      },
-      {
-        "name": "rf.RollbackCheckpoint"
-      },
-      {
-        "name": "rf.EMA"
-      }
-    ]
+    id: 'training',
+    title: 'Train and evaluate',
+    description: 'Fit a model, evaluate held-out data, and choose what a run saves and when it stops.',
+    entries: [
+      { name: 'model.fit', guide: '/concepts/runtime/' },
+      { name: 'model.validate', guide: '/concepts/runtime/' },
+      { name: 'model.test', guide: '/concepts/runtime/' },
+      { name: 'model.track', guide: '/advanced/training/' },
+      { name: 'rf.Checkpoint', guide: '/advanced/checkpoints-and-state/' },
+      { name: 'rf.Callback', guide: '/advanced/training/' },
+      { name: 'rf.adamw', guide: '/advanced/training/' },
+      { name: 'rf.AdamW', guide: '/advanced/training/' },
+      { name: 'rf.seed' },
+    ],
   },
   {
-    "id": "prediction",
-    "title": "Predict, save, and serve",
-    "description": "Read Polars prediction results, persist model artifacts, and connect the optional HTTP runtime.",
-    "entries": [
-      {
-        "name": "model.predict",
-        "guide": "/concepts/runtime/"
-      },
-      {
-        "name": "model.save",
-        "guide": "/advanced/checkpoints-and-state/"
-      },
-      {
-        "name": "rf.Model.load",
-        "guide": "/advanced/checkpoints-and-state/"
-      },
-      {
-        "name": "rf.Writer",
-        "guide": "/advanced/inference-and-deployment/"
-      },
-      {
-        "name": "rf.postprocess"
-      },
-      {
-        "name": "rf.Postprocessor"
-      },
-      {
-        "name": "rf.Deployment",
-        "guide": "/advanced/inference-and-deployment/",
-        "extra": "serving"
-      },
-      {
-        "name": "rf.Accelerator",
-        "guide": "/advanced/inference-and-deployment/",
-        "extra": "serving"
-      },
-      {
-        "name": "rf.JSONBackend",
-        "guide": "/advanced/inference-and-deployment/",
-        "extra": "serving"
-      },
-      {
-        "name": "rf.Input",
-        "extra": "serving"
-      },
-      {
-        "name": "rf.ModelSource",
-        "extra": "serving"
-      },
-      {
-        "name": "rf.UpdateOperation",
-        "extra": "serving"
-      }
-    ]
+    id: 'prediction',
+    title: 'Predict, save, and serve',
+    description: 'Read Polars prediction results, persist model artifacts, and answer requests over HTTP.',
+    entries: [
+      { name: 'model.predict', guide: '/concepts/runtime/' },
+      { name: 'model.save', guide: '/advanced/checkpoints-and-state/' },
+      { name: 'rf.load', guide: '/advanced/checkpoints-and-state/' },
+      { name: 'rf.Model.load', guide: '/advanced/checkpoints-and-state/' },
+      { name: 'rf.postprocess', guide: '/advanced/inference-and-deployment/' },
+      { name: 'model.serve', guide: '/advanced/inference-and-deployment/' },
+      { name: 'rf.Server', guide: '/advanced/inference-and-deployment/' },
+    ],
   },
   {
-    "id": "mutation",
-    "title": "Inspect and evolve a schema",
-    "description": "Select nodes and keep the model\u2019s runtime graph synchronized with intentional schema changes.",
-    "entries": [
-      {
-        "name": "rf.Address"
-      },
-      {
-        "name": "rf.where"
-      },
-      {
-        "name": "rf.predicate"
-      },
-      {
-        "name": "model.select"
-      },
-      {
-        "name": "model.update"
-      },
-      {
-        "name": "model.extend"
-      },
-      {
-        "name": "model.delete"
-      },
-      {
-        "name": "model.reset"
-      },
-      {
-        "name": "model.override"
-      },
-      {
-        "name": "rf.MutationLockCallback"
-      },
-      {
-        "name": "rf.RuntimePlacementCallback"
-      }
-    ]
+    id: 'mutation',
+    title: 'Inspect and evolve a schema',
+    description: 'Select nodes and keep the model\u2019s network synchronized with intentional schema changes.',
+    entries: [
+      { name: 'rf.get', guide: '/advanced/mutations/' },
+      { name: 'rf.predicate', guide: '/advanced/mutations/' },
+      { name: 'model.select', guide: '/advanced/mutations/' },
+      { name: 'model.update', guide: '/advanced/mutations/' },
+      { name: 'model.extend', guide: '/advanced/mutations/' },
+      { name: 'model.delete', guide: '/advanced/mutations/' },
+      { name: 'model.reset', guide: '/advanced/mutations/' },
+      { name: 'model.override', guide: '/advanced/mutations/' },
+      { name: 'model.weights' },
+      { name: 'model.restore' },
+    ],
   },
   {
-    "id": "leaf-types",
-    "title": "Extend the modeling pipeline",
-    "description": "Implement a leaf type and use the lower-level encoding, neural computation, and writing stages.",
-    "entries": [
-      {
-        "name": "rf.LeafType",
-        "guide": "/advanced/custom-data-types/"
-      },
-      {
-        "name": "rf.Component",
-        "guide": "/advanced/custom-data-types/"
-      },
-      {
-        "name": "rf.LEAF_TYPES"
-      },
-      {
-        "name": "rf.RequestBase"
-      },
-      {
-        "name": "rf.Leaf"
-      },
-      {
-        "name": "rf.Twig"
-      },
-      {
-        "name": "rf.EncodingBase"
-      },
-      {
-        "name": "rf.EmbedderBase"
-      },
-      {
-        "name": "rf.DecoderBase"
-      },
-      {
-        "name": "rf.VocabularySyncCallback",
-        "guide": "/advanced/online-vocabulary/"
-      },
-      {
-        "name": "model.encode"
-      },
-      {
-        "name": "model.forward"
-      },
-      {
-        "name": "model.write"
-      }
-    ]
+    id: 'contracts',
+    title: 'Supporting contracts',
+    description: 'Look up the exported types used by model, data, and schema APIs.',
+    entries: [
+      { name: 'rf.Leaf', guide: '/concepts/data-types/' },
+      { name: 'rf.Node', guide: '/advanced/mutations/' },
+      { name: 'rf.NodeAttribute' },
+      { name: 'rf.NodePredicate' },
+      { name: 'rf.NodeSelector' },
+      { name: 'model.encode' },
+    ],
   },
-  {
-    "id": "contracts",
-    "title": "Supporting contracts",
-    "description": "Look up the exported types, enums, and protocols used by model, data, training, and leaf type APIs.",
-    "entries": [
-      {
-        "name": "rf.HideInput"
-      },
-      {
-        "name": "rf.Reconstruction"
-      },
-      {
-        "name": "rf.ReductionConfig"
-      },
-      {
-        "name": "rf.Overflow"
-      },
-      {
-        "name": "rf.OverflowInput"
-      },
-      {
-        "name": "rf.SchemaField"
-      },
-      {
-        "name": "rf.TreeFieldInput"
-      },
-      {
-        "name": "rf.NodeAttribute"
-      },
-      {
-        "name": "rf.NodePredicate"
-      },
-      {
-        "name": "rf.NodeSelector"
-      },
-      {
-        "name": "rf.ArrowInput"
-      },
-      {
-        "name": "rf.StratumConfig"
-      },
-      {
-        "name": "rf.Strata"
-      },
-      {
-        "name": "rf.StrataInput"
-      },
-      {
-        "name": "rf.PreprocessorInput"
-      },
-      {
-        "name": "rf.PreprocessorResult"
-      },
-      {
-        "name": "rf.PreprocessorProvider"
-      },
-      {
-        "name": "rf.PostprocessorInput"
-      },
-      {
-        "name": "rf.OptimizerConfig"
-      },
-      {
-        "name": "rf.Scheduler"
-      },
-      {
-        "name": "rf.SchedulerOptions"
-      },
-      {
-        "name": "rf.SchedulerConfig"
-      },
-      {
-        "name": "rf.Metric"
-      },
-      {
-        "name": "rf.Context"
-      },
-      {
-        "name": "rf.BatchContext"
-      },
-      {
-        "name": "rf.TensorInput"
-      },
-      {
-        "name": "rf.RaggedField"
-      },
-      {
-        "name": "rf.TensorKey"
-      },
-      {
-        "name": "rf.State"
-      }
-    ]
-  }
 ];

@@ -20,7 +20,13 @@ const snapshot = {
   report: {},
   results: {
     P001: {
-      ...record(),
+      ...record({
+        checks: {
+          'variance explained before training': { value: 0.01 },
+          'variance explained on new bags': { value: 0.98 },
+          'variance explained on bags of seven to ten': { value: 0.95 },
+        },
+      }),
       provenance: { script_sha256: createHash('sha256').update(source).digest('hex') },
     },
   },
@@ -43,8 +49,8 @@ const inspect = `
 
 function readAdapter(publicationPath, directory = site) {
   const env = { ...process.env };
-  delete env.RELFLOW_EVIDENCE_PUBLICATION;
-  if (publicationPath !== undefined) env.RELFLOW_EVIDENCE_PUBLICATION = publicationPath;
+  // An empty name selects none, whatever is recorded in this checkout.
+  env.RELFLOW_EVIDENCE_PUBLICATION = publicationPath ?? '';
   return spawnSync(
     process.execPath,
     ['--experimental-strip-types', '--input-type=module', '--eval', inspect],
@@ -136,8 +142,9 @@ test('every current source belongs to one catalog and preserves plain Markdown p
   for (const entry of actual.entries) {
     assert.match(entry.sourcePath, /^evidence\/experiments\/P\d+\.py$/);
     assert.equal('lane' in entry, false);
-    assert.ok(entry.sections.method.trim(), `${entry.id}: retain the scientific method`);
-    assert.doesNotMatch(entry.sections.result, /## Method|\{\{</);
+    assert.ok(entry.sections.example.trim(), `${entry.id}: show an example record`);
+    assert.ok(entry.sections.comparison.trim(), `${entry.id}: frame the comparison`);
+    assert.doesNotMatch(entry.sections.comparison, /## |\{\{</);
   }
 });
 
@@ -553,7 +560,7 @@ test('pending selections include current declarations without resurfacing archiv
 
 test('new Group declarations stay unmeasured beside the selected historical records', () => {
   const entries = currentSnapshot().entries;
-  for (const id of ['P108', 'P109', 'P110', 'P111', 'P112']) {
+  for (const id of ['P108', 'P112']) {
     const entry = entries.find((entry) => entry.id === id);
     assert.ok(entry, `${id}: retain its current declaration`);
     assert.equal(entry.result, null);

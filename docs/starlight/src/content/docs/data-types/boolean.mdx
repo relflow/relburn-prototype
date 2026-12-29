@@ -16,7 +16,7 @@ target, it learns the probability of `True`.
 
 ## Input values
 
-Supply Boolean values (`True` or `False`) or nulls. `False` is a known value;
+Supply Boolean values (`True` or `False`), `1` and `0`, or nulls. `False` is a known value;
 null has a separate state. Convert source labels such as `"yes"` and `"no"`
 to Booleans in a preprocessor, or use [Enum](/data-types/enum/) for named labels.
 
@@ -24,22 +24,22 @@ to Booleans in a preprocessor, or use [Enum](/data-types/enum/) for named labels
 
 Boolean uses a fixed content representation for `True` and `False`,
 combined with a learned state embedding. It does not build a vocabulary or fit
-a numeric normalizer. Training counters track state and class exposure;
-nulls remain separate from either Boolean answer.
+a numeric normalizer. Nulls remain separate from either Boolean answer.
 
 ## How is this leaf trained?
 
-Valued Boolean answers train the content logit with counter-weighted binary
-cross-entropy. A sigmoid turns that logit into the probability of `True`.
+Valued Boolean answers train with binary cross-entropy, in which the rarer answer
+weighs more. The returned probability is the true one: relflow takes that weight
+out again.
 
 The `threshold` option changes decision metrics, not this loss or the returned
 probability.
 
 ### Predictions
 
-For a decoded target, `content.probability` is the predicted probability of
-`True`. relflow returns a score that your application can use to rank customers
-or apply a decision threshold. See [Runtime](/concepts/runtime/).
+For a target, `probability` is the predicted probability of `True`, which your
+application can use to rank customers or apply a decision threshold. `value` is
+the likelier of the two answers. See [Runtime](/concepts/runtime/).
 
 <ValueTree
   id="boolean-predictions"
@@ -58,50 +58,37 @@ or apply a decision threshold. See [Runtime](/concepts/runtime/).
 
 `threshold` defaults to `0.5`. A single threshold or a nonempty list of
 thresholds in `[0, 1]` configures decision metrics such as precision and recall.
-The prediction output continues to contain a probability; this setting does
-not turn it into a Boolean decision. Repeated thresholds are deduplicated.
+The prediction output stays the same; this setting does not change `value` or
+`probability`. Repeated thresholds are deduplicated.
 
-### Request methods
+### Inspect what it learned
 
-Call these helpers on `rf.Boolean` with a model and the field's absolute
-schema address. For a trained model, inspect the known
-subscription input:
-
-| Method | Returns | Purpose |
-| --- | --- | --- |
-| `counts(model, address)` | A dictionary keyed by `False` and `True` | Inspect the number of observed training values in each class. |
+A trained model’s profile holds how often each answer was read in training. For
+the known subscription input:
 
 ```python
-counts: dict[bool, int] = rf.Boolean.counts(model, "/has_subscription")
-false_count: int = counts[False]
-true_count: int = counts[True]
+learned = model.profiled.learned("/has_subscription")
+counts = dict(zip(learned["labels"], learned["counts"]))
 ```
 
-The snapshot excludes nulls and the counter's internal prior. Both classes are
-present with zero counts before any training values have been observed.
-Counts describe accumulated training exposure, rather than prediction
-probabilities or a count of distinct customers. Changing the returned
-dictionary does not change the model.
+The snapshot excludes nulls. Counts describe the training data that the profile
+read, rather than prediction probabilities.
 
 ## Errors raised
 
 | When | Failure | What to check |
 | --- | --- | --- |
-| A threshold outside `[0, 1]` or an empty threshold list | Configuration validation rejects the threshold. | Supply one valid threshold or a nonempty list of valid thresholds. |
-| Strings or other non-Boolean source values | The source family does not satisfy the Boolean input contract. | Convert source labels to Booleans in preprocessing, or use Enum. |
-| An invalid address passed to `counts` | `KeyError` for an absent field; `TypeError` for the wrong model or leaf type. | Use a Boolean leaf’s absolute schema address. |
+| A threshold outside `[0, 1]` or an empty threshold list | `ValueError` names the threshold. | Supply one valid threshold or a nonempty list of valid thresholds. |
+| Strings, or numbers other than 0 and 1 | `ValueError`: the field reads a Boolean column, or one of zeros and ones. | Convert source labels to Booleans in preprocessing, or use Enum. |
 
 ### Footguns
 
 - **Turning an unresolved outcome into `False`.** That supplies a known
   negative label. Keep unknown outcomes distinct and wait for the complete
-  outcome window before assigning negatives; see the
-  [null-target checks](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/test_boolean.py#L277).
-- **Expecting `threshold` to change prediction scores.** It configures decision
-  metrics; your application still receives a probability. Apply the decision
-  rule explicitly and compare its costs on held-out data. The
-  [writer test](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/test_boolean.py#L377)
-  checks that thresholds leave written scores unchanged.
+  outcome window before assigning negatives.
+- **Expecting `threshold` to change predictions.** It configures decision
+  metrics; `value` is always the likelier answer. Apply your own decision rule to
+  `probability`, and compare its costs on held-out data.
 - **Treating confidence as evidence of useful inputs.** Compare against a
   constant prevalence baseline as well as your chosen decision metrics.
   The [P060 categorical-prior control](/evidence/#P060) learns a high class

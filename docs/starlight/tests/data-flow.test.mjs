@@ -56,16 +56,18 @@ function treePaths(nodes, prefix = '') {
   });
 }
 
-function readoutPaths(value, path = '/predictions', lists = new Set()) {
+/** Where a prediction row holds its answers, each with the fields that its type returns. */
+function readoutPaths(value, path = '', lists = new Set(), fields = new Map()) {
   if (Array.isArray(value)) {
     lists.add(path);
-    return value.flatMap((child) => readoutPaths(child, path, lists));
+    for (const child of value) readoutPaths(child, path, lists, fields);
+    return fields;
   }
-  assert.ok(value !== null && typeof value === 'object', `${path}: expected rich output`);
-  if (['state', 'content', 'inferred'].every((key) => Object.hasOwn(value, key))) return [path];
-  return Object.entries(value).flatMap(([key, child]) =>
-    readoutPaths(child, `${path}/${key}`, lists),
-  );
+  assert.ok(value !== null && typeof value === 'object', `${path}: expected an answer`);
+  if (Object.hasOwn(value, 'present')) return fields.set(path, Object.keys(value));
+  for (const [key, child] of Object.entries(value))
+    readoutPaths(child, `${path}/${key}`, lists, fields);
+  return fields;
 }
 
 test('all six cases expose complete, separate prediction and training paths', () => {
@@ -189,25 +191,26 @@ test('prepared and forward trees preserve canonical owners, field types, and tar
   }
 });
 
-test('output writers show the actual nested rich-field contract from the existing result fixtures', () => {
+test('output writers show the actual nested answers from the existing result fixtures', () => {
   for (const example of flowCases) {
     const fixture = predictions.examples
       .find(({ caseId }) => caseId === example.id)
       .blocks.find((block) => block.kind === 'prediction');
     const view = stage(example, 'write').views.find(
-      (view) => view.kind === 'tree' && view.nodes.some(({ label }) => label === 'predictions'),
+      (view) => view.kind === 'tree' && view.label.startsWith('After'),
     );
     assert.ok(view, example.id);
-    const nodes = treePaths(view.nodes);
+    assert.equal(view.nodes.length, 1, `${example.id}: one row holds every answer`);
+    const nodes = treePaths(view.nodes[0].children);
     const actual = new Map(nodes.map(({ path, node }) => [path, node]));
     assert.equal(actual.size, nodes.length, `${example.id}: output paths must be unique`);
     const lists = new Set();
-    const expected = new Set(['/predictions']);
-    for (const target of new Set(readoutPaths(fixture.value.predictions, '/predictions', lists))) {
+    const expected = new Set();
+    for (const [target, fields] of readoutPaths(fixture.value, '', lists)) {
       const parts = target.split('/').slice(1);
       for (let length = 1; length <= parts.length; length++)
         expected.add(`/${parts.slice(0, length).join('/')}`);
-      for (const field of ['state', 'content', 'inferred']) expected.add(`${target}/${field}`);
+      for (const field of fields) expected.add(`${target}/${field}`);
     }
     assert.deepEqual(new Set(actual.keys()), expected, `${example.id}: public names and nesting`);
     for (const path of lists)
@@ -231,11 +234,12 @@ test('returned predictions reuse the canonical illustrative rows without invente
     assert.equal(views.length, 1, example.id);
     assert.deepEqual(views[0].value, fixture.value, example.id);
     assert.deepEqual(views[0].inputs, scenario.inputs, example.id);
-    assert.deepEqual(
-      Object.keys(views[0].value),
-      ['predictions'],
-      'Metadata is not an invented output column.',
-    );
+    const parsed = parseSchema(scenario.schema);
+    for (const name of Object.keys(views[0].value))
+      assert.ok(
+        parsed.nodes.some((node) => node.name === name),
+        `${example.id}: ${name} is not an invented output column.`,
+      );
     const dataset = stage(example, 'load').views.find((view) => view.kind === 'dataset');
     assert.deepEqual(dataset.dataset, scenario.dataset, example.id);
   }
@@ -265,7 +269,7 @@ test('intermediate tensors, losses, gradients, and updates remain schematic', ()
   }
 });
 
-test('Python examples parse without execution and collected prediction calls select one device', () => {
+test('Python examples parse without execution and predict from what the flow names', () => {
   const snippets = flowCases.flatMap((example) =>
     example.stages.flatMap((stage) =>
       (stage.code || []).map(({ source }) => ({ name: `${example.id}/${stage.id}`, source })),
@@ -281,15 +285,8 @@ import ast, json, sys
 reports = []
 for snippet in json.load(sys.stdin):
     tree = ast.parse(snippet['source'], filename=snippet['name'])
-    calls = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'predict':
-            keywords = {item.arg: item.value for item in node.keywords}
-            calls.append({
-                'datamodule': 'datamodule' in keywords,
-                'devices': ast.literal_eval(keywords['devices']) if 'devices' in keywords else None,
-            })
-    reports.append({'name': snippet['name'], 'calls': calls})
+    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'predict']
+    reports.append({'name': snippet['name'], 'calls': [len(call.args) for call in calls]})
 json.dump(reports, sys.stdout)
 `,
       ],
@@ -297,14 +294,7 @@ json.dump(reports, sys.stdout)
     ),
   );
   assert.equal(audit.length, snippets.length);
-  const calls = audit.flatMap(({ name, calls }) => calls.map((call) => ({ name, ...call })));
-  assert.equal(calls.length, flowCases.length * 2);
-  for (const call of calls) {
-    assert.equal(call.datamodule, true, call.name);
-    assert.equal(
-      call.devices,
-      1,
-      `${call.name}: collected prediction must not default to distributed devices`,
-    );
-  }
+  const calls = audit.flatMap(({ name, calls }) => calls.map((data) => ({ name, data })));
+  assert.ok(calls.length >= flowCases.length);
+  for (const call of calls) assert.equal(call.data, 1, `${call.name}: name the data to predict`);
 });

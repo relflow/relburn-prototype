@@ -30,10 +30,10 @@ const pending = recorded.length === 0;
 const selectionReason =
   typeof selection.report.status === 'string' ? selection.report.status.trim() : '';
 const selectionLabel = pending
-  ? 'Awaiting CI results'
+  ? 'Awaiting results'
   : selection.report.passed === false
-    ? 'CI preview'
-    : 'Selected CI results';
+    ? 'Preview'
+    : 'Recorded results';
 const lastRecorded = recorded
   .map((entry) => entry.result!.started_at)
   .filter((date) => Number.isFinite(Date.parse(date)))
@@ -62,10 +62,10 @@ const lastRecorded = recorded
     <p class="selection-description">
       {
         pending
-          ? 'No result has been selected yet. The experiment declarations are available below; learning measurements are pending.'
+          ? 'No run has been recorded yet. The experiment declarations are available below; learning measurements are pending.'
           : selection.report.passed === false
-            ? 'This selected CI report is marked as not passed. Inspect the individual outcomes and execution record before drawing a conclusion.'
-            : 'These measurements come from the selected CI execution. Each experiment retains its recorded revision, protocol, and checks.'
+            ? 'This run is marked as not passed. Inspect the individual outcomes and execution record before drawing a conclusion.'
+            : 'These measurements come from one recorded run. Each experiment retains its recorded revision, protocol, and checks.'
       }
     </p>
     {
@@ -77,12 +77,6 @@ const lastRecorded = recorded
       <summary>Publication details and downloads</summary>
       <div class="selection-links">
         <a href="/evidence/selected.json" download>Results JSON ↓</a>
-        {selection.report.release && <a href={selection.report.release}>Execution archive ↗</a>}
-        {
-          selection.report.github_run?.html_url && (
-            <a href={selection.report.github_run.html_url}>CI run ↗</a>
-          )
-        }
       </div>
       <dl class="library-summary">
         <div><dt>Experiments shown</dt><dd>{entries.length}</dd></div>

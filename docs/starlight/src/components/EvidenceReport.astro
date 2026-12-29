@@ -24,8 +24,8 @@ const hasSource = entry.sourceMatches && !!entry.source;
 const position = evidenceEntries.findIndex((item) => item.id === entry.id);
 const previous = evidenceEntries[position - 1];
 const next = evidenceEntries[position + 1];
-const runner = 'uv run evidence/experiments/run.py --wheel /path/to/matching-relflow.whl';
-const reproduce = `${runner} ${entry.id}`;
+const seeds = Array.isArray(run?.seeds) ? run.seeds.length : 1;
+const reproduce = `python evidence/run.py ${entry.id}${seeds > 1 ? ` --seeds ${seeds}` : ''}`;
 ---
 
 <article
@@ -55,9 +55,7 @@ const reproduce = `${runner} ${entry.id}`;
           </>
         </p>
       ) : (
-        <p class="record-context">
-          The selected CI publication contains no measurement for this experiment.
-        </p>
+        <p class="record-context">No recorded run contains a measurement for this experiment.</p>
       )
     }
     {
@@ -152,7 +150,7 @@ const reproduce = `${runner} ${entry.id}`;
   <details class="report-details">
     <summary>Measurements, method, and reproduction</summary>
     <p class="detail-intro">
-      Secondary metrics, all source readouts, exact code, and the complete CI record.
+      Secondary metrics, all source readouts, exact code, and the complete record.
     </p>
     <Tabs>
       <TabItem label="Measurements">
@@ -162,8 +160,8 @@ const reproduce = `${runner} ${entry.id}`;
             run ? (
               <>
                 <p>
-                  These values come from the selected CI record. Checks describe the criteria for
-                  this particular experiment.
+                  These values come from the recorded run. Checks describe the criteria for this
+                  particular experiment.
                 </p>
                 {entry.readouts.length > 0 && (
                   <dl class="readouts">
@@ -201,8 +199,8 @@ const reproduce = `${runner} ${entry.id}`;
               </>
             ) : (
               <p>
-                No result is claimed for this experiment in the selected publication. Proposed
-                criteria and examples do not substitute for a measured run.
+                No result is claimed for this experiment. Proposed criteria and examples do not
+                substitute for a measured run.
               </p>
             )
           }
@@ -217,23 +215,23 @@ const reproduce = `${runner} ${entry.id}`;
               </p>
               <EvidenceMetrics value={run.metrics} />
               <details class="raw-record">
-                <summary>Complete CI record · JSON</summary>
+                <summary>Complete record · JSON</summary>
                 <p>
                   This includes every measurement, check, execution setting, and provenance field.
                 </p>
                 <div class="bounded-code" data-pagefind-ignore>
-                  <JsonRecord value={run} label="Complete CI record" />
+                  <JsonRecord value={run} label="Complete record" />
                 </div>
               </details>
               <p class="detail-links">
                 <>
                   <a href={`/evidence/records/${entry.id}.json`}>Download this record ↓</a>
-                  <a href="/evidence/selected.json">Selected CI publication ↓</a>
+                  <a href="/evidence/selected.json">Every record of this run ↓</a>
                 </>
               </p>
             </>
           ) : (
-            <p class="detail-intro">No measurements are present in the selected CI publication.</p>
+            <p class="detail-intro">No measurements have been recorded.</p>
           )
         }
       </TabItem>
@@ -254,7 +252,7 @@ const reproduce = `${runner} ${entry.id}`;
               <summary>Authored interpretation from the source</summary>
               <p class="scope-note">
                 This is source commentary at <code>{entry.sourceRevision.slice(0, 7)}</code>. The
-                current outcome and measurements above are calculated from the selected CI record.
+                current outcome and measurements above are calculated from the recorded run.
               </p>
               <Prose text={entry.sections.result} />
             </details>
@@ -273,8 +271,8 @@ const reproduce = `${runner} ${entry.id}`;
                 </div>
                 <div>
                   <>
-                    <dt>Seed</dt>
-                    <dd>{run.seed}</dd>
+                    <dt>{seeds > 1 ? 'Seeds' : 'Seed'}</dt>
+                    <dd>{seeds > 1 ? `${run.seed} and ${seeds - 1} more` : run.seed}</dd>
                   </>
                 </div>
                 <div>
@@ -323,15 +321,14 @@ const reproduce = `${runner} ${entry.id}`;
           Use a checkout of the <a
             href={`https://github.com/relflow/relflow/tree/${entry.sourceRevision}`}
             >source revision shown for this experiment</a
-          > and a matching relflow wheel. The source owns the full budget, seed, data generation, model
-          settings, and controls.
+          > and the relflow version it was measured with. The source owns the full budget, seed, data
+          generation, model settings, and controls.
         </p>
         {
           run && (
             <p>
-              Match the wheel and runtime recorded under{' '}
-              <strong>Method → Complete measured provenance</strong>. A current development wheel
-              may have a different API.
+              That version is recorded under <strong>Method → Complete measured provenance</strong>.
+              Another may have a different API.
             </p>
           )
         }
@@ -342,7 +339,7 @@ const reproduce = `${runner} ${entry.id}`;
         </p>
         <p class="detail-links">
           <a href={entry.sourceUrl}>Source at its recorded revision ↗</a><a
-            href="/evidence/selected.json">Inspect the selected publication ↓</a
+            href="/evidence/selected.json">Inspect every record of this run ↓</a
           >
         </p>
       </TabItem>
@@ -352,8 +349,8 @@ const reproduce = `${runner} ${entry.id}`;
             <>
               <p class="detail-intro">
                 {run
-                  ? 'The computational code from the selected execution’s source.'
-                  : 'The declared experiment code; no selected execution is available.'}{' '}
+                  ? 'The computational code of the recorded run.'
+                  : 'The declared experiment code; no run has been recorded.'}{' '}
                 Its API and names belong to that source revision.
               </p>
               <div class="bounded-code" data-pagefind-ignore>
@@ -382,16 +379,9 @@ const reproduce = `${runner} ${entry.id}`;
 
   <footer class="report-footer">
     <p>
-      Recorded outcomes and measurements come from the selected CI publication. <a
-        href="/evidence/selected.json">Inspect that publication</a
-      >{
-        selection.report.github_run?.html_url && (
-          <>
-            {' '}
-            or <a href={selection.report.github_run.html_url}>open its CI run ↗</a>
-          </>
-        )
-      }.
+      Recorded outcomes and measurements come from one run of the experiments. <a
+        href="/evidence/selected.json">Inspect its record</a
+      >.
     </p>
     <nav aria-label="More experiments">
       {

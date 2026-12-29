@@ -9,6 +9,8 @@ export const reference = {
     Branch:
       'Each record is encoded from its typed fields. The collection provides context to its parent while preserving record boundaries.',
     Number: 'Standardized raw and signed-log values preserve numeric magnitude for the model.',
+    Ordinal: 'A declared label’s place, or an integer rank, is read as a number.',
+    Duration: 'The time between two moments, in a fixed unit, is read as a number.',
     Boolean:
       'Fixed true/false value codes and a learned value-state representation describe this fact.',
     Category: 'A learned vocabulary looks up a representation for each known label.',
@@ -16,13 +18,7 @@ export const reference = {
     Set: 'Representations of the supplied labels are combined without imposing an order.',
     Hash: 'Batch-salted fingerprints preserve identifier matches without a persistent learned ID vocabulary.',
     Period: 'Selected calendar parts become cyclical coordinates, then project into model space.',
-    Text: 'A frozen pretrained text encoder supplies vectors; a task projection learns how to use them.',
-    Image:
-      'A frozen pretrained vision encoder supplies CLS vectors; a task projection learns how to use them.',
-    Audio:
-      'A frozen pretrained audio encoder supplies recording vectors; a task projection learns how to use them.',
-    Video:
-      'A frozen pretrained video encoder supplies clip vectors; a task projection learns how to use them.',
+    Text: 'Weighted word pieces share one learned table; a projection of the field’s own reads it.',
   }),
   types: /** @type {Record<string, Note>} */ ({
     Model: {
@@ -40,10 +36,6 @@ export const reference = {
     Number: {
       title: 'Numeric magnitude',
       text: 'Represent a scalar measurement in its original units. relflow learns from raw and signed-log numeric representations and maintains normalization statistics.',
-    },
-    Quantile: {
-      title: 'Numeric rank',
-      text: 'Represent a number by its percentile in a learned training distribution. Choose Number when absolute distances or extrapolation matter.',
     },
     Ordinal: {
       title: 'Ordered labels and ranks',
@@ -74,36 +66,48 @@ export const reference = {
       text: 'Derive signed end minus start from explicit timestamp sources. Choose a fixed unit with granularity; the resulting value uses Number’s representations and numeric output. No wall clock is read.',
     },
     Text: {
-      title: 'Text meaning',
-      text: 'Represent strings with a frozen pretrained text encoder, then learn how those representations contribute to your task. This field does not generate text.',
-    },
-    Image: {
-      title: 'Visual media reference',
-      text: 'Decode local image paths or object-store URIs and encode them with a frozen vision backbone. Cached CLS vectors project into model space without generating images.',
-    },
-    Audio: {
-      title: 'Audio recording reference',
-      text: 'Decode and resample local audio paths or object-store URIs, pool overlapping windows with a frozen audio encoder, and project the cached vector into model space.',
-    },
-    Video: {
-      title: 'Video clip reference',
-      text: 'Decode and sample frames from local video paths or object-store URIs, pool clips with a frozen video encoder, and project the cached vector into model space.',
+      title: 'Text',
+      text: 'Split strings into word pieces, and learn what each piece means for your task. Rare pieces weigh more than common ones. This field does not generate text.',
     },
     Vector: {
       title: 'Fixed-width numeric values',
-      text: 'Represent an existing numeric vector with exactly n_dim coordinates. Values are stored as float32 without fitting a normalizer.',
+      text: 'Represent an existing numeric vector with exactly size coordinates.',
     },
     Group: {
       title: 'Shared identity representations',
       text: 'Map known identities to a fixed number of shared representations, learned through downstream objectives while visible as context. Use assignments to inspect identity routing; group IDs have no predefined business meaning.',
     },
-    ArrowDataModule: {
-      title: 'Training data',
-      text: 'Read Arrow-compatible data sources for training and evaluation, preserving nested records. Keep training and validation sources separate.',
+    Data: {
+      title: 'Prepared data',
+      text: 'Name a source and how to read it: files, frames, Arrow data, a query, or a function that makes records. Nothing is read until a model method starts. Keep training and validation sources separate.',
     },
-    Writer: {
-      title: 'Streaming prediction output',
-      text: 'Write batch predictions to Parquet or Arrow IPC files instead of collecting the complete result in memory.',
+    Checkpoint: {
+      title: 'Checkpoint',
+      text: 'Say what a run saves, which weights it ends with, and when it stops early. With resume=True, the same command carries on a run that was cut short.',
+    },
+    Profile: {
+      title: 'Profile',
+      text: 'What one pass over some data measured of every field and list. Two profiles of the same fields can be merged, or compared for drift.',
+    },
+    Index: {
+      title: 'Record position',
+      text: 'Position the records of a branch by an integer, date, or timestamp instead of their order. An index is never embedded or predicted.',
+    },
+    preprocess: {
+      title: 'Preprocessor',
+      text: 'Decorate a function that prepares rows before the model reads them. It takes and returns a frame, a chunk of rows at a time, and is saved with the model by its import path.',
+    },
+    postprocess: {
+      title: 'Postprocessor',
+      text: 'Decorate a function that turns predictions into what callers want. It takes a frame of retained columns and predictions, and returns one row for each row it got.',
+    },
+    get: {
+      title: 'Node selection',
+      text: 'Pick nodes of the schema by address, such as rf.get("/orders"), or by a setting, such as rf.get("predict"). Combine tests with &, |, and ~.',
+    },
+    load: {
+      title: 'Load a saved model',
+      text: 'Load a saved relflow model with its schema, learned state, and processors.',
     },
     reconstruct: {
       title: 'Reconstruction selection',
@@ -111,7 +115,7 @@ export const reference = {
     },
     forecast: {
       title: 'Forecast selection',
-      text: 'Predict the latest horizon rows of a branch from the rows before them. Targets are answers and known covariates stay visible in those rows.',
+      text: 'Predict the latest horizon rows of a branch from the rows before them. Targets are answers, and known covariates stay visible in those rows.',
     },
     contrast: {
       title: 'Contrastive objective',
@@ -119,67 +123,23 @@ export const reference = {
     },
   }),
   methods: /** @type {Record<string, Note>} */ ({
-    'Set.vocabulary': {
-      title: 'Known set labels',
-      text: 'Return an immutable tuple of unique labels in this field’s learned vocabulary. The snapshot does not change when later training admits new labels.',
-    },
-    'Category.vocabulary': {
-      title: 'Known category labels',
-      text: 'Return an immutable tuple of labels in this field’s learned vocabulary, using the field’s string-folding settings.',
-    },
-    'Enum.vocabulary': {
-      title: 'Declared enum labels',
-      text: 'Return the declared labels in class order, including labels that have not appeared in training.',
-    },
-    'Group.vocabulary': {
-      title: 'Known grouped identities',
-      text: 'Return an immutable tuple of labels in this Group field’s learned vocabulary.',
-    },
-    'Boolean.counts': {
-      title: 'Boolean training counts',
-      text: 'Return observed training exposure as a dictionary keyed by False and True, excluding the initial prior.',
-    },
-    'Category.counts': {
-      title: 'Category training counts',
-      text: 'Return observed training counts keyed by the populated vocabulary labels, excluding the initial prior.',
-    },
-    'Enum.counts': {
-      title: 'Enum training counts',
-      text: 'Return observed training counts for every declared label, including zero counts for unseen classes. The initial prior is excluded.',
-    },
-    'Number.normalization': {
-      title: 'Numeric normalization state',
-      text: 'Inspect the raw, source-unit normalizer: mean, variance, standardizing scale, count, and alpha. This is a snapshot of learned state.',
-    },
-    'Duration.normalization': {
-      title: 'Elapsed-time normalization state',
-      text: 'Inspect normalization statistics for the derived duration, in the configured fixed time unit. This is a snapshot of learned state.',
-    },
-    'Ordinal.normalization': {
-      title: 'Rank normalization state',
-      text: 'Inspect normalization statistics for numeric ranks. Declared labels use their zero-based positions; implicit integer ranks keep their values.',
-    },
-    'Quantile.normalization': {
-      title: 'Learned numeric distribution',
-      text: 'Inspect count, compression, minimum, median, and maximum of this field’s learned distribution. Minimum, median, and maximum are None before finite observations.',
-    },
     'Group.assignments': {
       title: 'Learned identity assignments',
       text: 'Return each known identity’s selected group and softmax probabilities over its assignment logits. These describe input routing, rather than decoded model predictions.',
     },
     'Group.assign': {
       title: 'Assign an identity',
-      text: 'Persistently assign a known or newly admitted identity to an integer group index. Vocabulary storage grows when needed; use an idle model with an unshared vocabulary.',
+      text: 'Persistently assign a known or newly admitted identity to an integer group index. Use it between complete model operations.',
     },
     'Group.override': {
       title: 'Temporary assignments',
-      text: 'Temporarily map identities to integer group indices within a with block. Assignments are restored on exit. Use an idle model with an unshared vocabulary; saving or rebuilding is blocked during the override.',
+      text: 'Temporarily map identities to integer group indices within a with block. Assignments are restored on exit; the model cannot be saved or changed inside.',
     },
   }),
   options: {
     target: {
       title: 'Prediction target',
-      text: 'Hide and supervise this leaf or every active leaf below a child branch. Each supplied record keeps its position when its answers are predicted.',
+      text: 'Hide and supervise this leaf. Each supplied record keeps its position when its answers are predicted.',
     },
     length: (/** @type {{limit: string | number}} */ { limit }) => ({
       title: 'Collection limit',
@@ -209,65 +169,25 @@ export const reference = {
       title: 'Vector width',
       text: `Every valued vector must have exactly ${width} non-null numeric coordinates. A repeated collection of records belongs in a Branch.`,
     }),
-    strip: {
-      title: 'Trim string labels',
-      text: 'Remove surrounding whitespace before label lookup. Vocabulary entries and written labels use the trimmed form.',
-    },
-    uncased: {
-      title: 'Fold string labels',
-      text: 'Lowercase string labels before lookup. The vocabulary and prediction labels carry that lowercase form.',
-    },
     threshold: {
       title: 'Probability threshold',
-      text: 'For Set, filter written membership predictions at this threshold; None keeps all populated labels. For Boolean, configure decision metrics, leaving the probability output unchanged. Neither setting changes the training loss.',
+      text: 'For Set, filter returned membership predictions at this threshold; None keeps all learned labels. For Boolean, configure decision metrics, leaving the probability output unchanged. Neither setting changes the training loss.',
     },
-    topk: {
-      title: 'Additional top-k predictions',
-      text: 'Request candidate lists and accuracy metrics for each k. Values must exceed one: [3] asks for the top three known labels. The best label is already returned.',
+    top: {
+      title: 'Additional top predictions',
+      text: 'Also return this many of the likeliest labels, with their probabilities. The likeliest label is returned either way.',
     },
     objective: {
       title: 'Reconstruction loss',
-      text: 'Choose the loss for this field’s reconstruction objective. Number, Duration, and Ordinal use mae, mse, or huber; Vector, Text, Image, Audio, and Video use l1 or l2. This option does not make a field a target by itself.',
+      text: 'Choose the loss for this field’s answers. Number, Duration, and Ordinal use mae, mse, or huber; Vector uses l1 or l2. This option does not make a field a target by itself.',
     },
-    maxLength: (/** @type {{tokens: string | number}} */ { tokens }) => ({
-      title: 'Text token limit',
-      text: `Limit the frozen text encoder input to ${tokens} tokens. Longer text is truncated by the tokenizer; this is not a character limit.`,
-    }),
-    store: {
-      title: 'Persistent encoder vectors',
-      text: 'Choose the persistent artifact-cache directory. Matching encoders share vectors across fields, splits, and runs; omitting store selects the platform cache directory or RELFLOW_CACHE_DIR. This runtime resource stays outside checkpoints.',
+    hurdle: {
+      title: 'Hurdle',
+      text: 'Name a value that many records hold exactly, such as zero. The prediction then also says how likely the number is to clear it.',
     },
-    cache: {
-      title: 'Shared vector cache',
-      text: 'True enables automatic persistent caching with bounded RAM and device hot tiers. False disables all cache tiers. A positive integer additionally caps hot entries; it does not replace the memory budget or bound disk growth.',
-    },
-    memory: {
-      title: 'Shared host cache budget',
-      text: 'Budget host-cache payloads in MiB for this shared store owner; None selects 64 MiB. Process overhead is separate. Fields sharing a store must agree on its memory and entry-cap settings.',
-    },
-    tokenizerBatchSize: {
-      title: 'Tokenizer batch size',
-      text: 'Bound text tokenization batches separately from encoder execution batches. The default is 4096 strings.',
-    },
-    resident: {
-      title: 'Device cache budget',
-      text: 'Budget the device hot tier in MiB. Zero disables that tier; None selects one eighth of free CUDA memory up to 512 MiB, and zero on other devices. This does not bound the encoder or all device memory.',
-    },
-    base: {
-      title: 'Media path prefix',
-      text: 'Resolve relative file names against this directory or object-store URI prefix instead of the working directory.',
-    },
-    immutable: {
-      title: 'Immutable media paths',
-      text: 'Treat each resolved path as permanent for a single version of the bytes so warm cache hits make zero source storage requests.',
-    },
-    maxWindows: (/** @type {{count: string | number}} */ { count }) => ({
-      title: 'Maximum temporal windows',
-      text: `Average at most ${count} overlapping windows across a long recording when clip="chunks".`,
-    }),
-    format: {
-      title: 'Prediction file format',
-      text: 'Parquet writes rank-N.parquet; ipc writes Arrow IPC files named rank-N.arrow. IPC preserves sparse nested fixed-size vector results that Parquet cannot round-trip.',
+    into: {
+      title: 'Prediction file',
+      text: 'Write predictions to this file as they are made, instead of returning them. The suffix chooses the format: .parquet, .arrow, or .jsonl.',
     },
     groupCount: (/** @type {{count: string | number}} */ { count }) => ({
       title: 'Shared group count',
@@ -279,9 +199,9 @@ export const reference = {
     },
     delta: {
       title: 'Gap between records',
-      text: 'Subtract the preceding timestamp in the same branch collection, in source order and before cropping. A record without a predecessor has a null duration.',
+      text: 'Subtract the preceding timestamp in the same branch collection, in source order and before cropping. A record without a predecessor has no duration.',
     },
-    query: {
+    source: {
       title: 'Explicit source paths',
       text: 'Read source values through paths relative to this node’s parent record. Duration accepts a pair of paths in start, end order; ../ selects an ancestor record within branch geometry.',
     },
@@ -293,17 +213,13 @@ export const reference = {
       title: 'Ordered label declaration',
       text: 'For Ordinal, this tuple declares labels in increasing rank order. The first label has rank zero; the next has rank one. Prediction returns a declared label after rounding and clamping.',
     },
-    pattern: {
-      title: 'Timestamp format',
-      text: 'Parse timestamp strings using this explicit format. Period selects calendar parts; Duration computes elapsed time from timestamp endpoints.',
-    },
     task: {
       title: 'Learning task',
       text: 'Declare a task on a leaf or branch. rf.reconstruct selects observations to hide and use as answers; rf.forecast predicts the latest rows of a branch; rf.contrast contrasts crops of a step branch.',
     },
     hide: {
       title: 'Hide training inputs',
-      text: 'Hide selected values during training. A branch shares each row decision across children outside its ignore list.',
+      text: 'Hide selected values during training. A branch shares each row decision across its children.',
     },
     ablate: {
       title: 'Training ablation',
@@ -311,7 +227,7 @@ export const reference = {
     },
     batchSize: (/** @type {{size: string | number}} */ { size }) => ({
       title: 'Batch size',
-      text: `Process up to ${size} observations per batch. Training data loaders use this size per device; direct prediction chunks processed rows.`,
+      text: `Process up to ${size} observations per batch. Training uses this size per device.`,
     }),
     retain: {
       title: 'Retain application fields',
@@ -325,21 +241,25 @@ export const reference = {
     },
     predict: {
       title: 'Model workflow',
-      text: 'Return an eager Polars DataFrame containing the configured predictions and representations, with nested outputs aligned to retained records.',
+      text: 'Return an eager Polars DataFrame with a column per target, nested like the records it was given. With into, write a file instead.',
     },
     save: {
       title: 'Model workflow',
-      text: 'Save the model schema and learned state for later loading. External encoder files and caches remain separate dependencies.',
+      text: 'Save the model schema, learned state, and the names of its processors to one file for later loading.',
     },
     load: {
       title: 'Model workflow',
-      text: 'Load a saved relflow model with its schema and learned state. Supply the runtime dependencies required by its field types.',
+      text: 'Load a saved relflow model with its schema, learned state, and processors.',
+    },
+    learned: {
+      title: 'Learned field state',
+      text: 'Return what the field at this address learned: the labels and counts of a vocabulary, or the mean and spread of a number. This is a snapshot; editing it does not change the model.',
     },
   }),
   contracts: /** @type {Record<string, Note>} */ ({
     inputs: {
       title: 'Known inputs',
-      text: 'This information is supplied when making a prediction. A field reads its matching name or the source paths declared by its query. Nested records preserve their fields and positions.',
+      text: 'This information is supplied when making a prediction. A field reads its matching name or the paths its source declares. Nested records preserve their fields and positions.',
     },
     answers: {
       title: 'Training answer',
@@ -355,67 +275,47 @@ export const reference = {
     },
   }),
   outputs: /** @type {Record<string, Note>} */ ({
-    predictions: {
-      title: 'Named prediction outputs',
-      text: 'The model’s decoded fields, using their schema names and nesting. model.predict returns a table; this example shows one row.',
-    },
-    state: {
-      title: 'Value-state probabilities',
-      text: 'Probabilities for valued, null, padded, masked, and other states. They sum to one and describe the kind of value, separately from the decoded content.',
-    },
-    valued: {
-      title: 'Valued state',
-      text: 'Probability that this field represents a supplied value, rather than a null, padding, masking, or other state.',
-    },
-    null: {
-      title: 'Null state',
-      text: 'Probability of a null value. Null is distinct from zero, false, or an empty label set.',
-    },
-    padded: {
-      title: 'Padded state',
-      text: 'Probability of the padding state. Branch prediction lists still follow retained records and do not add cap-padding rows.',
-    },
-    masked: {
-      title: 'Masked state',
-      text: 'Probability of the masking state, separate from whether this prediction was inferred.',
-    },
-    other: {
-      title: 'Other state',
-      text: 'Probability of a value outside this type’s ordinary valued or null states. Its interpretation is owned by the field type.',
-    },
-    content: {
-      title: 'Decoded answer',
-      text: 'The field type defines this result: a scalar for Number, Duration, or Quantile; a rank or ordered label for Ordinal; a probability of true for Boolean; numeric coordinates for Vector; a Category or Enum label readout; or independent Set memberships.',
-    },
-    inferred: {
-      title: 'Inference flag',
-      text: 'True means this field was selected for inference. It is a routing flag, not a confidence score; predict=True targets are inferred during prediction.',
-    },
     value: {
-      title: 'Selected value',
-      text: 'A label or group index in this readout. Category and Enum select a label. Set lists the label for each returned membership prediction. Group’s decoded index is separate from its learned identity assignments.',
+      title: 'Predicted value',
+      text: 'The field type defines this result: a scalar for Number and Duration; a rank or ordered label for Ordinal; the likelier answer for Boolean; the likeliest label for Category and Enum; numeric coordinates for Vector; or one label of a Set.',
     },
     probability: {
       title: 'Prediction probability',
-      text: 'Boolean reports the probability of true. Category and Enum labels are alternatives; Set memberships are independent and need not sum to one. A Group decoder’s probability is not a trained identity-assignment confidence.',
+      text: 'Boolean reports the probability of true, whichever answer is likelier. Category and Enum labels are alternatives; Set memberships are independent and need not sum to one.',
     },
-    topk: {
+    present: {
+      title: 'Presence probability',
+      text: 'The probability that there is a value at all, rather than a missing one. It says nothing of how sure the value itself is.',
+    },
+    members: {
+      title: 'Set memberships',
+      text: 'Each label the field has learned, with the probability that it is a member. A threshold keeps only the likelier ones.',
+    },
+    top: {
       title: 'Candidate labels',
-      text: 'The requested highest-probability labels, ordered by probability. The list may cover only part of the vocabulary, so its probabilities need not sum to one.',
+      text: 'The requested likeliest labels, ordered by probability. The list may cover only part of the vocabulary, so its probabilities need not sum to one.',
     },
-    group: {
-      title: 'Group decoder readout',
-      text: 'The selected zero-based index from Group’s decoder. Its head has no built-in group reconstruction objective; inspect known-label assignments with Group.assignments instead.',
+    cleared: {
+      title: 'Hurdle cleared',
+      text: 'The probability that the number is none of the values its hurdle names, such as a refund that is not zero.',
+    },
+    inferred: {
+      title: 'Inference flag',
+      text: 'True means a learning task asked for this value. It is a routing flag, not a confidence score; only fields with a task have it.',
+    },
+    embedding: {
+      title: 'Learned representation',
+      text: 'One vector for this row, as wide as the model. Its coordinates are neither probabilities nor named features.',
     },
   }),
   fields: {
     source: (/** @type {{path: string}} */ { path }) => ({
-      title: 'Queried source field',
+      title: 'Source field',
       text: `Read ${path} from the source record. The path is relative to this node’s parent; ../ moves to an ancestor. This source name can differ from the declared model field.`,
     }),
     schema: (/** @type {{field: string}} */ { field }) => ({
       title: 'Schema field',
-      text: `${field} declares a value or related collection. It reads the matching record member unless a query selects other source paths. Use predict=True to make its answers supervised targets. Matching names are highlighted across this example.`,
+      text: `${field} declares a value or related collection. It reads the matching record member unless its source names another path. Use predict=True to make its answers supervised targets. Matching names are highlighted across this example.`,
     }),
     prediction: (/** @type {{field: string}} */ { field }) => ({
       title: 'Prediction field',
@@ -425,11 +325,7 @@ export const reference = {
   syntax: {
     uvRun: {
       title: 'Run the example',
-      text: 'Run this script in a Python environment managed by uv. The --with dependency below pins the example’s tested relflow revision.',
-    },
-    textDependencies: {
-      title: 'Text encoder dependencies',
-      text: 'Install the optional text dependencies needed to load a pretrained tokenizer and encoder.',
+      text: 'Run this script in a Python environment managed by uv. The --with dependency below pins the example’s tested relflow version.',
     },
     list: {
       title: 'List-valued field',

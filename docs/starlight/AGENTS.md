@@ -11,9 +11,7 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   and `npm run build`. Browser checks use `npm run test:browser` against the built
   site on port 4310; install Chromium with `npx playwright install chromium` first.
   CI runs the same checks. Keep failure traces and screenshots out of source.
-  Root Make targets own the shared setup/check/build sequence used by CI;
-  npm scripts remain the site-level commands. Keep hosting selection and
-  publication validation in `docs.publish`.
+  Keep publication validation in `docs.publish`.
   Use `npm run format` for implementation changes; its exclusions preserve raw
   evidence bytes and authored examples. Implementation JavaScript is type checked.
 - After building, run `npm run check:performance`. `performance.json` owns
@@ -25,7 +23,7 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   restart the running server with `npm run dev -- --force --background` so the
   preview loads the new configuration. Keep iterations local; do not push preview commits or trigger
   Read the Docs builds unless the user requests publication. Use `npm run preview`
-  when checking the production build. Content iteration does not run Evidence CI.
+  when checking the production build.
 - Author documentation in `src/content/docs/` as Markdown or MDX. Keep reusable
   presentation in Astro components under `src/components/`, logic in
   `src/lib/<area>/`, authored example and catalog data in `src/data/`, and
@@ -145,9 +143,8 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   native navigation, and readable examples without JavaScript.
 - Refer to relflow field representations as leaf types in reader-facing prose.
   The Leaf Types reference follows the shared document's Continuous data,
-  Discrete data, Calendar data, Multimodal data, and Other data groups. Keep
-  custom leaf type guidance visible under Other data; list implemented leaf types and
-  retain their actual API names and source paths.
+  Discrete data, Calendar data, and Text data groups. List implemented leaf types and
+  retain their actual API names.
   The Core Concepts Leaf Types page keeps its contracts, states, addresses, and
   `ConceptSummary` explanation without a per-type catalog or use-case explorer.
 - `DataFlow.astro` follows the six canonical observations in one workspace with
@@ -179,15 +176,15 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   Do not fill unwritten sections with new tutorials; the purchase quickstart was
   deliberately removed. Explain inputs,
   learning, and outputs before architecture details.
-- Advanced Usage owns data modules and preprocessing, hurdle sentinels,
-  training and learned state, regularization, custom data modules/types, online
-  vocabulary, mutations, embeddings, distributed data, checkpoints and state,
-  masking/pretraining, and inference/deployment. Leaf type pages list `hurdle`
+- Advanced Usage owns data modules and preprocessing, profiles, hurdles,
+  training and learned state, regularization, online vocabulary, mutations,
+  embeddings, checkpoints and state, masking/pretraining, chronological branches,
+  inference/deployment, and the command line. Leaf type pages list `hurdle`
   in their options tables only; its behavior lives on the Hurdle page. Keep basic predictions in Core Concepts. Mutations and
   embeddings retain the six-case selector through `ConceptPage.astro`, with
   lesson data in `src/data/advanced/`. Other advanced pages may use a focused
-  example. Verify leaf type protocols and lifecycle claims against named source
-  revisions and contract tests; distinguish static example checks from executed
+  example. Verify lifecycle claims against the package in the checkout; distinguish
+  static example checks from executed
   training, serving, accelerator, or learning validation. Do not run those
   workloads while authoring or building the site.
 - Contextual code notes apply automatically to ordinary code fences and `Code`.
@@ -220,16 +217,11 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   `src/data/data-types/predictions.ts`, without datasets, schemas,
   or scenario selectors. Keep output values illustrative and field names generic.
   Keep the explanation as prose; use optional display-only tree notes for field
-  details. Copied JSON must remain the actual output shape. Hash, Text, and Period
-  show requested representations rather than fabricated decoded identifiers,
-  text, or dates. The build checks section labels, anchors, and order. Do not
+  details. Copied JSON must remain the actual output shape. Hash, Group, Period, and Text
+  predict nothing, and their pages say so instead of showing an output. The build checks section labels, anchors, and order. Do not
   recreate this layout or introduce a separate slot for each section.
-  Request methods tables use `Method`, `Returns`, and `Purpose`, followed by
-  short examples calling `rf.Type.method(model, "/field")` with absolute paths.
-  Include explicit Python type annotations on result assignments in every
-  Request methods snippet, matching the helper contract and example label types.
-  Describe only intended type-specific helpers; exclude validation hooks and
-  inherited schema machinery. State explicitly when a type has no such helpers.
+  Show what a field learned with `model.profiled.learned("/field")`. Only Group has helpers
+  of its own, in a table with `Method`, `Returns`, and `Purpose`.
   Explain each type's input representation, decoder/readout, and actual content
   loss without executing it. Number, Duration, and Ordinal share raw/log numeric
   modeling; other types own their different normalization and loss behavior.
@@ -261,8 +253,8 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   alignment. Visualize Boolean event probabilities, category candidates, independent
   Set memberships, scalar values, and vector coordinates. Do not invent scalar
   ranges, uncertainty intervals, confidence for Ordinal labels, or normalized Set
-  distributions. Full `state`/`content`/`inferred` and leaf-type-owned fields stay
-  inspectable in Returned fields; state.valued is not answer confidence.
+  distributions. Every field of an answer stays inspectable in Returned fields; `present`
+  is not answer confidence.
   Preserve nulls, empty lists, original scalar types, and exact full-row JSON
   copying. Generic nested values use the same component without `predictions`;
   they must not be reinterpreted as rich outputs based on field names alone.
@@ -274,8 +266,7 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   deep links, and readable content without JavaScript.
 - Input-only types demonstrate useful predictions on other fields. Do not
   invent string, identifier, or datetime generation for Text, Hash, or Period.
-  Group examples use visible identity inputs and downstream targets; its decoded
-  group head has no built-in group reconstruction objective. Duration examples
+  Group examples use visible identity inputs and downstream targets. Duration examples
   may supply timestamp sources from which target values are derived; explain
   that transformation in `answerNote` rather than inventing numeric source data.
   Ordinal uses keyword `values=(...)` and writes native labels or integer ranks.
@@ -290,9 +281,8 @@ protocol, revisions, controls, seeds, budgets, and provenance.
 - Recorded evidence retains its measured revision and protocol, including unmet
   checks and absent measurements. Tutorial data demonstrates a workflow and does
   not establish real application quality or competitive accuracy.
-- Evidence results come from one schema-1 CI publication selected with
-  `RELFLOW_EVIDENCE_PUBLICATION`; local builds without a selection show pending
-  measurements. Never hardcode counts, check outcomes, or readout values
+- Evidence results come from the record in `evidence/results.json`, or from another that
+  `RELFLOW_EVIDENCE_PUBLICATION` names; builds without one show pending measurements. Never hardcode counts, check outcomes, or readout values
   in pages or a separate catalog. Pending selections stay pending; explicit bad
   inputs fail. Preserve all raw metrics, named checks, and provenance.
   Validate the fields consumed by presentation. Only current experiment scripts
@@ -306,7 +296,7 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   or duplicate tags fail static checks.
   Each current proof needs exactly one capability and reviewed conditions.
   Tags describe the protocol, independently of the selected outcome. The tags drive catalog filters and `LeafEvidence`
-  reverse links; do not tag retired Cluster proofs as current Group evidence.
+  reverse links.
   Lead each report with how the synthetic task is modeled, then one primary
   comparison using `EvidenceComparison`. `src/evidence/comparison.ts` resolves
   the reviewed metric paths, conditions, and units; every plotted number still comes from the
@@ -318,12 +308,10 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   investigation closed by default. Charts must remain readable without scripts.
   `src/evidence/criteria.ts` provides human display labels while retaining original
   check keys on hover, in `data-check-name`, and in the complete record.
-  Display authored interpretation separately from the CI-derived verdict. Exact
-  archived scripts keep their own API and source hashes. Run `npm test` for the input-driven
+  Display authored interpretation separately from the recorded verdict. Run `npm test` for the input-driven
   adapter checks as well as the normal type check and build.
   The complete raw record uses the compact `JsonRecord.astro` inspector, keeping
   full SSR JSON/copy/downloads without thousands of highlighting spans. Python
   examples and exact source viewers retain the standard code component.
 - Do not add compatibility routes or redirect adapters. The root
-  `docs.publish` entry point owns Read the Docs publishing and Evidence
-  selection. Check narrow layouts, dark mode, search, copying, and links.
+  `docs.publish` entry point owns Read the Docs publishing. Check narrow layouts, dark mode, search, copying, and links.

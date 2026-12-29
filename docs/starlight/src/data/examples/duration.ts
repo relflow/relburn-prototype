@@ -14,7 +14,7 @@ class AccountReview(rf.Model):
     """An account assessed at an explicit review time."""
 
     account_age_days = rf.Duration(
-        query=("created_at", "reviewed_at"),
+        source=("created_at", "reviewed_at"),
         granularity="days",
     )
     recent_declines = rf.Number
@@ -26,7 +26,7 @@ class AccountReview(rf.Model):
       entities: [{
         id: 'account', name: 'Account review', description: 'Raw source values for an account assessment; Duration derives account_age_days from the timestamp pair.',
         columns: [
-          { name: 'created_at', type: 'datetime', description: 'Known account creation timestamp. The Duration query uses this as the start of account_age_days.' },
+          { name: 'created_at', type: 'datetime', description: 'Known account creation timestamp. The Duration reads this as the start of account_age_days.' },
           { name: 'reviewed_at', type: 'datetime', description: 'Explicit review cutoff. Duration subtracts created_at from this timestamp and expresses the elapsed value in days.' },
           { name: 'recent_declines', type: 'number', description: 'Recent decline count known at the review cutoff.' },
           { name: 'needs_review', type: 'boolean', role: 'target', description: 'Historical review outcome. This answer is hidden while learning from account age and activity, and omitted from prediction requests.' },
@@ -40,9 +40,9 @@ class AccountReview(rf.Model):
       recent_declines: 2,
     },
     answers: { needs_review: true },
-    output: { predictions: { needs_review: prediction({ probability: 0.82 }) } },
+    output: { needs_review: prediction({ probability: 0.82 }) },
     outputNote: 'The Boolean target returns its probability of true. The derived account age supplies input context and is not included as a prediction.',
-    takeaway: 'The ordered query paths produce reviewed_at minus created_at: 1.5 days here. Supply the endpoint timestamps; Duration derives and normalizes the elapsed value.',
+    takeaway: 'The ordered source paths produce reviewed_at minus created_at: 1.5 days here. Supply the endpoint timestamps; Duration derives and normalizes the elapsed value.',
   },
   {
     id: 'shipment-recency',
@@ -58,7 +58,7 @@ class Shipment(rf.Branch):
 
     carrier = rf.Category
     elapsed_hours = rf.Duration(
-        query=("shipped_at", "../reviewed_at"),
+        source=("shipped_at", "../reviewed_at"),
         granularity="hours",
     )
     delivery_hours_remaining = rf.Number(predict=True)
@@ -77,7 +77,7 @@ class ShipmentReview(rf.Model):
         {
           id: 'review', name: 'Shipment review', description: 'The common cutoff and destination context for all supplied shipments.',
           columns: [
-            { name: 'reviewed_at', type: 'datetime', description: 'Explicit review cutoff shared by the shipments. Their ../reviewed_at query reads this parent source value.' },
+            { name: 'reviewed_at', type: 'datetime', description: 'Explicit review cutoff shared by the shipments. Their ../reviewed_at path reads this parent source value.' },
             { name: 'destination_region', type: 'string', description: 'Known destination-region label shared by the supplied shipments.' },
             { name: 'shipments', type: 'records[]', role: 'collection', description: 'Shipment records supplied for individual remaining-delivery-time predictions.' },
           ],
@@ -108,12 +108,10 @@ class ShipmentReview(rf.Model):
       ],
     },
     output: {
-      predictions: {
-        shipments: [
-          { delivery_hours_remaining: prediction(9.4) },
-          { delivery_hours_remaining: prediction(28.7) },
-        ],
-      },
+      shipments: [
+        { delivery_hours_remaining: prediction(9.4) },
+        { delivery_hours_remaining: prediction(28.7) },
+      ],
     },
     outputNote: 'Each Number answer is an estimated remaining duration in hours, aligned with its supplied shipment. The two Duration inputs are 30 hours and 12 hours.',
     takeaway: 'The ../ path reads reviewed_at from this observation’s parent source and broadcasts it across the shipment branch. Every recency uses an explicit cutoff, without reading the wall clock.',
@@ -134,7 +132,7 @@ class RepairJob(rf.Model):
     urgency = rf.Enum("routine", "urgent")
     affected_units = rf.Number
     resolution_hours = rf.Duration(
-        query=("opened_at", "resolved_at"),
+        source=("opened_at", "resolved_at"),
         granularity="hours",
         predict=True,
     )`,
@@ -148,7 +146,7 @@ class RepairJob(rf.Model):
           { name: 'asset_type', type: 'string', description: 'Known equipment type, such as conveyor.' },
           { name: 'urgency', type: 'string', description: 'Known urgency label: routine or urgent.' },
           { name: 'affected_units', type: 'number', description: 'Number of affected units known when assessing the repair.' },
-          { name: 'opened_at', type: 'datetime', role: 'training', description: 'Training-only start timestamp for resolution_hours. The Duration query subtracts this from resolved_at; new requests omit both endpoints.' },
+          { name: 'opened_at', type: 'datetime', role: 'training', description: 'Training-only start timestamp for resolution_hours. The Duration subtracts this from resolved_at; new requests omit both endpoints.' },
           { name: 'resolved_at', type: 'datetime', role: 'training', description: 'Training-only completion timestamp. Together with opened_at it derives resolution_hours, the hidden numeric target in hours, rather than a timestamp prediction.' },
         ],
       }],
@@ -157,8 +155,8 @@ class RepairJob(rf.Model):
     inputs: { asset_type: 'conveyor', urgency: 'urgent', affected_units: 2 },
     answers: { opened_at: '2026-11-13T09:00:00Z', resolved_at: '2026-11-13T15:30:00Z' },
     answerNote: 'These training-only timestamps derive resolution_hours = 6.5. The target declaration keeps that derived number out of model inputs. Neither endpoint is declared as another input field; new requests omit both timestamps.',
-    output: { predictions: { resolution_hours: prediction(6.2) } },
-    outputNote: 'The Duration target returns numeric content in hours, with state and inferred. It does not return a resolution timestamp or an endpoint pair.',
-    takeaway: 'Historical endpoints supply the training answer through the query. New jobs supply only the declared repair context; the fitted model estimates elapsed hours without knowing the completion time.',
+    output: { resolution_hours: prediction(6.2) },
+    outputNote: 'The Duration target returns a numeric value in hours, and how likely there is one. It does not return a resolution timestamp or an endpoint pair.',
+    takeaway: 'Historical endpoints supply the training answer through source. New jobs supply only the declared repair context; the fitted model estimates elapsed hours without knowing the completion time.',
   },
 ];

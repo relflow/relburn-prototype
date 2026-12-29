@@ -11,9 +11,9 @@ const choices = {
       use: 'Numeric magnitude and distances matter. Values retain their original units.',
     },
     {
-      name: 'Quantile',
-      slug: 'quantile',
-      use: 'Position within the training distribution matters. Predicted values stay within its learned range.',
+      name: 'Ordinal',
+      slug: 'ordinal',
+      use: 'The value is a rank, or one of labels declared in order. Predictions are ranks or those labels.',
     },
   ],
   labels: [
@@ -32,7 +32,7 @@ const choices = {
 ---
 
 <table class="type-choice">
-  <caption>{Astro.props.group === 'numeric' ? 'Number or Quantile?' : 'Category or Enum?'}</caption>
+  <caption>{Astro.props.group === 'numeric' ? 'Number or Ordinal?' : 'Category or Enum?'}</caption>
   <thead>
     <tr>
       <th scope="col">Leaf type</th>

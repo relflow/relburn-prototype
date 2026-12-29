@@ -4,7 +4,7 @@ import { apiSections } from '../lib/api/reference';
 const total = apiSections.reduce((sum, section) => sum + section.entries.length, 0);
 const workflow = [
   { section: 'schema', title: 'Define the model', names: 'Model · Branch · reconstruct' },
-  { section: 'data', title: 'Supply records', names: 'ArrowDataModule · preprocess' },
+  { section: 'data', title: 'Supply records', names: 'Data · preprocess' },
   { section: 'training', title: 'Learn from examples', names: 'fit · validate · test' },
   { section: 'prediction', title: 'Use the trained model', names: 'predict · save · load' },
 ];
@@ -79,7 +79,7 @@ function entryId(name: string) {
               <li
                 id={entryId(entry.name)}
                 data-api-entry
-                data-search={`${entry.name} ${entry.description} ${section.title} ${entry.kind || ''} ${entry.extra || ''}`.toLowerCase()}
+                data-search={`${entry.name} ${entry.description} ${section.title} ${entry.kind || ''}`.toLowerCase()}
               >
                 <div class="api-symbol">
                   <h3>
@@ -87,10 +87,7 @@ function entryId(name: string) {
                       <code>{entry.name}</code>
                     </a>
                   </h3>
-                  <div class="api-labels">
-                    {entry.kind && <span>{entry.kind}</span>}
-                    {entry.extra && <span class="api-extra">{entry.extra}</span>}
-                  </div>
+                  <div class="api-labels">{entry.kind && <span>{entry.kind}</span>}</div>
                 </div>
                 <div class="api-purpose">
                   <p>{entry.description}</p>

@@ -7,7 +7,7 @@ const lessons: Record<CaseId, { title: string; description: string; fields: stri
     title: 'A label, a message, and elapsed time mean different things',
     description: 'An author label can identify a category, a message body carries language meaning, and elapsed minutes have numeric magnitude. Their source values need different representations.',
     fields: ['priority', 'messages'],
-    note: 'Category learns label-specific context; Text uses a frozen text encoder; Number keeps elapsed minutes as a numeric value. Text requires its optional dependencies and an available encoder.',
+    note: 'Category learns label-specific context; Text learns from the words of a message; Number keeps elapsed minutes as a numeric value.',
     takeaway: 'The type supplies meaning and a representation. Masking supplies the prediction role: a probability for escalation and a numeric value for resolution time.',
   },
   churn: {
@@ -73,8 +73,7 @@ export const dataTypes: Concept = {
   }),
   takeaway: 'Choose the representation from the value’s meaning, keep its structural owner, and declare separately whether the value is known context or an answer to learn.',
   links: [
-    { label: 'Register a custom leaf type', href: '/advanced/custom-data-types/' },
     { label: 'Browse built-in leaf types', href: '/api-map/?section=types' },
-    { label: 'Find field options and leaf type contracts', href: '/api-map/' },
+    { label: 'Find field options', href: '/api-map/' },
   ],
 };

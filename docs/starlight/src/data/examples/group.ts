@@ -28,13 +28,13 @@ export const groupExamples: TypeExample[] = [
 class Payment(rf.Model):
     """A payment and its observed dispute outcome."""
 
-    merchant = rf.Group(n_groups=12)
+    merchant = rf.Group(12)
     amount = rf.Number
     channel = rf.Enum("web", "store")
     disputed = rf.Boolean(predict=True)`,
     inputs: { merchant: 'merchant-17', amount: 84.5, channel: 'web' },
     answers: { disputed: false },
-    output: { predictions: { disputed: prediction({ probability: 0.12 }) } },
+    output: { disputed: prediction({ probability: 0.12 }) },
     outputNote: 'The output is the dispute target’s probability of true. The merchant Group supplies input context and is not a decoded target in this schema.',
     takeaway: 'The dispute objective can train the visible merchant field’s assignment logits. Identities share group representations; the resulting groups need not have human-readable meanings.',
   },
@@ -73,7 +73,7 @@ class Payment(rf.Model):
 class Purchase(rf.Branch):
     """A purchase known at the prediction cutoff."""
 
-    merchant = rf.Group(n_groups=8)
+    merchant = rf.Group(8)
     amount = rf.Number
     days_ago = rf.Number
 
@@ -90,8 +90,8 @@ class Customer(rf.Model):
       ],
     },
     answers: { spend_next_30d: 120 },
-    output: { predictions: { spend_next_30d: prediction(112.4) } },
-    outputNote: 'The numeric content uses the spending labels’ currency units. No merchant labels or group assignments are generated in this prediction output.',
+    output: { spend_next_30d: prediction(112.4) },
+    outputNote: 'The value uses the spending labels’ currency units. No merchant labels or group assignments are generated in this prediction output.',
     takeaway: 'A downstream objective can learn through a Group field inside a branch. Supply purchase history oldest to newest when retaining its tail, and keep future purchases out of the context.',
   },
   {
@@ -130,7 +130,7 @@ class Customer(rf.Model):
 class Offer(rf.Branch):
     """A seller offer with a purchase target."""
 
-    seller = rf.Group(n_groups=6)
+    seller = rf.Group(6)
     price = rf.Number
     delivery_days = rf.Number
     purchased = rf.Boolean(predict=True)
@@ -150,12 +150,10 @@ class OfferReview(rf.Model):
     },
     answers: { offers: [{ purchased: false }, { purchased: true }] },
     output: {
-      predictions: {
-        offers: [
-          { purchased: prediction({ probability: 0.42 }) },
-          { purchased: prediction({ probability: 0.63 }) },
-        ],
-      },
+      offers: [
+        { purchased: prediction({ probability: 0.42 }) },
+        { purchased: prediction({ probability: 0.63 }) },
+      ],
     },
     outputNote: 'The probabilities follow the supplied offer order. Each score belongs to its own seller, price, and delivery context.',
     takeaway: 'The group count stays fixed as the identity vocabulary grows. Per-identity assignment storage still grows with that vocabulary; compare held-out quality and resource use with Category.',

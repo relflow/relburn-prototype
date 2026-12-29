@@ -1,7 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { evidenceEntries } from '../../src/evidence/data';
+import { metricAt } from '../../src/evidence/metrics';
 
-test('Evidence leads with the modeled question and a CI-driven comparison while diagnostics stay opt-in', async ({
+/** Prose sets its quotes and code; compare the words alone. */
+const words = (text: string) => text.replace(/[`’‘]/g, "'").replace(/'/g, '').replace(/\s+/g, ' ');
+
+test('Evidence leads with the modeled question and a recorded comparison while diagnostics stay opt-in', async ({
   page,
   request,
 }) => {
@@ -11,7 +15,8 @@ test('Evidence leads with the modeled question and a CI-driven comparison while 
   const publication = await response.json();
   const record = publication.results.P001;
   await page.goto('/evidence/P001/');
-  await expect(page.locator('h1')).toHaveText('Can relflow add a list of numbers?');
+  const { comparison, question } = evidenceEntries.find(({ id }) => id === 'P001')!.review;
+  await expect(page.locator('h1')).toHaveText(question);
   const report = page.locator('[data-evidence-report]');
   if (!record) {
     await expect(report.locator('.run-status')).toHaveText('No selected run');
@@ -31,21 +36,20 @@ test('Evidence leads with the modeled question and a CI-driven comparison while 
   await expect(report.locator('.check-disclosure')).not.toHaveAttribute('open');
   await expect(report.locator('.report-details')).not.toHaveAttribute('open');
   const chart = report.locator('[data-primary-comparison]');
-  await expect(chart).toHaveAttribute('data-metric', 'RMSE');
+  await expect(chart).toHaveAttribute('data-metric', comparison.metric);
   const points = chart.locator('[data-metric-path]');
-  await expect(points).toHaveCount(2);
-  await expect(points.nth(0)).toHaveAttribute(
-    'data-value',
-    String(record.metrics.measured.baseline_rmse),
-  );
-  await expect(points.nth(1)).toHaveAttribute('data-value', String(record.metrics.measured.rmse));
-  await expect(chart).not.toContainText('drift');
+  await expect(points).toHaveCount(comparison.conditions.length);
+  for (const [index, { path }] of comparison.conditions.entries())
+    await expect(points.nth(index)).toHaveAttribute(
+      'data-value',
+      String(metricAt(record.metrics, path)),
+    );
   await report.locator('.check-disclosure > summary').click();
   await expect(report.locator('tbody tr[data-check-name]')).toHaveCount(
     Object.keys(record.checks).length,
   );
   await report.locator('.report-details > summary').click();
-  await expect(report.locator('.report-details')).toContainText('permutation_drift');
+  await expect(report.locator('.report-details')).toContainText('python evidence/run.py P001');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     await page.evaluate(() => innerWidth),
   );
@@ -146,7 +150,8 @@ test('the primary chart and nested investigation disclosures work without JavaSc
         .evaluateAll((elements) =>
           elements.map((element) => Number(element.getAttribute('data-value'))),
         );
-      expect(values).toEqual([raw.metrics.category_oov_auc, raw.metrics.hash_auc]);
+      const { conditions } = evidenceEntries.find(({ id }) => id === 'P021')!.review.comparison;
+      expect(values).toEqual(conditions.map(({ path }) => metricAt(raw.metrics, path)));
     } else {
       await expect(page.locator('.run-status')).toHaveText('No selected run');
       await expect(page.locator('[data-primary-comparison]')).toContainText(
@@ -174,11 +179,13 @@ test.describe('Evidence page reviews', () => {
       await page.goto(`/evidence/${id}/`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('h1')).toHaveText(content.question);
       const setup = page.locator('#modeling-title').locator('..');
-      await expect(setup).toContainText(content.modeling);
+      expect(words((await setup.textContent())!)).toContain(words(content.modeling));
       const comparison = page.locator('[data-primary-comparison]');
       await expect(comparison).toHaveAttribute('data-metric', content.comparison.metric);
       if (content.note)
-        await expect(comparison.locator('[data-evidence-scope]')).toHaveText(content.note);
+        expect(words((await comparison.locator('[data-evidence-scope]').textContent())!)).toContain(
+          words(content.note),
+        );
       await expect(page.locator('.report-details')).not.toHaveAttribute('open');
       await expect(page.locator('.check-disclosure[open]')).toHaveCount(0);
     });
@@ -203,7 +210,7 @@ test('capabilities and evaluation conditions combine, reload, and reset without 
   ])
     await expect(group.locator(`option[value="${capability}"]`)).toHaveCount(1);
   await expect(group).toHaveValue('structure');
-  await expect(library.locator('#P025')).toBeVisible();
+  await expect(library.locator('#P021')).toBeVisible();
   const ids = await library
     .locator('[data-evidence-entry]:visible')
     .evaluateAll((nodes) => nodes.map((node) => node.id));

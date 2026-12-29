@@ -4,12 +4,32 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import sys
+import textwrap
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 import griffe
+
+INTERNAL = frozenset(
+    {"batch", "flag", "from_selector", "get", "options", "read", "reference", "resumes", "run", "sources", "write"}
+)
+"""Methods that the package calls on its own objects, which a reader has no use for."""
+
+
+LITERAL = re.compile(r"::[ \t]*\n\n((?:(?: {4}[^\n]*|[ \t]*)(?:\n|$))+)")
+"""A docstring's ``text::``, and the indented lines after it."""
+
+
+def fenced(text: str) -> str:
+    """A docstring's literal blocks as fenced Python, which is what the site sets as code."""
+
+    def fence(found: re.Match[str]) -> str:
+        return f":\n\n```python\n{textwrap.dedent(found.group(1)).strip()}\n```\n\n"
+
+    return LITERAL.sub(fence, text).strip()
 
 
 def target(obj: griffe.Object | griffe.Alias) -> griffe.Object:
@@ -78,7 +98,15 @@ def members(package: griffe.Module, obj: griffe.Class) -> dict[str, griffe.Objec
 
 
 def location(obj: griffe.Object, root: Path) -> dict[str, Any]:
-    return {"file": obj.filepath.relative_to(root).as_posix(), "line": obj.lineno or 1}
+    """Where an object is written. Griffe merges a stub into its module: what the module itself doesn't say at that
+    line is written in the stub."""
+    path, line = obj.filepath, obj.lineno or 1
+    stub = path.with_suffix(".pyi")
+    if path.suffix == ".py" and stub.is_file():
+        lines = path.read_text(encoding="utf-8").splitlines()
+        if line > len(lines) or obj.name not in lines[line - 1]:
+            path = stub
+    return {"file": path.relative_to(root).as_posix(), "line": line}
 
 
 def documentation(obj: griffe.Object) -> dict[str, Any]:
@@ -90,7 +118,7 @@ def documentation(obj: griffe.Object) -> dict[str, Any]:
     for section in obj.docstring.parse(griffe.Parser.google, warnings=False):
         kind = section.kind.value
         if kind in {"parameters", "other parameters", "attributes"}:
-            result["parameters"].update({item.name.lstrip("*"): item.description for item in section.value})
+            result["parameters"].update({item.name.lstrip("*"): fenced(item.description) for item in section.value})
         elif kind in {"returns", "yields", "receives", "raises"}:
             result["raises" if kind == "raises" else "returns"].extend(
                 {"type": str(item.annotation or ""), "description": item.description} for item in section.value
@@ -105,7 +133,7 @@ def documentation(obj: griffe.Object) -> dict[str, Any]:
             description = getattr(section.value, "description", "")
             if description:
                 text.append(description)
-    result["text"] = "\n\n".join(text)
+    result["text"] = fenced("\n\n".join(text))
     return result
 
 
@@ -114,7 +142,10 @@ def default(value: str | None) -> dict[str, Any]:
     result = {"value": value, "factory": False, "description": ""}
     if value is None:
         return result
-    expression = ast.parse(value, mode="eval").body
+    try:
+        expression = ast.parse(value, mode="eval").body
+    except SyntaxError:  # Griffe prints an expression without the parentheses it may need.
+        return result
     if isinstance(expression, ast.Call) and ast.unparse(expression.func).split(".")[-1] == "cast":
         return default(ast.unparse(expression.args[-1]))
     if not isinstance(expression, ast.Call) or ast.unparse(expression.func).split(".")[-1] not in {"Field", "field"}:
@@ -146,8 +177,13 @@ def field(member: griffe.Attribute, root: Path, *, owner: griffe.Class) -> dict[
     }
 
 
-def function(obj: griffe.Function, name: str, root: Path, *, constructor: bool = False) -> dict[str, Any]:
+def function(
+    obj: griffe.Function, name: str, root: Path, *, constructor: bool = False, described: dict[str, str] | None = None
+) -> dict[str, Any]:
+    """A signature, its parameters and what the source says of them. ``described`` are the words of a class for the
+    parameters of its constructor."""
     docs = documentation(obj)
+    words = {**(described or {}), **docs["parameters"]}
     parameters = [parameter for parameter in obj.parameters if parameter.name not in {"self", "cls"}]
     pieces = []
     keyword_marker = False
@@ -173,20 +209,31 @@ def function(obj: griffe.Function, name: str, root: Path, *, constructor: bool =
     code = f"{name}({', '.join(pieces)}){returns}"
     if len(code) > 100:
         code = f"{name}(\n" + "".join(f"    {piece},\n" for piece in pieces) + f"){returns}"
+    listed = [
+        {
+            "name": parameter.name,
+            "type": str(parameter.annotation or ""),
+            "default": str(parameter.default) if parameter.default is not None else None,
+            "kind": parameter.kind.value,
+            "description": words.get(parameter.name, ""),
+        }
+        for parameter in parameters
+    ]
+    # What ``**options`` may hold stands in the docstring, one by one.
+    if listed and listed[-1]["kind"] == "variadic keyword" and not listed[-1]["description"]:
+        known = {parameter["name"] for parameter in listed}
+        documented = docs["parameters"] if not constructor else words
+        options = [
+            {"name": option, "type": "", "default": None, "kind": "option", "description": text}
+            for option, text in documented.items()
+            if option not in known and text
+        ]
+        listed = [*listed[:-1], *options] if options else listed
     return {
         "name": name,
         "code": code,
         "text": docs["text"],
-        "parameters": [
-            {
-                "name": parameter.name,
-                "type": str(parameter.annotation or ""),
-                "default": str(parameter.default) if parameter.default is not None else None,
-                "kind": parameter.kind.value,
-                "description": docs["parameters"].get(parameter.name, ""),
-            }
-            for parameter in parameters
-        ],
+        "parameters": listed,
         "returns": docs["returns"]
         or ([{"type": str(obj.returns), "description": ""}] if not constructor and obj.returns is not None else []),
         "raises": docs["raises"],
@@ -196,7 +243,9 @@ def function(obj: griffe.Function, name: str, root: Path, *, constructor: bool =
 
 def reference(package: griffe.Module, name: str, root: Path) -> dict[str, Any]:
     path = name.replace("rf.", "", 1) if name.startswith("rf.") else name.replace("model.", "Model.", 1)
-    exported = package[path]
+    # Leaf types reach the package by a star import that Griffe does not follow: their module lists them in a stub.
+    leaves = package["leaves"]
+    exported = leaves[path] if path in (leaves.exports or ()) else package[path]
     result: dict[str, Any] = {
         "name": name,
         "kind": "",
@@ -222,6 +271,10 @@ def reference(package: griffe.Module, name: str, root: Path) -> dict[str, Any]:
         )
         return result
 
+    # A second name of a class, such as rf.reconstruct, is that class.
+    if obj.is_attribute and getattr(obj, "annotation", None) is None:
+        named = resolve(package, getattr(getattr(obj, "value", None), "canonical_path", ""))
+        obj = named if named is not None and named.is_class else obj
     result.update(kind=obj.kind.value, source=location(obj, root), canonicalPath=obj.path)
     documented = obj
     if obj.is_class and not obj.docstring:
@@ -240,20 +293,34 @@ def reference(package: griffe.Module, name: str, root: Path) -> dict[str, Any]:
     elif obj.is_class:
         available = members(package, obj)
         constructor = available.get("__init__")
+        # A stub may declare the ways to call a class and no implementation of them.
+        overloads = obj.overloads.get("__init__", [])
+        if overloads and "__init__" not in obj.members:
+            constructor = overloads[0]
+        elif constructor and constructor.is_function:
+            overloads = constructor.overloads or []
+        settable: set[str] = set()
         if constructor and constructor.is_function:
-            result["signatures"] = [function(constructor, name, root, constructor=True)]
-            result["overloads"] = [
-                function(overload, name, root, constructor=True) for overload in constructor.overloads or []
-            ]
-        else:
+            described = {key: documentation(member)["text"] for key, member in available.items() if member.is_attribute}
+            described |= documentation(documented)["parameters"]
+            signature = function(constructor, name, root, constructor=True, described=described)
+            # A constructor that the source says nothing of is the package's own to call.
+            if any(parameter["description"] for parameter in signature["parameters"]):
+                settable = {parameter["name"] for parameter in signature["parameters"]}
+                result["signatures"] = [signature]
+                result["overloads"] = [function(overload, name, root, constructor=True) for overload in overloads]
+        if not result["signatures"]:
             suffix = f"({', '.join(str(base) for base in obj.bases)})" if obj.bases else ""
             result["definition"] = f"class {obj.name}{suffix}: ..."
         for key, member in available.items():
             if key.startswith("_") or key in {"model_config", "model_fields"}:
                 continue
             if member.is_attribute:
-                result["fields"].append(field(member, root, owner=obj))
-            elif member.is_function and member.docstring and not key.startswith("check_"):
+                described_field = field(member, root, owner=obj)
+                # The constructor's parameters say it already, and what the source says nothing of is its own affair.
+                if described_field["description"] and key not in settable:
+                    result["fields"].append(described_field)
+            elif member.is_function and member.docstring and key not in INTERNAL:
                 result["methods"].append(function(member, f"{name}.{key}", root))
     elif obj.is_attribute or obj.is_type_alias:
         annotation = getattr(obj, "annotation", None)
@@ -270,7 +337,7 @@ def reference(package: griffe.Module, name: str, root: Path) -> dict[str, Any]:
 def extract(root: Path, names: list[str]) -> list[dict[str, Any]]:
     package = griffe.load(
         "relflow",
-        search_paths=[root / "src"],
+        search_paths=[root / "python"],
         allow_inspection=False,
         resolve_aliases=True,
         resolve_external=False,

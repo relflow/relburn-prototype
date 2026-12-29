@@ -12,7 +12,6 @@ const names = [
   'number',
   'ordinal',
   'period',
-  'quantile',
   'set',
   'text',
   'vector',
@@ -72,8 +71,8 @@ function describedFields(dataset) {
   return fields;
 }
 
-test('all 39 type examples describe the exact source fields and nested record boundaries', () => {
-  assert.equal(examples.length, 39);
+test('every type example describes the exact source fields and nested record boundaries', () => {
+  assert.equal(examples.length, 36);
   for (const example of examples) {
     const { dataset } = example;
     const label = `${example.type}/${example.id}`;
@@ -162,7 +161,7 @@ test('Duration endpoints describe training-only sources rather than fabricated n
     'The raw source supplies two timestamps, while the model derives its duration target.',
   );
   assert.ok(
-    'resolution_hours' in example.output.predictions,
+    'resolution_hours' in example.output,
     'The prediction still returns the derived numeric target.',
   );
   const elapsed = examples.find((item) => item.type === 'duration' && item.id === 'account-age');

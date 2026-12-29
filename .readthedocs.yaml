@@ -10,8 +10,8 @@ build:
       - python -m pip install uv==0.7.9
       # Read the Docs uses asdf shims for console scripts installed by pip.
       - asdf reshim python
-      - make prepare
+      - uv sync --project docs --locked
+      - npm --prefix docs/starlight ci
     build:
       html:
-        # An unpublished latest checkout exits 183 until Release publishes its Evidence.
         - uv run --project docs python -m docs.publish

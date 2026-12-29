@@ -56,9 +56,9 @@ function readouts(nodes: readonly ModelNode[]): TreeNode[] {
     }
     if (!node.target) return [];
     return [{ label: node.name, children: [
-      { label: 'state', detail: 'Field-state probabilities' },
-      { label: 'content', detail: node.type === 'Boolean' ? 'Probability of True' : 'Numeric estimate' },
-      { label: 'inferred', detail: 'Inference marker' },
+      { label: 'value', detail: node.type === 'Boolean' ? 'The likelier answer' : 'Numeric estimate' },
+      ...(node.type === 'Boolean' ? [{ label: 'probability', detail: 'Probability of True' }] : []),
+      { label: 'present', detail: 'Probability that there is a value' },
     ] }];
   });
 }
@@ -76,7 +76,7 @@ export const flowCases: FlowCase[] = scenarios.map((scenario) => {
   }));
   const resources: TreeNode[] = [
     { label: 'Prediction', detail: 'Reuse fitted field state' },
-    { label: 'Training', detail: 'Apply registered field updates' },
+    { label: 'Training', detail: 'Measure the data once, then admit new labels' },
   ];
   const model: TreeNode[] = [
     { label: '1 · Embed', detail: 'Represent known input values', children: [
@@ -89,13 +89,13 @@ export const flowCases: FlowCase[] = scenarios.map((scenario) => {
     { label: '3 · Decode', detail: 'Read context for each target', children: targets },
   ];
   const output: TreeNode[] = [
-    { label: 'predictions', detail: 'Schema names and nesting', children: readouts(parsed.nodes) },
+    { label: 'row', detail: 'Schema names and nesting', children: readouts(parsed.nodes) },
   ];
   const calls = [
     { mode: 'predict' as const, label: 'Run prediction with a fitted model', source:
-      `# model is a fitted ${scenario.modelClass}.\nresults = model.predict(datamodule=data, devices=1)` },
+      `# model is a fitted ${scenario.modelClass}.\nresults = model.predict("${scenario.id}/requests.parquet")` },
     { mode: 'train' as const, label: 'Fit the declared model', source:
-      `model = ${scenario.modelClass}(preset="small")\nmodel.fit(data, preset="small")` },
+      `model = ${scenario.modelClass}(preset="small")\nmodel.fit(train, preset="small")` },
   ];
   return {
     id: scenario.id,
@@ -107,37 +107,37 @@ export const flowCases: FlowCase[] = scenarios.map((scenario) => {
       {
         id: 'load', title: 'Load data',
         summary: 'Read observations while preserving their nested records.',
-        description: 'A data module reads source chunks from prepared Parquet files. The flow follows one observation within that stream. Prediction records contain known context; historical training records also contain settled answers.',
+        description: 'relflow reads source chunks from prepared Parquet files. The flow follows one observation within that stream. Prediction records contain known context; historical training records also contain settled answers.',
         views: [
           { kind: 'dataset', label: 'Observation contract', dataset: scenario.dataset, schema: scenario.schema },
           { kind: 'records', label: 'Known source values', mode: 'predict', value: scenario.inputs },
           { kind: 'records', label: 'Context and historical answers', mode: 'train', value: training },
         ],
         code: [{ label: 'Configure application-prepared sources', source:
-          `import relflow as rf\n\ndata = rf.ArrowDataModule(\n    train="${scenario.id}/train.parquet",\n    validate="${scenario.id}/validation.parquet",\n    predict="${scenario.id}/requests.parquet",\n)` }],
+          `import relflow as rf\n\ntrain = rf.Data("${scenario.id}/train.parquet")\nvalid = rf.Data("${scenario.id}/validation.parquet")` }],
         note: 'The explorer describes the complete schema, including target fields. New prediction requests omit those answers. The file paths illustrate application-prepared sources.',
       },
       {
         id: 'preprocess', title: 'Preprocess', optional: true,
         summary: 'Apply any configured transformations to source records.',
-        description: 'No custom preprocessor is configured in this example: the prepared records pass through. A preprocessor can rename, join, filter, sort, or group records using an eager Polars frame before schema queries and model batching. Learn more at [data modules](/advanced/data-modules/).',
+        description: 'No custom preprocessor is configured in this example: the prepared records pass through. A preprocessor can rename, join, filter, sort, or group records using an eager Polars frame before the schema reads its fields. Learn more at [data](/advanced/data-modules/).',
         views: [
           { kind: 'text', label: 'Before', text: 'Prepared source records, with each history and nested collection already assembled.' },
           { kind: 'text', label: 'After · pass-through', text: 'The original prepared records pass through unchanged.' },
         ],
-        note: 'The application chooses observation boundaries and cutoffs. For direct in-memory prediction, preprocessing runs once before processed Arrow rows are divided into model batches.',
+        note: 'The application chooses observation boundaries and cutoffs. A preprocessor sees a chunk of rows at a time, so it must not depend on rows outside of its chunk.',
       },
       {
         id: 'prepare', title: 'Prepare inputs',
         summary: 'Resolve field paths, encode typed values, and bind model resources.',
-        description: 'Schema names and explicit queries select values inside each record. Leaf types encode those values and their states; branch geometry keeps collections aligned. Model resources are then bound before the forward pass.',
+        description: 'Schema names and explicit source paths select values inside each record. Leaf types encode those values and their states; branch geometry keeps collections aligned. Model resources are then bound before the forward pass.',
         views: [
           { kind: 'tree', label: 'Schematic input contract', mode: 'predict', nodes: prepared(parsed.nodes, 'predict') },
           { kind: 'tree', label: 'Schematic input contract', mode: 'train', nodes: prepared(parsed.nodes, 'train') },
           { kind: 'tree', label: 'Model-owned field state', nodes: resources },
         ],
         code: [{ label: 'The class schema configures this stage', source: scenario.schema }],
-        note: 'Training applies registered field-state updates, including vocabulary and normalization learning where supported. Prediction reuses fitted state. These updates are separate from gradient-based neural weight updates.',
+        note: 'Before the first step, relflow reads the training data once to measure it: numeric normalizers and the labels it holds. Training then admits labels it had not seen. Prediction reuses fitted state. None of this is a gradient-based neural weight update.',
       },
       {
         id: 'model', title: 'Model',
@@ -154,22 +154,22 @@ export const flowCases: FlowCase[] = scenarios.map((scenario) => {
       {
         id: 'write', title: 'Build prediction output', mode: 'predict',
         summary: 'Assemble typed results under their schema names and collection boundaries.',
-        description: 'Type-owned writers assemble the decoded values into the public prediction format. Branch collections remain aligned lists of records. This step constructs output fields; saving a file is a separate application choice.',
+        description: 'Each leaf type writes its decoded values into the public prediction format. Branch collections remain aligned lists of records. This step constructs output fields; saving a file is a separate application choice.',
         views: [
           { kind: 'tree', label: 'Before · decoded target estimates', nodes: targets },
-          { kind: 'tree', label: 'After · rich prediction fields', nodes: output },
+          { kind: 'tree', label: 'After · prediction fields', nodes: output },
         ],
-        note: 'The state field describes value states. A Boolean answer is its content.probability.',
+        note: 'present says how likely there is a value at all. A Boolean answer is its probability.',
       },
       {
         id: 'postprocess', title: 'Postprocess', mode: 'predict', optional: true,
         summary: 'Apply any configured application transformations to the prediction rows.',
         description: 'No postprocessor is configured here, so the prediction rows pass through. A postprocessor can select or reshape fields in an eager Polars frame for an application or warehouse.',
         views: [
-          { kind: 'text', label: 'Before', text: 'Rich prediction rows with the names and nesting declared by the schema.' },
+          { kind: 'text', label: 'Before', text: 'Prediction rows with the names and nesting declared by the schema.' },
           { kind: 'text', label: 'After · pass-through', text: 'The same prediction rows, ready for the application to consume.' },
         ],
-        note: 'Direct in-memory prediction postprocesses its combined result once. Batch export through Writer postprocesses each prediction batch before writing it to storage.',
+        note: 'A postprocessor sees a batch of predictions at a time, and returns one row for every row it got. The columns named in retain are among them.',
       },
       {
         id: 'result', title: 'Returned predictions', mode: 'predict',
@@ -177,25 +177,25 @@ export const flowCases: FlowCase[] = scenarios.map((scenario) => {
         description: 'The standard prediction call returns an eager Polars DataFrame with one row per processed observation. This tree shows the existing illustrative result row for the selected record.',
         views: [{ kind: 'prediction', label: 'One illustrative prediction row', value: result.value, inputs: scenario.inputs }],
         code: [{ label: 'Inspect a returned row', source:
-          'import polars as pl\n\nresults: pl.DataFrame = model.predict(datamodule=data, batch_size=128, devices=1)\nrow = results.row(0, named=True)' }],
+          'import polars as pl\n\nresults: pl.DataFrame = model.predict(requests, batch_size=128)\nrow = results.row(0, named=True)' }],
         note: 'This is the same illustrative result row used in the Predictions examples.',
       },
       {
         id: 'loss', title: 'Compute loss', mode: 'train',
         summary: 'Compare target estimates with the corresponding historical answers.',
-        description: 'Each configured reconstruction objective compares the model’s estimate with its observed answer. Boolean and numeric targets use the objectives provided by their respective types. Training reaches loss before constructing public prediction tables.',
+        description: 'Each target’s objective compares the model’s estimate with its observed answer. Boolean and numeric targets use the objectives provided by their respective types. Training reaches loss before constructing public prediction tables.',
         views: [
           { kind: 'records', label: 'Historical answers · aligned with their records', value: scenario.answers },
           { kind: 'tree', label: 'Type-owned objectives · no measured loss shown', nodes: [{
             label: 'Training objective', detail: 'Contributions from selected targets',
-            children: scenario.targets.map((target) => ({ label: target.path, detail: `${target.type} reconstruction` })),
+            children: scenario.targets.map((target) => ({ label: target.path, detail: `${target.type} objective` })),
           }] },
         ],
       },
       {
         id: 'backward', title: 'Propagate gradients', mode: 'train',
         summary: 'Differentiate the loss through the participating trainable parameters.',
-        description: 'Backward propagation determines gradients for parameters participating in the objective, through target decoders, branch context, and trainable input representations. Frozen components retain their parameters.',
+        description: 'Backward propagation determines gradients for parameters participating in the objective, through target decoders, branch context, and trainable input representations.',
         views: [{ kind: 'tree', label: 'Schematic gradient path', nodes: [{
           label: 'Training loss', children: [{
             label: 'Gradients', detail: 'Participating trainable parameters', children: [
@@ -203,7 +203,7 @@ export const flowCases: FlowCase[] = scenarios.map((scenario) => {
             ],
           }],
         }] }],
-        note: 'Lightning owns the backward pass in ordinary model.fit training.',
+        note: 'relflow runs the backward pass inside model.fit.',
       },
       {
         id: 'update', title: 'Update parameters', mode: 'train',
@@ -216,7 +216,7 @@ export const flowCases: FlowCase[] = scenarios.map((scenario) => {
           { kind: 'tree', label: 'After', nodes: [{ label: 'Updated neural parameters' }, { label: 'Continue to the next batch' }] },
         ],
         code: [calls[1]],
-        note: 'Gradient accumulation can span several batches. Field-state updates occurred earlier during input preparation; this step concerns neural weights. “Next batch” returns to the beginning of this illustration.',
+        note: 'Gradient accumulation can span several batches. New labels were admitted earlier during input preparation; this step concerns neural weights. “Next batch” returns to the beginning of this illustration.',
       },
     ],
   };

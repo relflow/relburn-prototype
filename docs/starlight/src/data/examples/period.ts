@@ -29,7 +29,7 @@ class SupportRequest(rf.Model):
     response_minutes = rf.Number(predict=True)`,
     inputs: { received_at: '2026-11-13T16:30:00Z', minutes_since_previous_request: 3 },
     answers: { response_minutes: 18 },
-    output: { predictions: { response_minutes: prediction(20.4) } },
+    output: { response_minutes: prediction(20.4) },
     outputNote: 'The prediction is a duration in minutes from Number. Period supplies recurring calendar context and produces no datetime output.',
     takeaway: 'Friday afternoon and three minutes since the previous request describe different information. Period captures the calendar cycles; Number captures the elapsed time.',
   },
@@ -84,12 +84,10 @@ class SalesForecast(rf.Model):
     },
     answers: { days: [{ units_sold: 12 }, { units_sold: 24 }] },
     output: {
-      predictions: {
-        days: [
-          { units_sold: prediction(13.2) },
-          { units_sold: prediction(22.6) },
-        ],
-      },
+      days: [
+        { units_sold: prediction(13.2) },
+        { units_sold: prediction(22.6) },
+      ],
     },
     outputNote: 'The two numeric answers correspond to the two supplied dates. The model predicts sales at these positions; it does not generate dates or a new collection.',
     takeaway: 'Period can describe a known future calendar slot. Training records pair those same date fields with observed sales; prediction requests omit the sales answers.',
@@ -131,7 +129,7 @@ class Login(rf.Model):
       new_device: true,
     },
     answers: { needs_check: true },
-    output: { predictions: { needs_check: prediction({ probability: 0.76 }) } },
+    output: { needs_check: prediction({ probability: 0.76 }) },
     outputNote: 'The Boolean target returns its probability of true. The timestamp is an input; neither its text nor a decoded calendar value is included in this prediction row.',
     takeaway: 'These strings express UTC hours. For local-hour patterns, prepare an Arrow timestamp column with the intended time zone; offset-bearing strings are parsed as UTC.',
   },

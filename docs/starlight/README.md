@@ -7,8 +7,7 @@ and benchmark records while replacing the previous presentation.
 
 ## Run
 
-The [operations guide](../README.md#work-locally) owns full setup, the canonical
-Make targets used by CI, and hosting. For site-only authoring, use Node.js
+The [operations guide](../README.md#work-locally) owns full setup and hosting. For site-only authoring, use Node.js
 22.23.4 or newer and npm; Node 24 is recommended.
 
 ```sh
@@ -77,9 +76,8 @@ check includes implementation JavaScript as well as TypeScript and Astro.
 The production build includes Pagefind search. Starlight provides the
 navigation, light/dark selection, and copyable code examples. The page table of
 contents is disabled globally, including its mobile control.
-Building the site executes no model code and requires no Python runtime or
-diagram compiler. The separate hosted publisher uses Python for trusted
-Evidence selection; see [the publication guide](../README.md).
+Building the site executes no model code and requires no diagram compiler. Python only
+reads the package's source, for the API reference; see [the publication guide](../README.md).
 
 The selected theme is **Pine Needle**, with neutral surfaces, green links and
 code keywords, and the existing green/amber syntax colors. Light and dark
@@ -118,8 +116,8 @@ layout, using the shared tooltip styles. Descriptions also provide native title 
 | --- | --- |
 | `/` | What does relflow do, and where does it fit? |
 | `/featureless/` | How does relflow learn from records without a separate feature engineering pipeline? |
-| `/modular/` | How do custom leaf types, data sources, and specialized model components fit together? |
-| `/installation/` | How do I install relflow and the optional capabilities I need? |
+| `/modular/` | How do leaf types, data sources, and model components fit together? |
+| `/installation/` | How do I install relflow, and where does it run? |
 | `/concepts/models/` | How do the core ideas fit my use case? |
 | `/concepts/data-flow/` | How do source records become predictions or training updates? |
 | `/concepts/runtime/` | How do I fit, validate, test, and predict using presets? |
@@ -148,7 +146,6 @@ the repeated teaching patterns; their typed inputs own the relevant contracts.
 | Learn one leaf type | `DataTypePage` | The leaf name and six Number-style reference sections as Markdown. |
 | Inspect a leaf's learning checks | `LeafEvidence` | The leaf name; shared primary-type tags select proofs, and statuses come from the selected publication. |
 | Recognize a field state | `StateToken` | One of `valued`, `null`, `padded`, `masked`, or `other`. |
-| Understand leaf type roles | `RegistryContracts` | The shared seven-role pseudocode catalog, including optional Output and Write roles. |
 | Follow a concept across use cases | `ConceptPage` | A `Concept` with six focused examples, principles, and related guides. |
 | Explain how a concept fits together | `ConceptSummary` | Its ID, principles, takeaway, and related links, without a use-case explorer. |
 | Follow records through the pipeline | `DataFlow` | One workspace and a connected vertical stage rail; six canonical cases and prediction/training paths. Views live in `src/data/concepts/data-flow.ts`; stage order and representation handoffs live in `src/lib/data-flow/types.ts`. |
@@ -169,8 +166,8 @@ section contract; authors keep Markdown headings and code fences. Leaf type
 meaning and documented limitations remain authored. The Predictions subsection
 retains its output explanation and adds a standalone `ValueTree`, using the scenario-independent output
 shapes in `src/data/data-types/predictions.ts`. Tree notes explain returned fields
-without adding them to copied JSON. Values are labeled illustrative; requested
-representations are distinct from decoded predictions.
+without adding them to copied JSON. Values are labeled illustrative. Hash, Group, Period,
+and Text predict nothing, so their pages say so and show no output.
 
 `UseCases`, `ConceptPage`, and `FeaturelessExamples` share `CasePicker` and one
 choice shape: `{ id, panel, label, summary }`. `ExampleSelection` serializes only
@@ -243,17 +240,17 @@ training code, and these diagrams establish no measured performance result.
 
 ### Advanced Usage
 
-`/advanced/` organizes data modules, training and learned state, regularization,
-custom data modules and types, online vocabulary, mutations, embeddings,
-distributed training and streaming, checkpoints and model state, masking and
-pretraining, inference and deployment, and the command line. Keep Core Concepts focused on the basic modeling contract;
-these guides own leaf type protocols and operational lifecycle details.
+`/advanced/` organizes data modules, profiles, hurdles, training and learned state,
+regularization, online vocabulary, mutations, embeddings, checkpoints and model state,
+masking and pretraining, chronological branches, inference and deployment, and the command
+line. Keep Core Concepts focused on the basic modeling contract; these guides own
+operational lifecycle details.
 
 Mutations and embeddings reuse `ConceptPage.astro` and all six original cases,
 with their examples in `src/data/advanced/`. Other advanced guides use focused
 source-backed examples and the shared dataset explorer when describing records.
-All code uses the standard contextual notes. Verify examples against their
-named implementation revisions, keep resource and application-data preconditions
+All code uses the standard contextual notes. Verify examples against the
+package in the checkout, keep resource and application-data preconditions
 explicit, and separate static API verification from runtime or learning evidence.
 Site builds never run the examples, launch servers, or import the Python runtime.
 
@@ -298,7 +295,7 @@ records with a collection column and relationship; primitive lists remain one
 column. A single flat record needs one entity and an empty relationships array.
 The renderer validates entity IDs and relationship anchors before building.
 
-All 39 leaf type examples supply their own dataset contract. Their source
+Every leaf type example supplies its own dataset contract. Their source
 diagrams lead the example, followed by the schema, inspectable exact YAML
 records, and visual prediction trees. Duration examples describe actual
 timestamp sources and distinguish training-only endpoints from a derived
@@ -329,10 +326,9 @@ and disclosure styles live in
 
 `ValueTree.astro` is the reusable view for nested values. Pass a page-unique `id`
 and `value`. Enable `predictions` for a complete prediction row; rich views apply
-only inside its `predictions` column. Pass matching `inputs` to identify repeated
-record slots with their known context. Ordinary nested data uses the same
-component without that flag, preserving objects that happen to have fields
-called state, content, or inferred.
+to its answers, which are the records with a `present` probability. Pass matching `inputs`
+to identify repeated record slots with their known context. Ordinary nested data uses the
+same component without that flag, preserving objects that happen to look like answers.
 
 ```mdx
 <ValueTree
@@ -345,16 +341,14 @@ called state, content, or inferred.
 
 The standalone reference shapes above come from `src/data/data-types/predictions.ts`.
 Any page can supply its own `value` without a dataset or scenario. Optional
-`notes` map JSON Pointer paths to display descriptions, including paths under
-returned metadata and representation lists. These notes never enter copied
+`notes` map JSON Pointer paths to display descriptions. These notes never enter copied
 JSON. The shared `Value` and `ValueNotes` contracts live in `src/lib/values/types.ts`.
 
 The renderer shows scalar answers, Boolean probabilities of True, returned
 classification candidates, independent membership probabilities, and vector
 coordinates. It preserves original ordering and label types without inventing
 numeric ranges, uncertainty, or confidence. Empty lists and nulls stay distinct.
-`Returned fields` exposes the full state/content/inferred record and leaf-type-owned
-fields as another value tree. The toolbar expands or collapses the entire
+`Returned fields` exposes every field of an answer as another value tree. The toolbar expands or collapses the entire
 hierarchy, including all returned fields and their nested values, and
 copies the unchanged complete row as JSON. Native disclosures work without
 JavaScript and all controls support the keyboard.
@@ -420,12 +414,8 @@ validation failures distinct from measured learning limitations.
 `LeafEvidence` renders `Proof ID | Hypothesis being tested | Status per release
 version` from the central catalog and selected publication. Historical, pending,
 and missing runs retain their real status; no authored page supplies an outcome.
-Request methods use a `Method | Returns | Purpose` table and a short Python
-example showing the type helper, model, and absolute field address. Include
-explicit result type annotations in each snippet, using the example’s label
-types and the helper’s actual return contract. Include
-return-value and lifecycle details that affect usage. Types with no specific
-helpers say so; validators and inherited schema methods are excluded.
+What a field learned is read with `model.profiled.learned("/field")`; show it in a short
+example. Only Group has helpers of its own, in a `Method | Returns | Purpose` table.
 
 Footguns connect a specific mistake to its consequence and an actionable check
 or remedy, with an inline Evidence or implementation link. Keep the bullet format
@@ -438,8 +428,8 @@ Leaf reference pages omit dataset and scenario showcases. The existing
 type-example scenarios remain available to guides.
 Author schemas, known inputs, training answers, and complete illustrative
 prediction rows together in `src/data/examples/<type>.ts`. The shared contract
-and rich-result helper live in `src/data/type-example.ts`. Preserve the API's
-`predictions` structure and rich leaf results. Field names link
+and the answer helper live in `src/data/type-example.ts`. Preserve the shape that
+`predict` returns. Field names link
 schema and data notes through `contract` metadata on the shared code renderer.
 Keep the illustration label visible; these examples do not execute models.
 Inputs, training answers, and complete training records render as YAML with
@@ -454,9 +444,7 @@ ordered labels or integer ranks. Duration can derive a numeric target from
 timestamp sources in the training record; use `answerNote` to explain that step.
 
 The leaf type inventory, schema declarations, and workflow APIs follow the
-checked-out source. Links into the source pin the commit they describe; re-pin
-them when the code they cite moves. Recorded Evidence and benchmark runs retain
-their own revisions.
+checked-out source. Recorded Evidence and benchmark runs retain their own revisions.
 
 `ec.config.mjs` registers the plugin for both Markdown fences and the `Code`
 component, alongside the syntax themes and shared code formatting.
@@ -487,9 +475,7 @@ asking the reader to apply the workflow to their own records.
 
 `src/data/api-map.ts` is the curated static API catalog. `ApiMap.astro` groups
 it by workflow, searches names and purposes, and links entries to the existing
-guides and exact source definitions. Keep public exports, optional serving names,
-common model methods, and preset APIs consistent with their owning source
-snapshot. The page states the separate schema/workflow and field-type revisions.
+guides and exact source definitions. Keep it consistent with what the package exports.
 Site builds do not import the Python package or inspect an installed runtime.
 
 The map supports section filters, shareable search URLs, entry anchors, and
@@ -502,37 +488,25 @@ The canonical experiment sources and learning protocol remain under the
 repository's `evidence/` directory. Their identifiers, generators, controls,
 seeds, budgets, checks, and provenance are independent of this website.
 
-`src/evidence/data.ts` reads the single CI publication selected by
-`RELFLOW_EVIDENCE_PUBLICATION`. It consumes the existing schema-1 publication
-contract, including the full records, check dictionaries, nested measurements,
-and execution provenance. That environment variable is also the selection
-interface used by the existing documentation publisher. To build against a
-verified CI artifact:
+`src/evidence/data.ts` reads one record of a run, `evidence/results.json`, which
+`python evidence/run.py --json` writes: a schema-1 publication with the full
+records, check dictionaries, nested measurements, and execution provenance.
+`RELFLOW_EVIDENCE_PUBLICATION` names another one for a local build:
 
 ```sh
 RELFLOW_EVIDENCE_PUBLICATION=/absolute/path/to/publication.json npm run build
 ```
 
-Without an explicit selection, local builds show current declarations with pending
-measurements. A selected empty publication stays empty; a missing or invalid explicit
-path fails. CI previews retain complete records, including unmet checks and errors.
-The site consumes an already verified publication; it does not replace the trusted
-artifact verifier, change CI orchestration, or run experiments.
-
-`/evidence/selected.json` emits the exact selected bytes. Individual records and
-sources download from that same selection. Historical bootstrap downloads have
-been removed along with the checked-in snapshot.
+Without a record, builds show current declarations with pending measurements. A
+selected empty publication stays empty; a missing or invalid explicit path fails.
 
 Every result count, outcome, criterion, readout, and measurement derives from
 that input. Experiment descriptions come from the canonical declarations.
 Readout declarations contain metric paths and display formats;
 their numbers are looked up in the selected record. The renderer enumerates
-canonical experiment declarations without importing Python. It selects exact
-executed source using the recorded revision and script hash. The CI
-report bundle supplies exact executed scripts under `source/` beside the selected
-publication. Hosted builds download the digest-bound reports into ignored
-`.cache/evidence/evidence-v<version>/`; every selected script must match its
-recorded SHA256 before use. No proof-source archive is maintained in Git.
+canonical experiment declarations without importing Python. A result counts only for the
+exact script it was measured with, by its recorded SHA256: a script that changed since
+shows its result as out of date.
 
 Each experiment has a page at `/evidence/Pxxx/`. Its interrogative title leads
 into **How is the question modeled?**, followed by a single **Primary comparison**.
@@ -544,19 +518,17 @@ explanation, primary comparison, criterion labels, and scope note. Shared
 and evaluation conditions. Each experiment owns its assignments in its PEP 723
 `[tool.relflow.evidence]` table; there are no central ID membership lists. Every current proof has one capability and at least one
 reviewed condition. Conditions describe the protocol, independently of its outcome:
-for example, P075 varies collection sizes already seen during fitting and is not
+an experiment that varies collection sizes already seen during fitting is not
 labeled as length extrapolation. The catalog composes shareable `group`, `type`,
 `condition`, `status`, and `q` filters, with complete reading without JavaScript.
 Cards show the question, tags, verdict, and check totals; numeric comparisons live
 on the individual reports. Unmet checks use an amber bottom band and label;
 execution errors use red, alongside the explicit text verdict in both themes.
 Tag discovery reads TOML statically and validates vocabulary, duplicates, and required
-fields without importing experiments. Retired sources without tags stay byte-for-byte
-unchanged and appear under Archived experiments, without inferred current tags.
-Source paths and measurement records retain their original provenance.
+fields without importing experiments.
 `LeafEvidence type="Number"` and the catalog's shareable `?type=Number` filter
 consume that same mapping. Tags describe primary test subjects, not every type
-used incidentally in a generator; retired Cluster results are not Group results.
+used incidentally in a generator.
 
 `src/evidence/comparison.ts` resolves the reviewed condition labels and metric
 paths, never supplying measurements or inferring outcomes. Standard source-unit RMSE/MAE/MSE take priority when
@@ -567,28 +539,19 @@ comparison says so. Missing values are never synthesized from source commentary.
 `EvidenceComparison` renders semantic HTML with CSS bars, exact numeric labels,
 and a shared zero-based axis; it needs no browser chart library or JavaScript.
 
-Check totals and the selected CI verdict remain visible, including unmet checks.
+Check totals and the recorded verdict remain visible, including unmet checks.
 `src/evidence/criteria.ts` expands opaque condition prefixes and metric
 abbreviations for display. Original criterion names remain on hover and in
 `data-check-name`, source, and raw records. Individual criteria, illustrative
 records, and the full investigation are native
 disclosures closed by default. Measurements, Method, Reproduce,
 and Code panels retain complete results and source context. Authored interpretation
-is folded under Method, labeled as source commentary rather than an automatic CI
-verdict. Unmet checks and missing measurements remain visible. The selected
+is labeled as source commentary rather than an automatic verdict. Unmet checks and missing measurements remain visible. The selected
 publication downloads byte-identically from `/evidence/selected.json`; individual
 record and exact-source downloads are generated from the same selection.
 
-Selected historical results may refer to experiments outside the current
-execution catalog. Their retained report sources supply the original path and lane;
-only an exact source/ID/digest match can retain such a result. These pages are
-labeled as archived experiments and direct reproduction to the recorded
-checkout instead of offering the current runner's ID command. Current
-experiments without selected measurements stay pending, including replacement
-proofs with different IDs.
-
 `npm test` changes publication inputs to verify that checks, metrics, and outcomes
-follow CI, pending results cannot borrow historical measurements, and invalid
+follow the record, pending results stay pending, and invalid
 selections fail. The complete raw record remains available alongside readable
 nested metric tables. No per-experiment result files are authored or maintained.
 
@@ -599,19 +562,19 @@ measurement and must not relabel a historical run as current execution.
 
 Before handing off changes, run the type check and production build, then check
 links, search, copying, narrow screens, and both themes. The root publisher owns
-hosted version paths and trusted Evidence selection. There are no compatibility
-routes.
+hosted version paths. There are no compatibility routes.
 
 ## API reference
 
 The API map and dedicated symbol pages read the checked-out Python source on
 each build. The locked `griffe` dependency in `docs/pyproject.toml` performs
 static analysis with runtime inspection disabled. No SDK or training dependency
-is installed or imported. Run `make prepare` before the first build.
+is installed or imported. Run `uv sync --project docs --locked` before the first build.
 
 `src/data/api-map.ts` defines only navigation choices: public names, grouping,
-order, guide links, and optional dependency labels. `docs/api.py` extracts
-signatures, overloads, inherited fields, defaults, type hints, and docstrings.
+order, and guide links. `docs/api.py` extracts
+signatures, overloads, defaults, type hints, and docstrings. An attribute or a constructor
+that the source says nothing of is internal, and stays out of the page.
 `src/lib/api/reference.ts` supplies those definitions to the Astro renderers. Change
 API wording in the corresponding Python docstring, not in the site catalog.
 Source links use the exact documentation checkout revision; external dependency

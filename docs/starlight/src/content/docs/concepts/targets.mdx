@@ -14,10 +14,9 @@ represented and how its predictions are evaluated during training.
 
 ## Declaring targets
 
-Set `predict=True` on a leaf to supervise that field, or on a child branch to
-supervise every active descendant leaf. The supplied collection determines
-the number and order of rows to predict. Empty records can stand in for rows
-whose answers are all unknown.
+Set `predict=True` on a leaf to supervise that field. Inside a child branch, the
+supplied collection determines the number and order of rows to predict. Empty
+records can stand in for rows whose answers are all unknown.
 
 ```python
 import relflow as rf
@@ -69,6 +68,8 @@ A model can learn several targets together, including targets with different
 types. Each target leaf supplies its own learning objective. This allows numeric,
 categorical, and other supported prediction tasks to share context within one
 model, while retaining their own output representations and evaluation metrics.
+[Hash](/data-types/hash/), [Group](/data-types/group/), [Period](/data-types/period/),
+and [Text](/data-types/text/) supply context only, and can’t be targets.
 
 A target’s position in the tree determines which record its answer describes.
 A target at the root describes the complete observation. A target inside a

@@ -12,7 +12,7 @@ export const textExamples: TypeExample[] = [
       observation: 'One customer message when deciding whether to escalate.',
       description: 'The message and account context teach a Boolean escalation target.',
       entities: [{ id: 'ticket', name: 'Support ticket', description: 'The known message and account age with its historical decision label.', columns: [
-        { name: 'message', type: 'string', description: 'Customer message available when scoring. Text supplies its frozen-encoder representation as input context.' },
+        { name: 'message', type: 'string', description: 'Customer message available when scoring. Text supplies its word pieces as input context.' },
         { name: 'account_age_days', type: 'number', description: 'Age of the customer’s account in days at the decision time.' },
         { name: 'needs_escalation', type: 'boolean', role: 'target', description: 'Historical escalation label. New prediction requests supply the message and account context without this answer.' },
       ] }],
@@ -32,9 +32,9 @@ class SupportTicket(rf.Model):
       account_age_days: 240,
     },
     answers: { needs_escalation: true },
-    output: { predictions: { needs_escalation: prediction({ probability: 0.84 }) } },
+    output: { needs_escalation: prediction({ probability: 0.84 }) },
     outputNote: 'The answer is a Boolean probability. The text remains input context; this model does not generate a reply.',
-    takeaway: 'The frozen text encoder provides a representation of the message. relflow learns how to use it with the rest of the record for the declared prediction target.',
+    takeaway: 'Text learns what the words of a message mean for the declared prediction target, together with the rest of the record.',
   },
   {
     id: 'relevance',
@@ -84,12 +84,10 @@ class SearchReview(rf.Model):
     },
     answers: { candidates: [{ relevant: true }, { relevant: false }] },
     output: {
-      predictions: {
-        candidates: [
-          { relevant: prediction({ probability: 0.88 }) },
-          { relevant: prediction({ probability: 0.19 }) },
-        ],
-      },
+      candidates: [
+        { relevant: prediction({ probability: 0.88 }) },
+        { relevant: prediction({ probability: 0.19 }) },
+      ],
     },
     outputNote: 'Each candidate receives its own Boolean probability in the supplied order. The output does not generate descriptions or new candidates.',
     takeaway: 'Text can appear at different levels of a schema. A branch retains which description, price, and prediction belong to each candidate.',
@@ -105,7 +103,7 @@ class SearchReview(rf.Model):
       observation: 'One reported equipment fault when requesting service.',
       description: 'Written fault context and equipment age teach labor-time and urgency targets together.',
       entities: [{ id: 'repair', name: 'Repair request', description: 'Known repair context with two historical outcome labels.', columns: [
-        { name: 'description', type: 'string', description: 'Written fault report available before service. The Text field may reuse its frozen vectors from the configured store.' },
+        { name: 'description', type: 'string', description: 'Written fault report available before service.' },
         { name: 'asset_age_years', type: 'number', description: 'Equipment age in years at the service request.' },
         { name: 'labor_hours', type: 'number', role: 'target', description: 'Observed labor hours used as a numeric training label. Omitted from new repair requests.' },
         { name: 'urgent', type: 'boolean', role: 'target', description: 'Historical urgency label learned with labor_hours from the same request context. Omitted when predicting.' },
@@ -118,7 +116,7 @@ class SearchReview(rf.Model):
 class RepairRequest(rf.Model):
     """A reported fault and the service outcomes to learn."""
 
-    description = rf.Text(max_length=256, store="./request-vectors")
+    description = rf.Text
     asset_age_years = rf.Number
     labor_hours = rf.Number(predict=True)
     urgent = rf.Boolean(predict=True)`,
@@ -128,12 +126,10 @@ class RepairRequest(rf.Model):
     },
     answers: { labor_hours: 3.5, urgent: true },
     output: {
-      predictions: {
-        labor_hours: prediction(3.2),
-        urgent: prediction({ probability: 0.81 }),
-      },
+      labor_hours: prediction(3.2),
+      urgent: prediction({ probability: 0.81 }),
     },
-    outputNote: 'The numeric content is in labor hours, and urgent contains a Boolean probability. Both targets use the same supplied context.',
-    takeaway: 'Text automatically reuses prepared text and frozen vectors; store chooses their persistent directory. The predictive heads still learn their own task from labeled examples; assess each answer separately.',
+    outputNote: 'The numeric value is in labor hours, and urgent contains a Boolean probability. Both targets use the same supplied context.',
+    takeaway: 'Both answers learn from the same words. Each predictive head still learns its own task from labeled examples; assess each answer separately.',
   },
 ];

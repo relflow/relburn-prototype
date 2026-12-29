@@ -114,11 +114,10 @@ test('the shared viewer works across the homepage, concepts, pipeline, and advan
     '/concepts/runtime/?case=tickets',
     '/concepts/data-flow/?case=tickets',
     '/advanced/training/?case=tickets',
-    '/advanced/custom-data-modules/',
+    '/advanced/data-modules/',
     '/advanced/inference-and-deployment/',
     '/advanced/online-vocabulary/',
     '/advanced/masking-and-pretraining/',
-    '/advanced/custom-data-types/',
   ]) {
     const response = await page.goto(route);
     expect(response?.status(), route).toBe(200);

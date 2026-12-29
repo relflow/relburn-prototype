@@ -60,7 +60,7 @@ const python =
   join(root, 'docs/.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 if (!existsSync(python))
   throw new Error(
-    'API reference extraction needs the isolated docs environment. Run make prepare.',
+    'API reference extraction needs the isolated docs environment. Run uv sync --project docs.',
   );
 
 export const apiRevision =
@@ -121,6 +121,6 @@ export const apiSections = apiCatalog.map((section) => ({
 export const apiEntries = apiSections.flatMap(({ entries }) => entries);
 export type ApiReference = (typeof apiEntries)[number];
 export const apiSources = {
-  schema: `https://github.com/relflow/relflow/tree/${apiRevision}/src/relflow`,
-  fields: `https://github.com/relflow/relflow/tree/${apiRevision}/src/relflow/leaves`,
+  schema: `https://github.com/relflow/relflow/tree/${apiRevision}/python/relflow`,
+  fields: `https://github.com/relflow/relflow/tree/${apiRevision}/src/leaftypes`,
 };

@@ -5,8 +5,6 @@ description: Encode recurring calendar context such as weekday, month, and hour.
 
 import DataTypePage from '../../../components/DataTypePage.astro';
 import LeafEvidence from '../../../components/LeafEvidence.astro';
-import ValueTree from '../../../components/ValueTree.astro';
-import { outputs } from '../../../data/data-types/predictions';
 
 Use `rf.Period` for recurring calendar patterns. Select the parts of a date or
 timestamp that could help the model: an hour within a day, a weekday within a
@@ -27,15 +25,16 @@ selection is required.
 | Day | `hour_of_day` |
 | Hour and minute | `minute_of_hour`, `second_of_minute` |
 
-Inputs may be Python dates, datetimes, or timestamp strings. Use `pattern` when
-strings have a specific format:
+Inputs may be dates, timestamps, or ISO 8601 strings such as `2026-01-31` and
+`2026-01-31T09:30:00+02:00`. Parse other formats in your data preparation, for
+example with Polars:
 
 ```python
-received_at = rf.Period("day_of_week", pattern="%d/%m/%Y")
+frame.with_columns(pl.col("received_at").str.to_date("%d/%m/%Y"))
 ```
 
-Nulls retain a separate state. Invalid date values raise an error; parse or
-clean inconsistent source formats before passing them to the model.
+Nulls retain a separate state, and blank strings count as null. Invalid date
+values raise an error.
 
 For Arrow timestamps with a time zone, calendar parts describe local wall-clock
 time in that zone. Strings containing an offset are normalized to UTC when
@@ -56,86 +55,58 @@ the field’s state embedding.
 
 Only the selected calendar information reaches this representation. The
 leaf does not fit an elapsed-time normalizer or infer an absolute year.
-Training jitter perturbs coordinate pairs while preserving their pristine
-reconstruction targets.
 
 ## How is this leaf trained?
 
-For valued reconstruction targets, each predicted calendar-part pair is
-normalized to a direction and penalized by cosine distance,
-`1 - cosine_similarity`, from the known pair. The content loss
-averages across the selected parts.
-
-This trains recurring calendar representations. It does not train a
-datetime writer or a numeric elapsed-time prediction.
+Downstream targets teach the model what the calendar means for them. Period has
+no objective of its own.
 
 ### Predictions
 
-Period can provide calendar input for predictions on other fields.
-Complete output rows contain the Number or Boolean targets, each with its own
-`state`, `content`, and `inferred`. An input timestamp is not copied into
-`predictions`. Use input retention when the application needs it alongside
-the result; see [Runtime](/concepts/runtime/).
+Period supplies calendar context for predictions on other fields, and can’t be a
+target. An input timestamp is not copied into the results; name its column in
+`retain` when the application needs it alongside them; see
+[Runtime](/concepts/runtime/).
 
-Period can participate in reconstruction objectives through masking. This
-trains calendar-part representations; it does not decode a new datetime into
-prediction output. Set `embed=True` to export the field's learned embedding
-under `representations`. For a prediction such as “days until the next visit,”
-use a numeric target. For dated forecasts, supply the dates to score and put
-the predicted value beside each date.
-
-<ValueTree
-  id="period-predictions"
-  {...outputs.period}
-  predictions
-  heading="Illustrative prediction output"
-  label="Period prediction output"
-/>
+For a prediction such as “days until the next visit,” use a numeric target. For
+dated forecasts, supply the dates to score and put the predicted value beside
+each date.
 
 ## Leaf-specific parameters
 
 | Option | Default | Purpose |
 | --- | --- | --- |
 | Positional calendar parts | Required | Select one or more unique calendar parts. |
-| `pattern` | `None` | Parse timestamp strings using a specified format. |
-| `jitter` | `0.0` | Add up to this much noise to calendar coordinate pairs during training while preserving reconstruction targets. |
-| `embed` | `False` | Export the learned field representation. |
-
-### Request methods
-
-This type has no type-specific request methods.
 
 ## Errors raised
 
 | When | Failure | What to check |
 | --- | --- | --- |
-| No calendar parts, duplicate parts, or an unknown name | Configuration validation rejects the selection. | Choose one or more distinct supported part names. |
-| An invalid parsing pattern or unparseable date | `ValueError` rejects the format or date value. | Use the supported pattern syntax and normalize inconsistent source timestamps. |
-| Both positional parts and the keyword selection supplied | `TypeError` rejects the competing selection forms. | Pass calendar parts positionally, such as `rf.Period("month", "day")`. |
+| No calendar parts, duplicate parts, or an unknown name | `TypeError` or `ValueError` rejects the selection. | Choose one or more distinct supported part names. |
+| A string that is not an ISO 8601 date | `ValueError` shows the string and its row. | Parse the column into dates or timestamps first. |
+| A column of numbers | `ValueError`: the field reads dates, timestamps, or text. | Cast the column to a timestamp, or use Number for an elapsed value. |
+| `predict=True` | `ValueError`: a Period cannot be predicted. | Predict an elapsed time with Duration or Number. |
 
 ### Footguns
 
-- **Expecting `day_of_year` to retain the weekday.** P045 balanced all seven
-  weekday answers for each visible day number across separate year ranges; the
-  day-only model stayed near one-in-seven accuracy. Select `day_of_week` when
-  that distinction matters. The richer control supplied the weekday directly;
-  it did not learn a missing-year algorithm.
-  [P045: calendar-coordinate ambiguity](/evidence/#P045)
+- **Expecting `day_of_year` to retain the weekday.** A day number falls on
+  another weekday in another year, so a model that reads the day alone names
+  the weekday little better than chance. Select `day_of_week` when that
+  distinction matters.
+  [P042: what each calendar part tells](/evidence/#P042)
 - **Extending non-leap results to leap-day boundaries.** P044's month task used
-  only non-leap years. P043 then paired February 29 and March 1 at the same
-  day-of-year coordinate, where day number alone gave 50% accuracy. Supply the
+  only non-leap years. February 29 and March 1 of other years share the same
+  day-of-year coordinate, where the day number alone gives 50% accuracy. Supply the
   needed calendar parts and include leap boundaries in your evaluation.
   [P044: non-leap scope](/evidence/#P044),
-  [P043: day-60 collisions](/evidence/#P043)
+  [P042: the sixtieth day](/evidence/#P042)
 - **Using recurring coordinates as elapsed time.** Dates weeks apart can have
   identical weekday and hour coordinates. Use Duration with an explicit cutoff,
   or an upstream Number, when age or recency matters.
-  [Selected-part representation](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/period.py#L260-L260)
 - **Assuming offset-bearing strings preserve their local hour.** Such strings
   are parsed as UTC, while a typed Arrow timestamp with a zone supplies that
   zone's wall clock. Prepare a consistent intended zone for training and
   prediction before relying on local-hour patterns.
-  [Timezone input contract](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/period.py#L211-L240)
 
 ## Relevant evidence
 

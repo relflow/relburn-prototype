@@ -33,7 +33,7 @@ class Customer(rf.Model):
     },
     inputs: { account_age_days: 240, has_subscription: true },
     answers: { buys_again_in_30d: true },
-    output: { predictions: { buys_again_in_30d: prediction({ probability: 0.82 }) } },
+    output: { buys_again_in_30d: prediction({ probability: 0.82 }) },
     outputNote: 'The probability is for True. It is a score for the application to use, rather than an automatically thresholded decision.',
     takeaway: 'The subscription flag is known context. The future purchase flag is a hidden training answer and is omitted when requesting a prediction.',
   },
@@ -93,14 +93,12 @@ class Order(rf.Model):
     },
     answers: { items: [{ returned: true }, { returned: false }] },
     output: {
-      predictions: {
-        items: [
-          { returned: prediction({ probability: 0.67 }) },
-          { returned: prediction({ probability: 0.12 }) },
-        ],
-      },
+      items: [
+        { returned: prediction({ probability: 0.67 }) },
+        { returned: prediction({ probability: 0.12 }) },
+      ],
     },
-    outputNote: 'The two result records align with the two supplied items. Each content.probability refers to that item’s returned target.',
+    outputNote: 'The two result records align with the two supplied items. Each probability refers to that item’s returned target.',
     takeaway: 'Nesting places each decision at the level where it belongs. The model predicts outcomes for the supplied records without generating new items.',
   },
   {
@@ -139,10 +137,8 @@ class ServiceJob(rf.Model):
     inputs: { asset_age_years: 7.5, has_remote_access: false, fault_code: 'pump_warning' },
     answers: { needs_visit: true, needs_parts: false },
     output: {
-      predictions: {
-        needs_visit: prediction({ probability: 0.89 }),
-        needs_parts: prediction({ probability: 0.34 }),
-      },
+      needs_visit: prediction({ probability: 0.89 }),
+      needs_parts: prediction({ probability: 0.34 }),
     },
     outputNote: 'Each target returns one probability of True. The needs_visit thresholds configure decision metrics and do not create three prediction fields.',
     takeaway: 'Several Boolean answers can share context while remaining separate objectives. Their probabilities are not competing classes and need not sum to one.',

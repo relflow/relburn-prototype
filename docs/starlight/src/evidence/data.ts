@@ -96,7 +96,10 @@ interface Declaration {
 
 const site = process.cwd();
 const root = resolve(site, '../..');
-const explicit = process.env.RELFLOW_EVIDENCE_PUBLICATION;
+/** The record that `python evidence/run.py --json evidence/results.json` wrote, unless another is named. */
+const recorded = join(root, 'evidence/results.json');
+const explicit =
+  process.env.RELFLOW_EVIDENCE_PUBLICATION ?? (existsSync(recorded) ? recorded : undefined);
 const publicationPath = explicit ? resolve(site, explicit) : 'no selected publication';
 const raw = explicit
   ? readFileSync(publicationPath, 'utf8')

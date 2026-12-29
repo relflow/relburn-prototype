@@ -32,8 +32,8 @@ class Delivery(rf.Model):
     },
     inputs: { order_total: 64, item_count: 2 },
     answers: { delivery_days: 3 },
-    output: { predictions: { delivery_days: prediction(2.8) } },
-    outputNote: 'The numeric content is in days, the same unit as the training answer.',
+    output: { delivery_days: prediction(2.8) },
+    outputNote: 'The value is in days, the same unit as the training answer.',
     takeaway: 'The known delivery time teaches the target during fitting. New requests contain the order details without that answer.',
   },
   {
@@ -92,14 +92,12 @@ class Inventory(rf.Model):
     },
     answers: { items: [{ replenish_units: 36 }, { replenish_units: 0 }] },
     output: {
-      predictions: {
-        items: [
-          { replenish_units: prediction(33.5) },
-          { replenish_units: prediction(0.8) },
-        ],
-      },
+      items: [
+        { replenish_units: prediction(33.5) },
+        { replenish_units: prediction(0.8) },
+      ],
     },
-    outputNote: 'The two result records follow the two supplied items in order. Each target retains a numeric content value.',
+    outputNote: 'The two result records follow the two supplied items in order. Each target returns its own value.',
     takeaway: 'A branch target gives each retained record its own answer. Number does not enforce integer counts; the application decides how a score becomes a purchase quantity.',
   },
   {
@@ -138,12 +136,10 @@ class ServiceJob(rf.Model):
     inputs: { job_type: 'repair', asset_age_years: 7.5, planned_units: 3 },
     answers: { technician_hours: 5, parts_cost_usd: 180 },
     output: {
-      predictions: {
-        technician_hours: prediction(4.7),
-        parts_cost_usd: prediction(164.2),
-      },
+      technician_hours: prediction(4.7),
+      parts_cost_usd: prediction(164.2),
     },
-    outputNote: 'Each named field has its own numeric content, expressed in the units used for that field’s labels.',
+    outputNote: 'Each named field has its own value, expressed in the units used for that field’s labels.',
     takeaway: 'Several answers can learn from shared context. Evaluate time and cost separately; a useful result on one target does not establish quality on the other.',
   },
 ];

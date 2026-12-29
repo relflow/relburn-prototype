@@ -32,20 +32,18 @@ class Ticket(rf.Model):
     account_tier = rf.Enum("free", "standard", "enterprise")
     topic = rf.Category
     hours_open = rf.Number
-    destination = rf.Enum("billing", "technical", "account", predict=True, topk=[3])`,
+    destination = rf.Enum("billing", "technical", "account", predict=True, top=3)`,
     inputs: { account_tier: 'enterprise', topic: 'api_timeout', hours_open: 6 },
     answers: { destination: 'technical' },
     output: {
-      predictions: {
-        destination: prediction({
-          value: 'technical', probability: 0.68,
-          topk: [
-            { value: 'technical', probability: 0.68 },
-            { value: 'billing', probability: 0.21 },
-            { value: 'account', probability: 0.11 },
-          ],
-        }),
-      },
+      destination: prediction({
+        value: 'technical', probability: 0.68,
+        top: [
+          { value: 'technical', probability: 0.68 },
+          { value: 'billing', probability: 0.21 },
+          { value: 'account', probability: 0.11 },
+        ],
+      }),
     },
     outputNote: 'All three declared labels appear in this full ranked distribution. Their probabilities sum to one, and the selected value is the highest-probability label.',
     takeaway: 'Declaring a label makes it an allowed class. Training examples still teach the model when that class is appropriate; unknown non-null labels are rejected.',
@@ -89,7 +87,7 @@ class Task(rf.Branch):
     asset_family = rf.Category
     hours_since_report = rf.Number
     asset_available = rf.Boolean
-    priority = rf.Enum("low", "normal", "urgent", predict=True, topk=[3])
+    priority = rf.Enum("low", "normal", "urgent", predict=True, top=3)
 
 
 class WorkQueue(rf.Model):
@@ -106,30 +104,28 @@ class WorkQueue(rf.Model):
     },
     answers: { tasks: [{ priority: 'urgent' }, { priority: 'normal' }] },
     output: {
-      predictions: {
-        tasks: [
-          {
-            priority: prediction({
-              value: 'urgent', probability: 0.83,
-              topk: [
-                { value: 'urgent', probability: 0.83 },
-                { value: 'normal', probability: 0.13 },
-                { value: 'low', probability: 0.04 },
-              ],
-            }),
-          },
-          {
-            priority: prediction({
-              value: 'normal', probability: 0.63,
-              topk: [
-                { value: 'normal', probability: 0.63 },
-                { value: 'low', probability: 0.29 },
-                { value: 'urgent', probability: 0.08 },
-              ],
-            }),
-          },
-        ],
-      },
+      tasks: [
+        {
+          priority: prediction({
+            value: 'urgent', probability: 0.83,
+            top: [
+              { value: 'urgent', probability: 0.83 },
+              { value: 'normal', probability: 0.13 },
+              { value: 'low', probability: 0.04 },
+            ],
+          }),
+        },
+        {
+          priority: prediction({
+            value: 'normal', probability: 0.63,
+            top: [
+              { value: 'normal', probability: 0.63 },
+              { value: 'low', probability: 0.29 },
+              { value: 'urgent', probability: 0.08 },
+            ],
+          }),
+        },
+      ],
     },
     outputNote: 'The two priority results follow the two supplied tasks. Each task has its own distribution over the same three declared labels.',
     takeaway: 'The words low, normal, and urgent are class labels. Their declaration does not impose a numeric distance between the priorities.',
@@ -150,7 +146,7 @@ class WorkQueue(rf.Model):
           { name: 'weight_kg', type: 'number', description: 'Shipment weight in kilograms.' },
           { name: 'distance_km', type: 'number', description: 'Shipment distance in kilometers.' },
           { name: 'is_fragile', type: 'boolean', description: 'Whether the shipment is marked fragile when selecting a service.' },
-          { name: 'service_code', type: 'number', role: 'target', description: 'Historical code 10, 20, or 30. The code is a declared identity rather than a measurement; decoded labels are written as strings.' },
+          { name: 'service_code', type: 'number', role: 'target', description: 'Historical code 10, 20, or 30. The code is a declared identity rather than a measurement; predicted labels keep the type of this column.' },
         ],
       }],
       relations: [],
@@ -166,22 +162,20 @@ class Shipment(rf.Model):
     weight_kg = rf.Number
     distance_km = rf.Number
     is_fragile = rf.Boolean
-    service_code = rf.Enum(*SERVICE_CODES, predict=True, topk=[3])`,
+    service_code = rf.Enum(*SERVICE_CODES, predict=True, top=3)`,
     inputs: { weight_kg: 2.4, distance_km: 680, is_fragile: true },
     answers: { service_code: 20 },
     output: {
-      predictions: {
-        service_code: prediction({
-          value: '20', probability: 0.71,
-          topk: [
-            { value: '20', probability: 0.71 },
-            { value: '30', probability: 0.18 },
-            { value: '10', probability: 0.11 },
-          ],
-        }),
-      },
+      service_code: prediction({
+        value: 20, probability: 0.71,
+        top: [
+          { value: 20, probability: 0.71 },
+          { value: 30, probability: 0.18 },
+          { value: 10, probability: 0.11 },
+        ],
+      }),
     },
-    outputNote: 'The declared integer labels are written as strings in decoded results. All three allowed codes appear because topk=[3] covers the whole declaration.',
+    outputNote: 'The declared labels are integers, and so are the predicted ones. All three allowed codes appear because top=3 covers the whole declaration.',
     takeaway: 'The label tuple is reusable application configuration. Every non-null service_code must belong to it, and adding a declaration does not supply training examples.',
   },
 ];

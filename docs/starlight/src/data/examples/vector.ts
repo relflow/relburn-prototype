@@ -24,12 +24,12 @@ export const vectorExamples: TypeExample[] = [
 class SensorAssessment(rf.Model):
     """A machine assessment with a fixed-width sensor signature."""
 
-    signature = rf.Vector(n_dim=4)
+    signature = rf.Vector(size=4)
     operating_hours = rf.Number
     needs_inspection = rf.Boolean(predict=True)`,
     inputs: { signature: [0.12, -0.4, 0.8, 0.03], operating_hours: 2400 },
     answers: { needs_inspection: true },
-    output: { predictions: { needs_inspection: prediction({ probability: 0.87 }) } },
+    output: { needs_inspection: prediction({ probability: 0.87 }) },
     outputNote: 'The signature is input context. This schema predicts a Boolean probability, rather than writing another vector.',
     takeaway: 'The source defines what the four coordinate positions mean. Every signature must use that same width, order, and scale; Vector learns a projection without fitting a normalizer.',
   },
@@ -57,14 +57,14 @@ class SensorAssessment(rf.Model):
 class PositionForecast(rf.Model):
     """A tracked object with a future three-coordinate position."""
 
-    position_m = rf.Vector(n_dim=3)
-    velocity_m_per_s = rf.Vector(n_dim=3)
+    position_m = rf.Vector(size=3)
+    velocity_m_per_s = rf.Vector(size=3)
     seconds_ahead = rf.Number
-    next_position_m = rf.Vector(n_dim=3, predict=True, objective="l1")`,
+    next_position_m = rf.Vector(size=3, predict=True, objective="l1")`,
     inputs: { position_m: [10, 20, 5], velocity_m_per_s: [1, -0.5, 0], seconds_ahead: 2 },
     answers: { next_position_m: [12, 19, 5] },
-    output: { predictions: { next_position_m: prediction([11.8, 19.2, 5.1]) } },
-    outputNote: 'The target content is one fixed-width vector: x, y, and z in metres. It is not three state/probability results or a variable collection of positions.',
+    output: { next_position_m: prediction([11.8, 19.2, 5.1]) },
+    outputNote: 'The target’s value is one fixed-width vector: x, y, and z in metres. It is not three separate results or a variable collection of positions.',
     takeaway: 'A Vector target learns from known coordinate arrays. The l1 objective averages absolute coordinate errors in the supplied units; it does not impose physical motion constraints.',
   },
   {
@@ -100,8 +100,8 @@ class Product(rf.Branch):
 
     sku = rf.Category
     on_hand = rf.Number
-    last_3_days_units = rf.Vector(n_dim=3)
-    next_3_days_units = rf.Vector(n_dim=3, predict=True)
+    last_3_days_units = rf.Vector(size=3)
+    next_3_days_units = rf.Vector(size=3, predict=True)
     runs_out = rf.Boolean(predict=True)
 
 
@@ -124,12 +124,10 @@ class StockForecast(rf.Model):
       ],
     },
     output: {
-      predictions: {
-        products: [
-          { next_3_days_units: prediction([8.6, 9.2, 8.1]), runs_out: prediction({ probability: 0.81 }) },
-          { next_3_days_units: prediction([4.2, 4.4, 4.7]), runs_out: prediction({ probability: 0.06 }) },
-        ],
-      },
+      products: [
+        { next_3_days_units: prediction([8.6, 9.2, 8.1]), runs_out: prediction({ probability: 0.81 }) },
+        { next_3_days_units: prediction([4.2, 4.4, 4.7]), runs_out: prediction({ probability: 0.06 }) },
+      ],
     },
     outputNote: 'Each supplied product gets a three-coordinate sales vector and a separate Boolean probability. Future coordinates mean the next day, second day, and third day, in that order.',
     takeaway: 'The product collection can vary in length, but every sales vector stays three coordinates wide. The numeric and Boolean objectives learn together without imposing agreement between their answers.',

@@ -32,21 +32,19 @@ class Customer(rf.Model):
     region = rf.Category
     preferred_channel = rf.Category
     account_age_days = rf.Number
-    next_category = rf.Category(predict=True, topk=[3])`,
+    next_category = rf.Category(predict=True, top=3)`,
     inputs: { region: 'north', preferred_channel: 'app', account_age_days: 240 },
     answers: { next_category: 'home' },
     output: {
-      predictions: {
-        next_category: prediction({
-          value: 'home',
-          probability: 0.62,
-          topk: [
-            { value: 'home', probability: 0.62 },
-            { value: 'books', probability: 0.25 },
-            { value: 'sports', probability: 0.13 },
-          ],
-        }),
-      },
+      next_category: prediction({
+        value: 'home',
+        probability: 0.62,
+        top: [
+          { value: 'home', probability: 0.62 },
+          { value: 'books', probability: 0.25 },
+          { value: 'sports', probability: 0.13 },
+        ],
+      }),
     },
     outputNote: 'This illustration assumes exactly three learned target labels, so its complete top-k distribution sums to one. The selected value repeats the highest-probability candidate.',
     takeaway: 'The schema does not list the shopping labels. Training discovers them; new prediction requests provide customer context without next_category.',
@@ -88,7 +86,7 @@ class Ticket(rf.Branch):
 
     topic = rf.Category
     hours_open = rf.Number
-    destination = rf.Category(predict=True, topk=[3])
+    destination = rf.Category(predict=True, top=3)
 
 
 class SupportBatch(rf.Model):
@@ -105,30 +103,28 @@ class SupportBatch(rf.Model):
     },
     answers: { tickets: [{ destination: 'billing' }, { destination: 'account' }] },
     output: {
-      predictions: {
-        tickets: [
-          {
-            destination: prediction({
-              value: 'billing', probability: 0.86,
-              topk: [
-                { value: 'billing', probability: 0.86 },
-                { value: 'account', probability: 0.09 },
-                { value: 'technical', probability: 0.05 },
-              ],
-            }),
-          },
-          {
-            destination: prediction({
-              value: 'account', probability: 0.91,
-              topk: [
-                { value: 'account', probability: 0.91 },
-                { value: 'technical', probability: 0.06 },
-                { value: 'billing', probability: 0.03 },
-              ],
-            }),
-          },
-        ],
-      },
+      tickets: [
+        {
+          destination: prediction({
+            value: 'billing', probability: 0.86,
+            top: [
+              { value: 'billing', probability: 0.86 },
+              { value: 'account', probability: 0.09 },
+              { value: 'technical', probability: 0.05 },
+            ],
+          }),
+        },
+        {
+          destination: prediction({
+            value: 'account', probability: 0.91,
+            top: [
+              { value: 'account', probability: 0.91 },
+              { value: 'technical', probability: 0.06 },
+              { value: 'billing', probability: 0.03 },
+            ],
+          }),
+        },
+      ],
     },
     outputNote: 'Each ticket retains its own rich classification result, in input order. This example assumes a learned vocabulary containing exactly the three displayed queues.',
     takeaway: 'Shared account context and per-ticket facts contribute to predictions at the ticket level. Choose Enum when these queues should instead be a fixed schema contract.',
@@ -149,7 +145,7 @@ class SupportBatch(rf.Model):
           { name: 'machine_family', type: 'string', description: 'Equipment family, such as pump, known at assessment.' },
           { name: 'vibration_mm_s', type: 'number', description: 'Measured vibration in millimeters per second.' },
           { name: 'temperature_c', type: 'number', description: 'Measured temperature in degrees Celsius.' },
-          { name: 'fault_code', type: 'number', role: 'target', description: 'Historical integer diagnostic code. Category treats it as an identity rather than a quantity; decoded labels are written as strings.' },
+          { name: 'fault_code', type: 'number', role: 'target', description: 'Historical integer diagnostic code. Category treats it as an identity rather than a quantity; predicted labels keep the type of this column.' },
         ],
       }],
       relations: [],
@@ -163,23 +159,21 @@ class Machine(rf.Model):
     machine_family = rf.Category
     vibration_mm_s = rf.Number
     temperature_c = rf.Number
-    fault_code = rf.Category(predict=True, topk=[3])`,
+    fault_code = rf.Category(predict=True, top=3)`,
     inputs: { machine_family: 'pump', vibration_mm_s: 7.2, temperature_c: 84 },
     answers: { fault_code: 17 },
     output: {
-      predictions: {
-        fault_code: prediction({
-          value: '17',
-          probability: 0.74,
-          topk: [
-            { value: '17', probability: 0.74 },
-            { value: '42', probability: 0.19 },
-            { value: '93', probability: 0.07 },
-          ],
-        }),
-      },
+      fault_code: prediction({
+        value: 17,
+        probability: 0.74,
+        top: [
+          { value: 17, probability: 0.74 },
+          { value: 42, probability: 0.19 },
+          { value: 93, probability: 0.07 },
+        ],
+      }),
     },
-    outputNote: 'Training labels here are integers, but decoded labels are written as strings. The illustration assumes exactly three learned fault codes.',
+    outputNote: 'Training labels here are integers, and so are the predicted ones. The illustration assumes exactly three learned fault codes.',
     takeaway: 'Category treats 17, 42, and 93 as different names rather than ordered measurements. Use Number for quantities whose magnitude matters.',
   },
 ];

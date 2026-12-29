@@ -1,9 +1,163 @@
 ---
 title: Data modules
 description: Connect observations, splits, preprocessing, and batches to the model schema.
+tableOfContents:
+  maxHeadingLevel: 2
 ---
 
 import ConceptPage from '../../../components/ConceptPage.astro';
+import DataViews from '../../../components/DataViews.astro';
 import { dataModules } from '../../../data/advanced/data-modules';
+import { repeatPurchaseSchema } from '../../../data/schema-examples';
+import { repeatPurchase } from '../../../data/observations';
 
 <ConceptPage concept={dataModules} />
+
+## Choose the module you need
+
+Every model method takes a path, a frame, an Arrow object, or a function directly,
+and reads it by its type. Wrap it in `rf.Data` to say how much of it to read, or
+name one of the modules of `rf.Data` for what the data itself cannot say.
+
+| Your source or requirement | Start with | What you own |
+| --- | --- | --- |
+| Files, a folder, or a glob on this machine | The path, or `rf.Data.local(...)` | Prepared observations and split selection. |
+| Files in an object store | The URL, or `rf.Data.remote(...)` | The same, and credentials in the environment. |
+| A Polars frame, or a query over larger data | The frame, or `rf.Data.polars(...)` | A query that gives the same columns on every pass. |
+| An Arrow table or dataset, a pandas frame, or a list of mappings | The object, or `rf.Data.arrow(...)` | A stable schema. |
+| A DuckDB query | `rf.Data.duckdb(sql)` | An `ORDER BY`, where order matters. |
+| A function yielding mappings or Arrow batches | The function, or `rf.Data.generator(...)` | A callable that creates a new iterator. |
+
+Parquet is read a row group at a time, and only in the columns the schema needs.
+CSV, JSON Lines, Arrow IPC, and ORC files are read a file at a time. Files that need
+settings are a Polars scan, such as `pl.scan_csv("orders.csv", separator=";")`.
+
+## Keep one decision in each source record
+
+For repeat purchases, the decision is whether a customer buys again within
+30 days. Each source record contains that customer's known orders at one
+cutoff. Training and validation records also contain the completed outcome;
+prediction records omit it.
+
+<DataViews id="custom-module-purchase-data" dataset={repeatPurchase} schema={repeatPurchaseSchema} />
+
+## Make records with a function
+
+A function suits a source that relflow does not read itself. This example reads
+application-prepared JSON Lines files that are compressed. Each nonempty line is
+one complete mapping with the nested fields shown above. Opening the file inside
+the function makes every pass start with a fresh reader, including validation passes.
+
+```python
+import gzip
+import json
+from collections.abc import Iterator, Mapping
+
+import polars as pl
+import pyarrow as pa
+import relflow as rf
+
+
+class Order(rf.Branch):
+    """One order known at the customer's prediction cutoff."""
+
+    amount = rf.Number
+    category = rf.Category
+    days_ago = rf.Number
+
+
+class Customer(rf.Model):
+    """A customer history and its future-purchase target."""
+
+    days_since_signup = rf.Number
+    orders = Order(length=32, overflow="tail")
+    returns_in_30d = rf.Boolean(predict=True)
+
+
+training_schema: pa.Schema = pa.schema([
+    ("customer_id", pa.string()),
+    ("days_since_signup", pa.float64()),
+    ("orders", pa.list_(pa.struct([
+        ("amount", pa.float64()),
+        ("category", pa.string()),
+        ("days_ago", pa.float64()),
+    ]))),
+    ("returns_in_30d", pa.bool_()),
+])
+request_schema: pa.Schema = training_schema.remove(
+    training_schema.get_field_index("returns_in_30d")
+)
+
+
+def records(path: str) -> Iterator[Mapping[str, object]]:
+    """Read complete observation mappings, afresh on every call."""
+    with gzip.open(path, "rt", encoding="utf-8") as stream:
+        for line in stream:
+            if line.strip():
+                yield json.loads(line)
+
+
+train = rf.Data.generator(lambda: records("data/train.jsonl.gz"), schema=training_schema)
+valid = rf.Data.generator(lambda: records("data/validation.jsonl.gz"), schema=training_schema)
+requests = rf.Data.generator(lambda: records("data/requests.jsonl.gz"), schema=request_schema)
+
+model = Customer(preset="small")
+model.fit(train, validate=valid, batch_size=128, learning_rate=1e-3, epochs=8)
+predictions: pl.DataFrame = model.predict(requests, retain=["customer_id"])
+```
+
+The function yields mappings, not batches of mappings. The Arrow schema fixes the
+physical types, including empty order lists, before the model schema chooses
+their learned representations. Without one, the columns are those of the first
+records. The prediction split intentionally has a different source schema because
+it omits the answer. `customer_id` is retained for matching results and is
+outside the model's input schema.
+
+## Separate chunks, shuffle, and model batches
+
+| Setting | Meaning |
+| --- | --- |
+| `rf.Data(..., chunk=4096)` | Read at most 4,096 rows from the source at a time. |
+| `rf.Data(..., readers=16)` | Read up to 16 files or row groups at once. |
+| `fit(shuffle=8192)` | Shuffle each training row among 8,192. |
+| `fit(batch_size=128)` | Put up to 128 outer observations in a model batch per device. |
+| `Order(length=32, overflow="tail")` | Keep the latest 32 orders inside each already ordered customer observation. |
+
+A chunk is not a model batch. Shuffling mixes observations; it does not shuffle
+orders between customers. A branch cap bounds the retained history, but the
+source must separately bound any larger candidate history it reads.
+
+`rf.Data(..., sample=...)` says how much of a source a pass reads: a share of its
+rows as a float, or a number of them as an integer. Training then reads as much
+in every epoch, and measures as much before the first. `sample=100_000` bounds the
+epochs of a source that has no end.
+
+## Return a fresh Arrow stream from a connector
+
+If a connector already emits Arrow, avoid converting it to Python rows. Pass a
+function that yields record batches. This example reads an Arrow IPC stream and
+scopes both file and reader to one pass:
+
+```python
+from collections.abc import Iterator
+
+import pyarrow as pa
+
+
+def training_batches() -> Iterator[pa.RecordBatch]:
+    with pa.OSFile("exports/train.arrow", "rb") as stream:
+        with pa.ipc.open_stream(stream) as reader:
+            yield from reader
+
+
+model.fit(training_batches, validate="exports/validation.parquet")
+```
+
+Pass the callable itself. An iterator can be read only once, and training reads
+its data in every epoch, so relflow refuses one. Keep the schema stable across
+batches and passes: missing fields and changing list element types are schema
+drift, not automatic schema mutation.
+
+Continue with [data flow](/concepts/data-flow/) for processors,
+[profiles](/advanced/profiles/) for what relflow measures of a source, or the
+[API map](/api-map/?section=data) for every option of `rf.Data`.

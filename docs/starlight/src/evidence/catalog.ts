@@ -4,7 +4,6 @@ import { parse } from 'smol-toml';
 /** Shared vocabulary only; each experiment owns its tag assignments. */
 export const leafTypes = [
   'Number',
-  'Quantile',
   'Vector',
   'Coordinates',
   'Ordinal',
@@ -17,9 +16,6 @@ export const leafTypes = [
   'Period',
   'Duration',
   'Text',
-  'Image',
-  'Audio',
-  'Video',
   'Index',
 ] as const;
 export type LeafType = (typeof leafTypes)[number];

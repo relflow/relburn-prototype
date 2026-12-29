@@ -18,7 +18,7 @@ export interface Explanation {
   requirement: string;
 }
 
-/** Public prediction addresses retain every repeated ancestor and the rich leaf readout. */
+/** Where a prediction row holds the answer, with every repeated ancestor. */
 export function outputAddress(node: ModelNode, nodes: ModelNode[]): string {
   const branches = new Set(
     flatten(nodes)
@@ -37,7 +37,7 @@ export function outputAddress(node: ModelNode, nodes: ModelNode[]): string {
       return `${part}[${ordinal}]`;
     })
     .join('.');
-  return `predictions.${address}.content${node.type === 'Boolean' ? '.probability' : ''}`;
+  return `${address}.${node.type === 'Boolean' ? 'probability' : 'value'}`;
 }
 
 /** A construction explanation, not an executed network graph or a measured prediction. */
@@ -62,7 +62,7 @@ export function explain(
       learning:
         'Each target contributes its own objective. Fitting learns from labeled observations through shared context.',
       output: 'After fitting, each requested target is decoded at its declared record level.',
-      address: 'predictions',
+      address: '',
       reference: '/api-map/?section=schema',
       requirement: '',
     };
@@ -115,8 +115,8 @@ export function explain(
       : 'This input has no reconstruction objective in this example. Target objectives teach the model how to use its representation.',
     output: node.target
       ? node.type === 'Boolean'
-        ? 'A probability of True, with the rich leaf’s state and inferred fields retained.'
-        : 'A scalar in the source units, with the rich leaf’s state and inferred fields retained.'
+        ? 'A probability of True, with the likelier answer beside it.'
+        : 'A scalar in the source units.'
       : 'Used as input context. This declaration does not request a prediction for this field.',
     address: node.target ? outputAddress(node, stage.nodes) : '',
     reference: `/data-types/${node.type.toLowerCase()}/`,

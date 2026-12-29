@@ -69,42 +69,19 @@ factory(preset="small")`);
   assert.deepEqual(notes, []);
 });
 
-test('Text cache and writer format notes stay attached to their owning calls', async () => {
-  const notes = await annotations(`body = rf.Text(
-    cache=True, memory=64, resident=None,
-    tokenizer_batch_size=4096, store="text-cache",
-)
-writer = rf.Writer("predictions", format="ipc")`);
-  assert.match(notes.find((note) => note.value === 'cache=True').text, /bounded RAM/);
-  assert.match(notes.find((note) => note.value === 'memory=64').text, /shared store owner/);
-  assert.match(notes.find((note) => note.value === 'resident=None').text, /512 MiB/);
-  assert.match(
-    notes.find((note) => note.value === 'tokenizer_batch_size=4096').text,
-    /tokenization/,
-  );
-  assert.match(notes.find((note) => note.value === 'format="ipc"').text, /rank-N\.arrow/);
-  assert.deepEqual(
-    await annotations(
-      'other(cache=True, memory=64, resident=None, store="elsewhere", tokenizer_batch_size=4096, format="ipc")',
-    ),
-    [],
-  );
-  const mediaNotes = await annotations(
-    'recording = rf.Audio(base="s3://calls/", immutable=True, max_windows=6, store="audio-cache")',
-  );
-  assert.match(mediaNotes.find((note) => note.value === 'rf.Audio').text, /frozen audio encoder/);
-  assert.match(mediaNotes.find((note) => note.value.startsWith('base=')).text, /URI prefix/);
-  assert.match(mediaNotes.find((note) => note.value === 'immutable=True').text, /zero source/);
-  assert.match(mediaNotes.find((note) => note.value === 'max_windows=6').text, /6 overlapping/);
-  assert.match(mediaNotes.find((note) => note.value.startsWith('store=')).text, /cache directory/);
-  const videoNotes = await annotations(
-    'footage = rf.Video(base="s3://clips/", immutable=True, max_windows=6, store="video-cache")',
-  );
-  assert.match(videoNotes.find((note) => note.value === 'rf.Video').text, /frozen video encoder/);
-  assert.match(videoNotes.find((note) => note.value.startsWith('base=')).text, /URI prefix/);
-  assert.match(videoNotes.find((note) => note.value === 'immutable=True').text, /zero source/);
-  assert.match(videoNotes.find((note) => note.value === 'max_windows=6').text, /6 overlapping/);
-  assert.match(videoNotes.find((note) => note.value.startsWith('store=')).text, /cache directory/);
+test('type options stay attached to their owning calls', async () => {
+  const notes = await annotations(`store = rf.Group(8)
+photo = rf.Vector(size=512)
+refund = rf.Number(predict=True, hurdle=(0, 1))
+plan = rf.Category(top=3)
+model.predict(data, into="answers.parquet", retain=["customer_id"])`);
+  assert.match(notes.find((note) => note.value === '8').text, /8 shared identity/);
+  assert.match(notes.find((note) => note.value === 'size=512').text, /exactly 512/);
+  assert.match(notes.find((note) => note.value === 'hurdle=(0, 1)').text, /clear it/);
+  assert.match(notes.find((note) => note.value === 'top=3').text, /likeliest labels/);
+  assert.match(notes.find((note) => note.value === 'into="answers.parquet"').text, /\.arrow/);
+  assert.ok(notes.some((note) => note.value === 'retain=["customer_id"]'));
+  assert.deepEqual(await annotations('other(size=512)'), []);
 });
 
 test('schema visibility and reconstruction options have distinct notes', async () => {
@@ -125,7 +102,7 @@ label = rf.Boolean(predict=True)`);
 
 test('Duration delta notes stay attached to Duration calls', async () => {
   const notes = await annotations(
-    'gap = rf.Duration(query="booked_at", delta=True, granularity="hours")',
+    'gap = rf.Duration(source="booked_at", delta=True, granularity="hours")',
   );
   assert.match(notes.find((note) => note.value === 'delta=True').text, /preceding timestamp/);
   assert.deepEqual(await annotations('frame.with_columns(other(delta=True))'), []);
@@ -138,16 +115,25 @@ test('known model classes, loaded instances, and typed instances retain workflow
 customer = Customer(preset="small")
 customer.fit(data)
 customer.save(path)
-loaded = rf.Model.load(path)
+loaded = rf.load(path)
 loaded.predict(data)
 def continue_training(network: rf.Model):
     network.fit(data, preset="medium")`);
   assert.deepEqual(
     notes.filter((note) => note.title === 'Model workflow').map((note) => note.value),
-    ['.fit', '.save', '.load', '.predict', '.fit'],
+    ['.fit', '.save', '.predict', '.fit'],
   );
+  assert.ok(notes.some((note) => note.value === 'rf.load' && note.title === 'Load a saved model'));
   assert.ok(
     notes.some((note) => note.value === 'preset="medium"' && note.title === 'Training defaults'),
+  );
+});
+
+test('learned state is explained where a profile is read', async () => {
+  const notes = await annotations('plans = model.profiled.learned("/plan")["labels"]');
+  assert.deepEqual(
+    notes.map((note) => note.title),
+    ['Learned field state'],
   );
 });
 
@@ -167,12 +153,12 @@ target = rf.Boolean(predict=True)  # rf.Number and model.save(path)`;
   );
 });
 
-test('query string captures and indented schema fields retain linked-field annotations', async () => {
+test('source string captures and indented schema fields retain linked-field annotations', async () => {
   const notes = await annotations(
     `class Delivery(rf.Model):
     """amount = rf.Number(predict=True)"""
     amount = rf.Number
-    elapsed = rf.Duration(query=("opened_at", "resolved_at"))`,
+    elapsed = rf.Duration(source=("opened_at", "resolved_at"))`,
     'python',
     'contract="schema"',
   );
@@ -181,7 +167,7 @@ test('query string captures and indented schema fields retain linked-field annot
     ['amount', 'elapsed'],
   );
   assert.deepEqual(
-    notes.filter((note) => note.title === 'Queried source field').map((note) => note.field),
+    notes.filter((note) => note.title === 'Source field').map((note) => note.field),
     ['opened_at', 'resolved_at'],
   );
 });

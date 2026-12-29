@@ -16,7 +16,7 @@ consistent meaning and order.
 
 ## Input values
 
-`n_dim` is required and must be positive. Every valued vector has that width;
+`size` is required and must be positive. Every valued vector has that width;
 the meaning of coordinate positions should remain consistent across records.
 
 Values are stored as float32. Vector does not fit a normalizer, so prepare
@@ -32,9 +32,7 @@ normalizer. A learned linear projection and GELU map the full coordinate
 vector into model space, where it is combined with the field’s state
 embedding.
 
-Training jitter adds up to `jitter` to each eligible finite input coordinate in
-its supplied units while preserving the original reconstruction target. Coordinate
-order and scale remain part of the data contract.
+Coordinate order and scale remain part of the data contract.
 
 ## How is this leaf trained?
 
@@ -43,31 +41,29 @@ or mean absolute coordinate error with `objective="l1"`.
 
 The loss averages across coordinates without learning a coordinate
 normalizer. Coordinate scales therefore affect their contribution to the
-objective. The decoder reconstructs exactly `n_dim` coordinates.
+objective. The decoder predicts exactly `size` coordinates.
 
 ### Predictions
 
 A Vector can be an input or a supervised target. With `predict=True`, supply known
 target vectors during training and omit them from prediction requests. Its
-rich result contains `state`, a `content` array of exactly `n_dim` coordinates,
-and `inferred`. For a field named `next_position_m`, `predictions.next_position_m.content`
-contains x, y, and z in metres. It is one vector result with one state
-distribution, rather than a separate rich result for each coordinate.
+result contains `value`, an array of exactly `size` coordinates, and `present`,
+the probability that there is a vector at all. For a field named
+`next_position_m`, `next_position_m.value` contains x, y, and z in metres. It is
+one result, rather than a separate one for each coordinate.
 
 A vector target inside a branch gets one fixed-width array per retained
 record. A variable list of products can carry a three-coordinate sales vector and a
 separate Boolean target per product. These fields
 retain their own output contracts. See [Runtime](/concepts/runtime/).
 
-The writer fills coordinates with zeros when the most likely predicted state
-is not `valued`. Read the surrounding state probabilities when interpreting
-those coordinates; zeros alone do not identify missingness.
+`value` is the model’s estimate even where a vector is unlikely. Read it together
+with `present`.
 
-Direct prediction returns a Polars DataFrame; vector coordinates remain
-fixed-width arrays inside its nested results. The Arrow writer uses fixed-size
-lists for those coordinates. PyArrow Parquet cannot round-trip fixed-size lists
-below null containers; use Arrow IPC when writing sparse vector results.
-relflow's writer rejects affected Parquet batches before writing them.
+Prediction returns a Polars DataFrame; vector coordinates remain fixed-width
+arrays inside its nested results. Parquet cannot hold such arrays below missing
+records, so write the predictions of a vector inside a branch to Arrow IPC, with
+a name that ends in `.arrow`.
 
 <ValueTree
   id="vector-predictions"
@@ -81,21 +77,16 @@ relflow's writer rejects affected Parquet batches before writing them.
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `n_dim` | Required | Set the positive, fixed number of coordinates. |
+| `size` | Required | Set the positive, fixed number of coordinates. |
 | `objective` | `"l2"` | Use mean squared error (`"l2"`) or mean absolute error (`"l1"`) across coordinates. |
-| `jitter` | `0.0` | Add up to this much training-only noise in the supplied coordinate units while preserving target vectors. |
 
 Neither objective normalizes the coordinates or changes their units.
-
-### Request methods
-
-This type has no type-specific request methods.
 
 ## Errors raised
 
 | When | Failure | What to check |
 | --- | --- | --- |
-| A missing or nonpositive `n_dim` | Configuration validation rejects the width. | Declare the positive fixed width of every valued vector. |
+| A missing or nonpositive `size` | `TypeError` or `ValueError` rejects the width. | Declare the positive fixed width of every valued vector. |
 | A non-list value or a vector with the wrong length | `ValueError` identifies the expected list or width. | Validate all source vector lengths before fitting or prediction. |
 | Null or nonnumeric vector elements | `ValueError` rejects incomplete or nonnumeric coordinates. | Use a whole-vector null for missing content; supply non-null numeric coordinates otherwise. |
 
@@ -107,33 +98,22 @@ These limits follow the input, output, and storage contracts.
   null coordinates raise errors. A NaN or infinite coordinate makes the whole
   vector `other`. Validate width and finiteness; use a branch for collections
   whose length varies.
-  [Vector input validation](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/vector.py#L126-L152)
 - **Expecting automatic coordinate normalization.** Vector uses supplied scales
   and averages coordinate errors; large errors in one coordinate can dominate
   the objective. Prepare suitable scales, or use named Number fields when each
   measurement needs its own normalization.
-  [Vector representation and objectives](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/vector.py#L46-L68)
-- **Treating zero coordinates as proof of a real measurement.** The writer also
-  fills content with zeros when the most likely state is not `valued`. Read
-  the state probabilities alongside the coordinates.
-  [Non-valued output test](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/test_vector.py#L273-L273)
-- **Choosing Parquet for sparse vector results.** Fixed-size lists below null
-  containers cannot round-trip through PyArrow Parquet, so the writer rejects
-  those batches. Use Arrow IPC for that output.
-  [Sparse-output rejection test](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/inference/test_callback.py#L258-L274)
+- **Choosing Parquet for a vector inside a branch.** Fixed-width arrays below missing
+  records cannot be written to Parquet, and the write fails. Use Arrow IPC for that
+  output.
 
 ## Relevant evidence
 
 <LeafEvidence type="Vector" />
 
-The [Vector leaf type tests](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/test_vector.py)
-cover dimensionality, reconstruction objectives, numeric validity, and Arrow
-output. These are API checks rather than measured application-quality results.
-
 ### Related types
 
 - [Number](/data-types/number/) represents individually named numeric measurements with learned normalization.
-- [Text](/data-types/text/) encodes strings with a frozen text encoder.
+- [Text](/data-types/text/) reads strings, and learns their words from your data.
 - [Context branches](/concepts/branches/) explains collections of related records. Use a branch when the collection's length varies.
 
 </DataTypePage>

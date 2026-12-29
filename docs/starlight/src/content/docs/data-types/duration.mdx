@@ -17,7 +17,7 @@ representations, normalization, and objectives.
 
 ## Input values
 
-Supply timestamp sources through `query=("start_path", "end_path")`, in that
+Supply timestamp sources through `source=("start_path", "end_path")`, in that
 order. The paths are relative to the record containing the field. The source
 record contains the endpoint values; it does not need a member with the
 derived Duration field's name. For instance, `created_at` and `reviewed_at`
@@ -28,11 +28,10 @@ an end before its start produces a negative duration. Zero is a valued duration.
 If your source already contains a numeric elapsed value, use
 [Number](/data-types/number/) instead.
 
-You can pair one queried timestamp with exactly one configured `start` or
-`end` timestamp. Endpoint options are timestamp literals; query strings are
-source paths. With one configured endpoint and no query, the field reads its
-same-named source member. Two configured endpoints without queries produce
-a constant duration. Every cutoff is explicit; Duration never reads the wall
+You can pair one source timestamp with exactly one configured `start` or
+`end` timestamp. Endpoint options are timestamp literals; `source` strings are
+paths. With one configured endpoint and no `source`, the field reads its
+same-named source member. Every cutoff is explicit; Duration never reads the wall
 clock.
 
 Inside a branch, `../` begins a path to an ancestor source. A shipment's
@@ -50,7 +49,7 @@ in the same collection:
 class Transaction(rf.Branch):
     """One card transaction; each account lists them oldest first."""
 
-    since_previous = rf.Duration(query="booked_at", delta=True, granularity="hours")
+    since_previous = rf.Duration(source="booked_at", delta=True, granularity="hours")
     amount = rf.Number
 
 
@@ -64,23 +63,22 @@ Records keep their source order; `delta=True` never sorts or infers chronology, 
 out-of-order timestamps produce negative gaps. The earlier record is found
 before `length` and `overflow` cropping: with `overflow="tail"`, the oldest
 retained transaction still measures from its predecessor in the source, and
-random training windows keep every record's gap. A branch `query` slice such
+random training windows keep every record's gap. A branch `source` slice such
 as `"trxns[-32:]"` instead selects the candidate records, so the first record
 of the slice has no predecessor. A record without a predecessor has a null
 duration, preserving its position alongside the other branch fields. Lookups
 never reach another parent record, observation, or batch. A null timestamp on
 either record produces a null gap, and a null item still occupies its position.
 
-Endpoints accept dates, timestamps, and strings. A date represents naive
+Endpoints accept dates, timestamps, and ISO 8601 strings. A date represents naive
 midnight. Aware timestamps represent absolute instants, so an offset change
 across daylight saving affects elapsed time correctly. Two naive endpoints
 use their naive timeline; mixing aware and naive endpoints raises an error.
-Use `pattern` for custom string formats. Named-zone `%Z` formats are
-unsupported; use `%z` numeric offsets or typed aware timestamps.
+Parse other string formats in your data preparation.
 
 A null endpoint produces a null Duration when both source positions exist.
 Structural absence, such as an absent containing record, stays absent. Invalid
-timestamps and unsafe range or resolution conversions raise errors. Days are
+timestamps raise errors. Days are
 exactly 86,400 seconds and weeks are seven such days; months and years are not
 supported units.
 
@@ -93,11 +91,9 @@ record of the collection.
 This derivation runs before the derived field is masked; endpoints are
 not separate model inputs unless the schema also declares them.
 
-The resulting scalar follows Number’s two-channel pipeline: online
-standardization of the original and signed-log values, Fourier features,
-and a learned projection with state. Null endpoints and structural absence
-retain their distinct states. Training jitter moves the derived scalar by
-rank, as for Number, not the source timestamps.
+The resulting scalar follows Number’s two-channel pipeline: standardization of
+the original and signed-log values, Fourier features, and a learned projection
+with state. Null endpoints and structural absence retain their distinct states.
 
 ## How is this leaf trained?
 
@@ -106,8 +102,7 @@ The default `"mae"` combines standardized signed-log error and a scaled
 source-unit absolute-error term; `"mse"` and `"huber"` use the original
 elapsed-value space.
 
-Only finite, valued reconstruction targets contribute numeric content
-loss. Predictions and numeric error metrics use the configured
+Only finite, valued targets contribute numeric content loss. Predictions and numeric error metrics use the configured
 granularity, such as hours or days.
 
 ### Predictions
@@ -118,8 +113,8 @@ from the model's inputs. Endpoint source fields are not embedded independently
 unless you declare them as additional model inputs.
 
 For a repair-duration target, supply both endpoints in training answers. New
-requests omit them; `predictions.resolution_hours.content` returns the estimated number
-of hours, alongside `state` and `inferred`. It returns neither a datetime nor
+requests omit them; `resolution_hours.value` returns the estimated number
+of hours, alongside `present`. It returns neither a datetime nor
 the two original endpoints. Input Duration fields provide context and do not
 appear as decoded targets.
 
@@ -140,78 +135,51 @@ including its numeric precision behavior; see
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `query` | `None` | Select an ordered `(start_path, end_path)`, or one source path with exactly one fixed endpoint or `delta=True`. |
-| `start` | `None` | Configure a fixed start as a date, datetime, or timestamp string. |
-| `end` | `None` | Configure a fixed end as a date, datetime, or timestamp string. |
+| `source` | `None` | Select an ordered `(start_path, end_path)`, or one source path with exactly one fixed endpoint or `delta=True`. |
+| `start` | `None` | Configure a fixed start as a date, datetime, or ISO 8601 string. |
+| `end` | `None` | Configure a fixed end as a date, datetime, or ISO 8601 string. |
 | `delta` | `False` | Measure from the preceding record's timestamp in the same branch collection. |
 | `granularity` | `"days"` | Choose `"seconds"`, `"minutes"`, `"hours"`, `"days"`, or `"weeks"` for elapsed values and predictions. |
-| `pattern` | `None` | Parse string endpoints using the specified timestamp format. |
 | `predict` | `False` | Set `predict=True` to hide the derived value and learn it as a supervised target. |
-| `objective` | `"mae"` | Choose Number's `"mae"`, `"mse"`, or `"huber"` numeric reconstruction objective. |
-| `alpha` | `None` | Use cumulative normalization statistics, or a rate between 0 and 1 for exponential training updates. |
-| `jitter` | `0.0` | Move each training duration by up to this many standard-normal units of rank while preserving pristine targets. |
-| `n_bands` | `8` | Set the lower base-two Fourier exponent to `-n_bands`; must be positive. |
-| `offset` | `4` | Set the upper base-two Fourier exponent; must be positive. |
+| `objective` | `"mae"` | Choose Number's `"mae"`, `"mse"`, or `"huber"` numeric objective. |
 
-Choose a valid endpoint combination: two query paths without constants, one
-source with exactly one constant, one source with `delta=True` inside a
-branch, or two constants without queries. The
-numeric options operate on the derived duration and follow
-[Number's semantics](/data-types/number/#leaf-specific-parameters).
+Choose a valid endpoint combination: two source paths without constants, one
+source with exactly one constant, or one source with `delta=True` inside a
+branch.
 
-### Request methods
+### Inspect what it learned
 
-Duration inherits Number's normalization inspection method.
-
-| Method | Returns | Purpose |
-| --- | --- | --- |
-| `normalization(model, address)` | Dictionary snapshot | Inspect the derived field's numeric training statistics. |
-
-For a trained model with a Duration field at `/account_age_days`:
+A trained model’s profile holds the statistics of the derived durations. For a
+Duration field at `/account_age_days`:
 
 ```python
-statistics: dict[str, float | int | None] = rf.Duration.normalization(
-    model, "/account_age_days"
-)
+statistics = model.profiled.learned("/account_age_days")
+statistics["raw"]["mean"], statistics["raw"]["std"]
 ```
 
-The dictionary contains `mean`, `variance`, `std`, `count`, and `alpha`, using
-the derived durations rather than the timestamp epochs. With `granularity="days"`,
-the mean and standardizing scale are in days and variance is in squared days.
-Cumulative statistics report an observation count; exponential statistics
-report `count=None` and their configured `alpha`. The returned snapshot does
-not change the model.
+They describe the derived durations rather than the timestamps: with
+`granularity="days"`, the mean and standard deviation are in days.
 
 ## Errors raised
 
 | When | Failure | What to check |
 | --- | --- | --- |
-| An unsupported endpoint/query combination | `ValueError` rejects an ambiguous or incomplete derivation. | Use two source paths, one source with one fixed endpoint, or two fixed endpoints. |
+| An unsupported combination of `source`, `start`, and `end` | `ValueError` rejects an ambiguous or incomplete derivation. | Use two source paths, or one source with one fixed endpoint. |
 | Mixed aware/naive endpoints, invalid timestamps, or unsafe range conversion | `ValueError` reports that elapsed time cannot be derived. | Use compatible time semantics, a supported format, and representable endpoints. |
-| Months, years, or another unsupported granularity | Configuration validation rejects the unit. | Choose seconds, minutes, hours, days, or weeks. |
-| `delta=True` combined with a query pair or fixed endpoint | Configuration validation rejects the option. | Use one timestamp query without fixed endpoints. |
-| `delta=True` on a root field or an ancestor source | `ValueError` when the model binds its schema. | Declare the field inside a branch with a local query. |
+| Months, years, or another unsupported granularity | `ValueError` names the units there are. | Choose seconds, minutes, hours, days, or weeks. |
+| `delta=True` combined with a source pair or fixed endpoint | `ValueError` rejects the option. | Use one timestamp source without fixed endpoints. |
+| `delta=True` on a root field | `ValueError` when the model is built. | Declare the field inside a branch. |
 
 ### Footguns
 
-- **Relying on an implicit “now.”** Duration never reads the wall clock, and using today's cutoff for historical records changes their elapsed values. Supply each observation's decision-time cutoff explicitly and check the `(start, end)` order; the [endpoint contract](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/duration.py#L31) defines `end - start`.
-- **Leaking a target endpoint through another input.** `predict=True` hides the derived duration, not a separately declared field or query reading its future endpoint. Keep future outcome timestamps out of every context path, as well as omitting them from new requests. Duration [derives values before masking](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/leaves/duration.py#L207); the schema decides which other fields are inputs.
+- **Relying on an implicit “now.”** Duration never reads the wall clock, and using today's cutoff for historical records changes their elapsed values. Supply each observation's decision-time cutoff explicitly and check the `(start, end)` order.
+- **Leaking a target endpoint through another input.** `predict=True` hides the derived duration, not a separately declared field reading its future endpoint. Keep future outcome timestamps out of every context path, as well as omitting them from new requests. The schema decides which other fields are inputs.
 - **Assuming chronological order.** `delta=True` follows source order and does not sort records. If a timestamp is earlier than its predecessor, the duration is negative. Sort the source first when your task requires chronological order.
-- **Treating elapsed days as local calendar steps.** A day is exactly 86,400 seconds; daylight-saving transitions can make consecutive local midnights less or more than one elapsed day apart. Use consistently aware endpoints for absolute elapsed time, and Period for calendar cycles. Mixed aware and naive endpoints are rejected; inspect the [time-semantics checks](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/test_duration_time.py#L46) with representative offsets from your data.
+- **Treating elapsed days as local calendar steps.** A day is exactly 86,400 seconds; daylight-saving transitions can make consecutive local midnights less or more than one elapsed day apart. Use consistently aware endpoints for absolute elapsed time, and Period for calendar cycles. Mixed aware and naive endpoints are rejected.
 
 ## Relevant evidence
 
 <LeafEvidence type="Duration" />
-
-The upstream [Duration API tests](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/test_duration.py)
-cover endpoint derivation, masking, ancestor broadcasting, normalization,
-persistence, and numeric output. The
-[time-semantics tests](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/leaves/test_duration_time.py)
-cover offsets, precision, missingness, and rejected timestamp inputs.
-`tests/leaves/test_duration_delta.py` covers gaps between
-records with `delta=True`, and `tests/data/test_duration_delta_geometry.py` covers their
-collection boundaries, cropping, and nulls. These are API checks, separate
-from predictive-quality measurements.
 
 ### Related types
 

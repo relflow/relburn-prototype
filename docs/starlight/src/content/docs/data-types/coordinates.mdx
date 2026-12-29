@@ -21,11 +21,11 @@ source fields in that order:
 ```python
 class Stop(rf.Model):
     current = rf.Coordinates
-    destination = rf.Coordinates(query=("destination_lat", "destination_lon"), predict=True)
+    destination = rf.Coordinates(source=("destination_lat", "destination_lon"), predict=True)
 ```
 
 Latitude must be within `[-90, 90]` and longitude within `[-180, 180]`.
-The two query paths can refer to an ancestor with `../` or an absolute path.
+The two paths can refer to an ancestor with `../` or an absolute path.
 A whole pair or an individual coordinate may be null; either makes the
 position null. NaN and infinity make the position `other`.
 
@@ -33,13 +33,11 @@ position null. NaN and infinity make the position `other`.
 
 Coordinates uses the latitude and longitude to locate a point on a unit
 sphere. This representation makes the two sides of the date line adjacent
-and gives all longitudes the same position at a pole. The decoder tracks the
+and gives all longitudes the same position at a pole. The decoder starts from the
 center and spread of training targets in this representation, including across
-the date line. Training jitter, if configured, perturbs input degrees while
-preserving the original target.
+the date line.
 
-Source coordinates and the geographic readout use float64 on CPU and CUDA;
-MPS uses float32. The model's learned representations still use its configured
+Source coordinates and the geographic readout use float64. The model's learned representations still use its configured
 computation precision, so this does not guarantee sub-meter prediction accuracy.
 
 ## How is this leaf trained?
@@ -54,11 +52,11 @@ or elevation and is not a pedestrian route length.
 ### Predictions
 
 With `predict=True`, historical answers supply the target coordinates and
-prediction requests can omit them. The result's `content` contains a
-latitude and longitude in degrees, together with `state` and `inferred`.
-The writer fills content with zeros when the most likely state is not valued.
-For sparse results with null containers, use `rf.Writer(..., format="ipc")`;
-the default Parquet writer rejects the affected fixed-width lists.
+prediction requests can omit them. The result's `value` contains a
+latitude and longitude in degrees, together with `present`, the probability that
+there is a position at all. Write the predictions of a position inside a branch to
+Arrow IPC, with a name that ends in `.arrow`: Parquet cannot hold them below
+missing records.
 
 <ValueTree
   id="coordinates-predictions"
@@ -72,12 +70,7 @@ the default Parquet writer rejects the affected fixed-width lists.
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `query` | Same-named field | Select one pair or two scalar paths, in latitude/longitude order. |
-| `jitter` | `0.0` | Add up to this many degrees of training-only noise. |
-
-### Request methods
-
-This type has no type-specific request methods.
+| `source` | Same-named field | Select one pair or two scalar paths, in latitude/longitude order. |
 
 ## Errors raised
 
@@ -92,15 +85,12 @@ This type has no type-specific request methods.
   first. Check source column order in the [API reference](/api/rf-coordinates/).
 - **Reading distance as a road route.** The metric follows the shortest path
   on a sphere. Compare with a routing service when walkable distance matters.
-- **Ignoring the state probabilities.** Non-valued predictions have zero
-  content; inspect `state` before interpreting the coordinate pair.
+- **Ignoring `present`.** `value` is an estimate even where a position is unlikely;
+  read `present` before interpreting the coordinate pair.
 
 ## Relevant evidence
 
 <LeafEvidence type="Coordinates" />
-
-The local tests check distance calculations, input alignment, and model
-execution; they do not establish application accuracy.
 
 ### Related types
 

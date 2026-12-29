@@ -15,16 +15,17 @@ const entries = experimentsForType(evidenceEntries, Astro.props.type).map((entry
 
 <div class="leaf-evidence">
   <p class="publication">
-    <a href="/evidence/selected.json">Publication {selection.version}</a>
+    <a href="/evidence/selected.json">Recorded with relflow {selection.version}</a>
     <span> · revision <code>{selection.revision.slice(0, 7)}</code></span>
   </p>
   <table>
-    <caption class="sr-only">Learning checks for this leaf type in the selected publication</caption
+    <caption class="sr-only"
+      >Learning checks for this leaf type, and what the recorded run found</caption
     >
     <thead>
       <tr
         ><th scope="col">Proof ID</th><th scope="col">Hypothesis being tested</th><th scope="col"
-          >Status per release version</th
+          >Status in the recorded run</th
         ></tr
       >
     </thead>
@@ -55,8 +56,8 @@ const entries = experimentsForType(evidenceEntries, Astro.props.type).map((entry
     </tbody>
   </table>
   <p class="scope">
-    Statuses describe the selected publication’s recorded checks. A declaration without a selected
-    run is not a measured result.
+    Statuses describe the checks of the recorded run. A declaration without one is not a measured
+    result.
   </p>
 </div>
 

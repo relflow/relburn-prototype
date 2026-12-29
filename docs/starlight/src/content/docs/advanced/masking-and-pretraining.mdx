@@ -13,27 +13,24 @@ Use four schema options to declare what the model sees and learns.
 
 | Option | Applies to | Behavior |
 | --- | --- | --- |
-| `predict` | Leaf or child branch | Keep the answers out of the encoder on every split. Learn and score observed answers. At prediction, return an answer for each supplied position. A branch supervises all active descendant leaves. |
+| `predict` | Leaf | Keep the answers out of the encoder on every split. Learn and score observed answers. At prediction, return an answer for each supplied position. |
 | `hide` | Leaf or branch, including the root | Replace selected training inputs with a masked placeholder. Keep row positions. This option adds no objective and has no effect during validation, test, or prediction. |
 | `ablate` | Leaf or child branch | Drop the input and its targets during training. Draw once per record for a leaf or once per parent for a whole collection. |
 | `task` | Leaf or branch, including the root | Declare a learning task. `rf.reconstruct(...)` hides selected observations and uses their original values as answers. `rf.forecast(...)` and `rf.contrast(...)` apply to child branches. |
 
-`task: rf.Reconstruction | tuple[rf.Reconstruction, ...] | None` accepts one
-reconstruction rule or a tuple. An observation supplies an answer if any rule
-selects it.
+`task` accepts one rule or a tuple of them. An observation supplies an answer if
+any rule selects it.
 
 ```python
 import relflow as rf
 
-temperature_task: rf.Reconstruction = rf.reconstruct(rate=0.15)
-
 model = rf.Model(
     preset="small",
-    temperature=rf.Number(hide="sensor_offline", task=temperature_task),
+    temperature=rf.Number(hide="sensor_offline", task=rf.reconstruct(rate=0.15)),
     inspections=rf.Branch(
-        predict=True,
-        passed=rf.Boolean,
-        repair_cost=rf.Number(ablate=0.1),
+        length=32,
+        passed=rf.Boolean(predict=True),
+        repair_cost=rf.Number(predict=True, ablate=0.1),
     ),
 )
 ```
@@ -43,21 +40,19 @@ independently samples temperatures to reconstruct at a rate of 15%. Each
 inspection supplies two answers. Dropping a repair cost during training
 keeps that inspection’s pass/fail answer and its row. At prediction time,
 `inspections=[{}, {}]` requests both answers for two inspections in source order.
-The [paired calibration experiment](/evidence/P128/) tests whether a branch
-learns both answers when one leaf loses half its training observations.
+The [paired calibration experiment](/evidence/P128/) tests whether a target
+learns as well from half its answers.
 
 A `hide` float is a probability from zero inclusive to one exclusive. A
 string reads a Boolean selector from the source. A tuple combines selections:
 `hide=("sensor_offline", 0.05)` hides values marked offline plus a sample of
 the other values. An empty tuple or `0.0` disables input masking. A branch
-shares one decision across a selected row's descendants. Its `ignore` option
-accepts a direct child name or a tuple of names. An ignored child branch keeps
-its subtree available, subject to its own policies.
+shares one decision across a selected row's descendants.
 
 ```python
-# Keep the hour visible when a whole sensor reading is marked offline.
+# Hide a whole sensor reading when it is marked offline.
 sensor_readings = SensorReading(
-    length=168, overflow="tail", hide=("sensor_offline", 0.05), ignore="hour",
+    length=168, overflow="tail", hide=("sensor_offline", 0.05),
 )
 
 # Sometimes a subscriber has no usable support history.
@@ -75,15 +70,15 @@ the [model use cases](/concepts/models/#explore-a-use-case).
 The `sensor_offline` selector is a Boolean supplied on each sensor row.
 `ablate` takes a float from `0.0` to `1.0` inclusive. Use `1.0` to simulate
 an unavailable field or collection throughout training.
-The [history ablation experiment](/evidence/P130/) scores the same fitted model
-with a restored history, an empty history, and another record's history.
+The [history experiment](/evidence/P053/) scores the same fitted model
+with its history, and without it.
 
 With `task=rf.reconstruct()`, every observed value supplies a reconstruction
 answer and every selected position is requested at prediction time. A rate of
 `0.0` disables that rule. A rate of `1.0` selects every eligible position,
-including at prediction time, regardless of span. On a
-branch, every reached leaf needs a decoder and a loss. Exempt input-only
-children from reconstruction by naming them in `rf.reconstruct(ignore=...)`.
+including at prediction time, regardless of span. A task on a branch or on the
+model reaches every leaf beneath it that can be predicted. Exempt children from
+it by naming them in `rf.reconstruct(ignore=...)`.
 
 Sampled validation and test selections repeat for a fixed seed, split, and
 batch plan. At prediction, a fractional rate requests no answers. Use
@@ -118,14 +113,8 @@ class SensorReading(rf.Branch):
 
     hour = rf.Period("hour_of_day")
     vibration = rf.Number
-    temperature = rf.Number(
-        task=rf.reconstruct(rate=0.15),
-        weight=0.25,
-    )
-    load = rf.Number(
-        task=rf.reconstruct(rate=0.15),
-        weight=0.25,
-    )
+    temperature = rf.Number(task=rf.reconstruct(rate=0.15))
+    load = rf.Number(task=rf.reconstruct(rate=0.15))
 
 
 class WorkOrder(rf.Branch):
@@ -145,19 +134,15 @@ class AssetPretraining(rf.Model):
     work_orders = WorkOrder(length=32, overflow="tail")
 
 
-if __name__ == "__main__":
-    model = AssetPretraining(preset="small")
-    pretraining = rf.ArrowDataModule(
-        train="maintenance/pretrain/train.parquet",
-        validate="maintenance/pretrain/validation.parquet",
-    )
-    model.fit(
-        pretraining,
-        batch_size=128,
-        learning_rate=1e-4,
-        max_epochs=8,
-    )
-    model.save("asset-context.rf")
+model = AssetPretraining(preset="small")
+model.fit(
+    "maintenance/pretrain/train.parquet",
+    validate="maintenance/pretrain/validation.parquet",
+    batch_size=128,
+    learning_rate=1e-4,
+    epochs=8,
+)
+model.save("asset-context.rf")
 ```
 
 The two reconstruction addresses are `/sensor_readings/temperature` and
@@ -187,33 +172,23 @@ import polars as pl
 import relflow as rf
 
 
-model: rf.Model = rf.Model.load("asset-context.rf")
+model: rf.Model = rf.load("asset-context.rf")
 
 for field in ("temperature", "load"):
-    address = rf.Address("sensor_readings", field)
-    model.update(
-        rf.where("address") == address,
-        task=None,
-        weight=1.0,
-    )
+    model.update(rf.get(f"/sensor_readings/{field}"), task=None)
 
-root = rf.where("address") == rf.Address()
-model.extend(root, failure_30d=rf.Boolean(predict=True))
+model.extend(rf.get("/"), failure_30d=rf.Boolean(predict=True))
 
-fine_tuning = rf.ArrowDataModule(
-    train="maintenance/failure/train.parquet",
-    validate="maintenance/failure/validation.parquet",
-)
 model.fit(
-    fine_tuning,
+    "maintenance/failure/train.parquet",
+    validate="maintenance/failure/validation.parquet",
     batch_size=128,
     learning_rate=5e-5,
-    max_epochs=8,
+    epochs=8,
 )
 model.save("asset-failure.rf")
 
-requests: pl.DataFrame = pl.read_parquet("maintenance/failure/requests.parquet")
-predictions: pl.DataFrame = model.predict(requests, batch_size=256)
+predictions: pl.DataFrame = model.predict("maintenance/failure/requests.parquet")
 ```
 
 This makes temperature and load ordinary context again and adds one fresh
@@ -221,11 +196,11 @@ Boolean head. Compatible learned state can survive the schema rebuild;
 the new head still needs the supervised fit. The unqualified `model.fit`
 starts a new optimizer run on the current parameters.
 
-Perform edits outside active Trainer/forward/inference operations. Use
+Perform edits between complete operations, never while the model trains or predicts. Use
 [Mutations](/advanced/mutations/) to understand what is retained or reset,
 and [Checkpoints and state](/advanced/checkpoints-and-state/) when continuing
 a training run rather than starting a new adaptation phase. Calling
-`model.reset(...)` deliberately discards selected learned runtime state;
+`model.reset(...)` deliberately discards selected learned state;
 it is not required just to change masking policy.
 
 ## Drive selection from a source Boolean
@@ -253,9 +228,8 @@ class SelectedAsset(AssetPretraining):
 ```
 
 The query runs against the declaring node's records. Here, each retained sensor
-reading. It must return one structurally present Boolean per owner record,
-without nulls. A query is relflow's structural path syntax, not an arbitrary
-Python expression. Compute joins, ranks, time windows, or eligibility in a
+reading. It must return one Boolean per owner record, without nulls. A query is a
+path, like a field's `source`, not an arbitrary Python expression. Compute joins, ranks, time windows, or eligibility in a
 preprocessor or source pipeline, and provide the resulting Boolean column.
 
 A query and a rate inside **one** reconstruction declaration select their
@@ -278,18 +252,14 @@ branch, each declaration shares its row decisions across descendants and
 applies its own `ignore` and `span` settings. At prediction time, the
 query-only declaration still requests its selected temperatures.
 
-A field selected by a query or a sampled rate must still be present in a
-prediction request; send a null where its value is unknown. Only a field whose
-every value is an answer, with `predict=True` or `rf.reconstruct()` without a
-rate or query, may leave its column out of the request.
-The [selector validation tests](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/data/test_dynamic_masking.py#L187)
-and [branch selection tests](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/data/test_mask_policies.py#L182)
-cover these boundaries.
+A field with a reconstruction task must still be present in a prediction request;
+send a null where its value is unknown. Only a target, with `predict=True`, may
+leave its column out of the request.
 
 ## Redact unavailable context before encoding
 
 When a source flag marks an event as unavailable at the decision cutoff,
-apply the same preprocessor during training, evaluation and prediction.
+clear it in a preprocessor, which the model runs during training, evaluation and prediction.
 Replacing a flagged record with a null list element keeps the original
 length and row order. The fourth event stays at position 3 even if the
 second and third events are hidden.
@@ -306,8 +276,8 @@ def redact_events(frame: pl.DataFrame) -> pl.DataFrame:
     return frame.with_columns(pl.col("events").list.eval(visible))
 
 
-data = rf.ArrowDataModule(train="events/train.parquet", preprocessor=redact_events)
-# Pass preprocess=redact_events to model.predict(...) for direct prediction.
+model = EventModel(preset="small", preprocess=redact_events)
+model.fit("events/train.parquet")
 ```
 
 For one field, clear only that value and keep its siblings. A null scalar is
@@ -337,21 +307,15 @@ class ClaimReview(rf.Model):
     )
 
 
-if __name__ == "__main__":
-    model = ClaimReview(preset="small")
-    data = rf.ArrowDataModule(
-        train="claims/train.parquet",
-        validate="claims/validation.parquet",
-    )
-    model.fit(data, preset="small")
+model = ClaimReview(preset="small")
+model.fit("claims/train.parquet", validate="claims/validation.parquet", preset="small")
 
-    requests = pl.read_parquet("claims/requests.parquet")
-    result = model.predict(requests, retain=("claim_id",))
-    amount = pl.col("predictions").struct.field("amount")
-    estimates = result.filter(amount.struct.field("inferred")).select(
-        pl.col("inputs").struct.field("claim_id"),
-        amount.struct.field("content").alias("estimated_amount"),
-    )
+result = model.predict("claims/requests.parquet", retain=["claim_id"])
+amount = pl.col("amount").struct
+estimates = result.filter(amount.field("inferred")).select(
+    "claim_id",
+    amount.field("value").alias("estimated_amount"),
+)
 ```
 
 For a pending claim, the model uses the billed amount as context and infers the
@@ -363,26 +327,18 @@ estimate for every claim and allows the entire amount column to be omitted.
 
 A field may combine `hide` with a `task` objective. Training
 hides the union of their selections and scores the observed answers selected
-for reconstruction. Put `ignore` on the branch to exempt children from
-ordinary masking, or on `rf.reconstruct(...)` to exempt them from that
-pretraining objective. Each supervised or reconstructed field has one
-objective address.
+for reconstruction. Put `ignore` on `rf.reconstruct(...)` to exempt children
+from that pretraining objective. Each supervised or reconstructed field has one
+objective address, and `model.objectives` lists them.
 
 By default, relflow computes one leaf-type-owned loss per participating
-reconstruction address, multiplies it by the field's positive `weight`,
-and sums those weighted losses. A masking rate therefore changes which
-coordinates participate; `weight` changes the contribution of an objective.
-Different types, units, and reconstruction tasks need separate evaluation.
-The [loss aggregation](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/model/runtime.py#L380)
-defines that distinction.
+address, and sums them. A masking rate therefore changes which coordinates
+participate, not what each objective counts for. Different types, units, and
+reconstruction tasks need separate evaluation.
 
-The optional `jacobian=True` constructor policy uses TorchJD UPGrad to
-combine weighted reconstruction objectives. It requires `relflow[torchjd]`,
-dense objective gradients, and single-device or unsharded DDP training.
-Enable it before compilation; it is a session policy that must be selected
-again after loading a model. See the
-[policy validation](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/src/relflow/training/jacobian.py#L29)
-before integrating it with a custom training loop.
+When objectives pull the network in different directions, `fit(jacobian=True)`
+combines their gradients with UPGrad, so that no step works against any of them.
+Each step then costs a backward pass per objective.
 
 ## Forecast and contrast rows
 
@@ -392,7 +348,7 @@ Two more tasks work on the rows of a child branch. Both are described in
 | Task | Behavior |
 | --- | --- |
 | `rf.forecast(...)` | Hide the last `horizon` rows except the `known` children and learn the `targets` there. At prediction the trailing rows with null targets are forecast. |
-| `rf.contrast(...)` | Pull the rows of two crops of one history together on a branch with `fieldwise=False`. Prediction skips it, and it hides and answers no field. |
+| `rf.contrast(...)` | Pull the rows of two crops of one history together on a branch whose rows are one token each. Prediction skips it, and it hides and answers no field. |
 
 ```python
 class Load(rf.Branch):
@@ -400,16 +356,16 @@ class Load(rf.Branch):
 
 
 class Forecaster(rf.Model):
-    ett = Load.chronological(length=336, task=rf.forecast(horizon=24, targets="OT"))
+    ett = Load.series(length=336, task=rf.forecast(horizon=24, targets="OT"))
 
 
 class Pretraining(rf.Model):
-    ett = Load.chronological(length=336, task=rf.contrast(width=128))
+    ett = Load.series(length=336, task=rf.contrast(width=128))
 ```
 
 A forecast needs a finite `length` with `overflow="tail"` or `"random"`.
-Forecasting a target and reconstructing it conflict. A contrast-only fit logs
-`loss/validate`, so the default early stopping and rollback apply.
+Forecasting a target and reconstructing it conflict. A contrast-only fit has a
+validation loss like any other, so `rf.Checkpoint` can watch it.
 
 ## Keep the prediction cutoff outside the mask
 
@@ -427,5 +383,4 @@ Masking also leaves pristine training observation intact: the vocabulary
 and numeric statistics can still learn from the source values before the
 masked input projection. Use validation/test splits to freeze that state,
 rather than treating hidden training values as a held-out population.
-See the [pristine-observation tests](https://github.com/relflow/relflow/blob/3896121aaa5cf152e6de6ee3ca89e08d77f53876/tests/data/test_dynamic_masking.py#L82)
-and [Online vocabulary](/advanced/online-vocabulary/) for that lifecycle.
+See [Online vocabulary](/advanced/online-vocabulary/) for that lifecycle.

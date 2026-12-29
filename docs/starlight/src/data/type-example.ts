@@ -18,11 +18,16 @@ export interface TypeExample {
   takeaway: string;
 }
 
-export function prediction(content: Value): Record<string, Value> {
-  return {
-    state: { valued: 0.96, null: 0.01, padded: 0.01, masked: 0.01, other: 0.01 },
-    content,
-    inferred: true,
-  };
+/** One target's answer as predict returns it. `present` is how likely there is a value at all. */
+export function prediction(answer: Value): Record<string, Value> {
+  const present = 0.96;
+  if (answer === null || typeof answer !== 'object') return { value: answer, present };
+  if (Array.isArray(answer))
+    return answer.every((item) => typeof item === 'number') && answer.length
+      ? { value: answer, present }
+      : { members: answer, present };
+  // A Boolean's value is its likelier answer.
+  const value = 'value' in answer ? answer.value : Number(answer.probability) >= 0.5;
+  return { value, ...answer, present };
 }
 

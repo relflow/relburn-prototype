@@ -6,14 +6,10 @@ import argparse
 import os
 import shutil
 import subprocess
-import tomllib
 from collections.abc import Mapping
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
-
-from evidence.assets import fetch
-from evidence.experiments.source import snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -128,26 +124,8 @@ def publish(root: Path = ROOT, *, environ: Mapping[str, str] | None = None) -> P
     if expected != revision:
         raise ValueError(f"Read the Docs revision {expected!r} does not match checkout {revision!r}")
     environment.update(RELFLOW_DOCS_URL=site_url, RELFLOW_DOCS_REVISION=revision, ASTRO_TELEMETRY_DISABLED="1")
-
-    if (root / "evidence/experiments").is_dir():
-        kind = environment.get("READTHEDOCS_VERSION_TYPE")
-        tag = environment.get("READTHEDOCS_GIT_IDENTIFIER") if kind == "tag" else None
-        latest = kind == "branch" and environment.get("READTHEDOCS_VERSION") == "latest"
-        version = tag.removeprefix("v") if tag else None
-        if latest:
-            version = tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"]
-        # Hosted versions always select formal releases, never inherited CI overrides.
-        environment.pop("RELFLOW_EVIDENCE_PUBLICATION", None)
-        publication = fetch(root, version, required=bool(tag))
-        if latest and publication is None:
-            print(
-                f"Waiting for the published relflow {version} release and its frozen Evidence before building latest."
-            )
-            raise SystemExit(183)
-        if publication is not None:
-            if tag and snapshot(publication)["revision"] != revision:
-                raise ValueError("Released evidence does not match the documentation tag's source revision")
-            environment["RELFLOW_EVIDENCE_PUBLICATION"] = str(publication)
+    # A hosted version shows the evidence recorded in its own checkout, whatever the environment names.
+    environment.pop("RELFLOW_EVIDENCE_PUBLICATION", None)
 
     site = root / "docs/starlight"
     for command in (["npm", "run", "check"], ["npm", "test"], ["npm", "run", "build"]):
@@ -160,9 +138,7 @@ def publish(root: Path = ROOT, *, environ: Mapping[str, str] | None = None) -> P
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--check", action="store_true", help="Validate existing static output without building or fetching"
-    )
+    parser.add_argument("--check", action="store_true", help="Validate existing static output without building")
     parser.add_argument(
         "--directory", type=Path, default=ROOT / "docs/starlight/dist", help="Static output to validate"
     )

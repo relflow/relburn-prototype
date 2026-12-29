@@ -1,6 +1,6 @@
 ---
 title: Advanced usage
-description: Build custom data pipelines, register new leaf types, and manage learned state as your data changes.
+description: Prepare data, choose learning tasks, and manage learned state as your data changes.
 ---
 
 Relflow promises to abstract away the most complex aspects of deep learning
@@ -18,9 +18,9 @@ or [reach out to our community on Discord](https://discord.gg/DVyZUkvTFA)!
 
 ### Data
 
-- **[Data modules](/advanced/data-modules/):** Configure prepared sources and preprocessing.
-- **[Hurdle](/advanced/hurdle/):** Read placeholder values such as `-1` as missing.
-- **[Distributed training and streaming](/advanced/distributed-data/):** Train across devices or stream through several consumers.
+- **[Data modules](/advanced/data-modules/):** Read prepared sources, stream records, and preprocess them.
+- **[Profiles](/advanced/profiles/):** Measure data before training, and tell how far new data has moved.
+- **[Hurdle](/advanced/hurdle/):** Tell a value that piles up, such as zero, from the rest.
 
 ### Modeling
 
@@ -30,7 +30,7 @@ or [reach out to our community on Discord](https://discord.gg/DVyZUkvTFA)!
 
 ### Model state
 
-- **[Training and learned state](/advanced/training/):** Inspect learning and fitted field state.
+- **[Training and learned state](/advanced/training/):** Inspect learning and fitted field state, or train across devices.
 - **[Online vocabulary](/advanced/online-vocabulary/):** Train with a changing population of labels.
 - **[Checkpoints and model state](/advanced/checkpoints-and-state/):** Continue a run or version a trained artifact.
 - **[Mutations](/advanced/mutations/):** Evolve an existing model schema.
@@ -39,30 +39,25 @@ or [reach out to our community on Discord](https://discord.gg/DVyZUkvTFA)!
 
 - **[Inference and deployment](/advanced/inference-and-deployment/):** Batch or serve a fitted model.
 - **[Embeddings](/advanced/embeddings/):** Export learned context for another system.
-- **[Command-line workflows](/advanced/command-line/):** Inspect, check, predict, or serve from the shell.
-
-### Extensions
-
-- **[Custom data modules](/advanced/custom-data-modules/):** Read a specialized source, stream records, or own a loader.
-- **[Custom leaf types](/advanced/custom-data-types/):** Introduce a new field representation or learning objective.
+- **[Command-line workflows](/advanced/command-line/):** Inspect, predict, or serve from the shell.
 
 ## Keep the surrounding contract explicit
 
-A custom leaf type fits into a larger workflow. Define the observation and its cutoff,
+A model fits into a larger workflow. Define the observation and its cutoff,
 the information available at prediction time, and the outputs your application
 expects. Preserve record boundaries and target alignment as data moves through
 the pipeline.
 
 | Change | Owning layer |
 | --- | --- |
-| Join, filter, rename, sort, or derive source values | `rf.Preprocessor` |
-| Select values already present in the prepared observation | The schema’s explicit node queries |
-| Deliver observations repeatedly for training and evaluation | A source factory or data module |
-| Represent a new kind of value and/or learn from it in a chosen manner | A custom leaf type |
-| Choose a decision from a prediction | Application policy or an `rf.Postprocessor` |
+| Join, sort, or gather records into observations | Your source pipeline, in SQL or Polars |
+| Filter, rename, or derive source values | A function decorated with `rf.preprocess` |
+| Select values already present in the prepared observation | The `source` paths of the schema |
+| Deliver observations repeatedly for training and evaluation | `rf.Data` |
+| Choose a decision from a prediction | Application policy or a function decorated with `rf.postprocess` |
 
 For example, grouping transactions into customer histories belongs to data
-preparation. Choosing how a new signal is encoded and embedded belongs to its
+preparation. Choosing how a signal is encoded and embedded belongs to its
 leaf type. The [data flow guide](/concepts/data-flow/) explains how those
 operations meet at the model schema.
 
@@ -88,18 +83,16 @@ how visible context and reconstruction targets define a learning task.
 downstream use. Evaluate the target task and that downstream use independently.
 
 When you scale either workflow, coordinate the
-[distributed data plan](/advanced/distributed-data/), saved model state, and
-[inference contract](/advanced/inference-and-deployment/). Batch size, source
-ownership, and output identity belong to that plan as well as the model’s schema.
+[training devices](/advanced/training/#train-on-several-devices), saved model state, and
+[inference contract](/advanced/inference-and-deployment/). Batch size and output
+identity belong to that plan as well as the model’s schema.
 
 ## Follow the implementation boundary
 
-Several guides link to the source definitions and contract tests behind their
-examples. The [API map](/api-map/) identifies the documented source revisions
-and the public leaf type bases. The [Evidence library](/evidence/) provides
-separately recorded learning experiments, with their original revisions and
-protocols.
+The [API map](/api-map/) links each public class to its source. The
+[Evidence library](/evidence/) provides separately recorded learning experiments,
+each with the code that ran it and the limits it was held to.
 
-Start with the guide for the behavior you are extending, then test its contract
-with nested records, missing values, repeated passes, and saved state appropriate
-to that integration.
+Start with the guide for the behavior you rely on, then test it with nested
+records, missing values, repeated passes, and saved state appropriate to your
+integration.

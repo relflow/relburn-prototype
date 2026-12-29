@@ -197,7 +197,7 @@ test('code explanations distinguish fit settings and JSON decoding from model co
 }) => {
   await page.goto('/advanced/training/?case=churn');
   const example = page.locator('[data-case="churn"]');
-  const fitLine = example.locator('.ec-line').filter({ hasText: /fit\(data, preset=/ });
+  const fitLine = example.locator('.ec-line').filter({ hasText: /^\s+preset=/ });
   await expect(fitLine.locator('.rf-code-note').filter({ hasText: 'preset' })).toHaveAttribute(
     'data-note-text',
     /training/i,
