@@ -545,7 +545,8 @@ WordPieces, states, parts of the calendar and how values repeat by the Jensen-Sh
 Hellinger distance of the coordinate that moved most; each less what sampling alone gives two samples of the same data
 at most, about ninety-nine times in a hundred. So fresh samples of the same data almost always score nothing, however
 few rows they hold and however many labels, and a score is how far the data moved beyond that. The measures behind it
-come with it, such as `ks`, or `unseen`, the share of values the reference never read. The labels of a Category, Set
+come with it, such as `ks`, or `unseen`, the share of values the reference never read. `times_noise` tells a small move
+from chance: under 1 is chance, and over 2 almost certainly is not. The labels of a Category, Set
 or Group also come with `vanished_mass`, the share of the reference on labels the new data never read, and
 `missed_from_current` and `missed_from_reference`, how surprising it is, in powers of ten, that one side holds none of
 the labels it lacks: 0 where chance explains it. P901 to P913 under [evidence](evidence/README.md#profile) check which

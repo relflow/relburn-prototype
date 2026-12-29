@@ -27,9 +27,13 @@ pub struct Drift {
 }
 
 impl Drift {
-    /// A `distance`, named for the measure it is, that scores by what is left of it beyond the `noise` of sampling.
+    /// A `distance`, named for the measure it is, that scores by what is left of it beyond the `noise` of sampling,
+    /// with how many times the noise it is.
     pub fn beyond(distance: f64, noise: f64, name: &str) -> Self {
-        Self { score: (distance - noise).max(0.0), measures: BTreeMap::new() }.with(name, distance).with("noise", noise)
+        Self { score: (distance - noise).max(0.0), measures: BTreeMap::new() }
+            .with(name, distance)
+            .with("noise", noise)
+            .with("times_noise", distance / noise)
     }
 
     /// The drift of the part of a field's values that moved most, with the score of each part by its name.
@@ -81,7 +85,8 @@ pub fn counts(reference: &[u64], current: &[u64]) -> Option<Drift> {
     let noise = (places + 2.5 * places.sqrt()) / 4.0 * (1.0 / before + 1.0 / after);
     let unseen = shares.iter().filter(|(own, _)| *own == 0.0).map(|(_, theirs)| theirs).sum();
     let drift = Drift { score: (divergence - noise).max(0.0).sqrt(), measures: BTreeMap::new() };
-    Some(drift.with("js", divergence.sqrt()).with("noise", noise.min(1.0).sqrt()).with("unseen", unseen))
+    let (js, noise) = (divergence.sqrt(), noise.min(1.0).sqrt());
+    Some(drift.with("js", js).with("noise", noise).with("times_noise", js / noise).with("unseen", unseen))
 }
 
 /// Add up counts over the same places.
@@ -95,6 +100,17 @@ mod tests {
     use super::*;
     use rand::distr::{Distribution, weighted::WeightedIndex};
     use rand::{SeedableRng, rngs::StdRng};
+
+    #[test]
+    fn a_small_move_beyond_chance_is_several_times_the_noise() {
+        let times = |before: [u64; 2], after: [u64; 2]| counts(&before, &after).unwrap().measures["times_noise"];
+        // Missing at 9% instead of 5%, gone from 0.4%, and three rows gone.
+        assert!(times([9_500, 500], [9_100, 900]) > 2.0);
+        assert!(times([9_960, 40], [10_000, 0]) > 2.0);
+        assert!(times([9_997, 3], [10_000, 0]) < 1.0);
+        // One missing among a thousand, against ten in a million.
+        assert!(times([999_990, 10], [999, 1]) < 1.0);
+    }
 
     #[test]
     fn counts_with_the_same_shares_have_not_moved_and_shares_apart_have_moved_the_most() {
