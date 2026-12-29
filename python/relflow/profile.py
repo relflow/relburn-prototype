@@ -156,7 +156,10 @@ class Profile:
         in common, less what sampling alone gives two samples of the same data at most, about ninety-nine times
         in a hundred: fresh samples almost always score nothing. ``measures`` holds the numbers behind it, such
         as ``ks``, the largest gap between two cumulative shares, ``noise``, what sampling gives it at most, or
-        ``unseen``, the share of values the reference never saw.
+        ``unseen``, the share of values the reference never saw. A Category, Set or Group also has
+        ``vanished_mass``, the share of the reference's values on labels this profile never saw, and
+        ``missed_from_current`` and ``missed_from_reference``, how surprising it is, in powers of ten, that one
+        side saw none of the labels it lacks: 0 where chance explains it.
         """
         rows = json.loads(self.native.drift(reference.native))
         found = [
