@@ -139,9 +139,9 @@ for the optimizer to continue from.
   until the run is done.
 - **Processors remain a dependency.** A saved model names its
   [processors](/concepts/data-flow/) by their import path, with the arguments bound to
-  them. Keep them in a module, and version that module beside the artifact. relflow
-  refuses to save one that cannot be imported, such as a function defined in a notebook
-  cell.
+  them. Keep them in a module of their own, and version that module beside the artifact.
+  One written in a script or a notebook is found again only by that same script or
+  notebook, and nothing warns of it when the model is saved.
 - **Schema changes are deliberate.** Loading uses the saved schema. Apply
   [mutations](/advanced/mutations/) as a separate operation and start a new fit when
   changing the task; a checkpoint from before the edit is not a resume for the

@@ -55,6 +55,7 @@ the first so many of them.
 | `absent` | A value out of its path's reach, such as an element past the end of a list. |
 | `padded` | A place past the end of a list, up to its branch's length. |
 | `other` | A value that means nothing to the type, such as NaN. |
+| `masked` | A value hidden from the model. Only training hides any, so a profile counts none. |
 
 `profile.lists()` has a row per branch: how many lists were read, the lengths that 50%,
 90%, and 99% of them stay within, the longest, and how many were cut. Choose a branch's

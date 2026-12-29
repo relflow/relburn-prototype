@@ -40,8 +40,9 @@ result: pl.DataFrame = model.predict(
 ```
 
 Direct inputs are anything that training reads: files, frames, Arrow data, or a
-small list of Python mappings. Preprocessors and postprocessors run on each batch,
-as they did in training, so neither sees rows outside its own.
+small list of Python mappings. Preprocessors run on a chunk of rows at a time, as they
+did in training, and postprocessors on each batch of predictions. Neither sees the rows
+outside its own.
 
 One bad value fails the whole call, and the error names its row. With
 `errors="column"`, that row is predicted as if the value were unreadable, and a
@@ -172,9 +173,9 @@ gathering requests into batches. A branch without a `length` lets untrusted rows
 decide how many records a request holds, so relflow warns of one when a model is made
 or loaded. Bound the size of request bodies at the application boundary as well.
 
-The first prediction of a process on a card compiles its kernels, which takes
-minutes once and is kept on disk for later processes. Measure that cold start
-separately from steady-state requests. Record request sizes and nested history
+The first run on a machine with a card compiles the model's kernels. That takes
+minutes, once: they are kept on disk for later processes. Measure that cold start
+separately from steady-state predictions. Record request sizes and nested history
 distributions, hardware, and checkpoint identity when comparing latency and
 throughput.
 

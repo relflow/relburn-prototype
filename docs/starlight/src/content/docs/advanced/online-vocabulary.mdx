@@ -31,8 +31,9 @@ training read each one.
 | Validation, test, prediction | Look up existing labels. Nothing is admitted or counted. | Use the fitted parameters. |
 | Save and load | Restore labels, their order, and their counts alongside model state. | Restore the corresponding learned rows. Continuing the optimizer requires a training checkpoint. |
 
-A profile of a sample is therefore enough to start with: `rf.Data(..., sample=0.01)`
-measures one row in a hundred, and training admits the labels it missed.
+A profile of a sample is therefore enough to start with. Measure one row in a hundred
+with `model.profile(rf.Data(..., sample=0.01))`, pass it to `fit(profile=...)`, and
+training admits the labels it missed.
 
 `model.encode(rows, strata="train")` also admits and counts the labels in its rows,
 without `fit` or a training step. Treat it as a mutation, rather than a dry-run
