@@ -12,6 +12,7 @@ after the crates that ship it. Run it again whenever Cargo.lock changes:
 import json
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,6 +27,8 @@ WHEELS = {
 NAMES = ("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT", "UNLICENSE")
 # LLVM's license, as rustix ships it: the LLVM bundle that llvm-sys links has no license file of its own.
 LLVM_TEXT = ("rustix", "LICENSE-Apache-2.0_WITH_LLVM-exception")
+# What names like a license but is none that relflow takes: zstd is offered under the BSD license or the GPL.
+OTHERS = ("COPYING",)
 
 
 def metadata():
@@ -60,12 +63,23 @@ def bundled(meta):
 
 
 def files(package):
-    """A package's license files: those named as such at its top, and the one its manifest names."""
+    """A package's license files: those named as such, also of the C libraries it holds, and the one its manifest names."""
     home = Path(package["manifest_path"]).parent
-    found = {path for path in home.iterdir() if path.is_file() and path.name.upper().startswith(NAMES)}
+    named = [path for path in home.rglob("*") if path.is_file() and path.name.upper().startswith(NAMES)]
+    texts = [path for path in named if path.suffix.lower() in ("", ".txt", ".md") or path.parent == home]
+    found = {path for path in texts if path.parent == home or path.name not in OTHERS}
     if package.get("license_file"):
         found.add(home / package["license_file"])
     return sorted(found)
+
+
+def swagger(meta):
+    """Swagger UI's version and its NOTICE, from the archive that the server's docs page is made of."""
+    (home,) = [Path(p["manifest_path"]).parent for p in meta["packages"] if p["name"] == "utoipa-swagger-ui-vendored"]
+    (archive,) = home.glob("res/*.zip")
+    with zipfile.ZipFile(archive) as files:
+        (name,) = [name for name in files.namelist() if name.count("/") == 1 and name.endswith("/NOTICE")]
+        return archive.stem.lstrip("v"), clean(files.read(name).decode())
 
 
 def clean(text):
@@ -80,6 +94,7 @@ def clean(text):
 def notices():
     meta = metadata()
     packages = bundled(meta)
+    version, notice = swagger(meta)
     texts, bare = {}, []
     for package in packages:
         named = f"{package['name']} {package['version']}"
@@ -88,7 +103,8 @@ def notices():
             bare.append(package)
         for path in paths:
             text = clean(path.read_text(encoding="utf-8", errors="replace"))
-            texts.setdefault(text, []).append(f"{named} ({path.name})")
+            place = path.relative_to(Path(package["manifest_path"]).parent)
+            texts.setdefault(text, []).append(f"{named} ({place.as_posix()})")
     llvm = next(
         (
             Path(package["manifest_path"]).parent / LLVM_TEXT[1]
@@ -113,6 +129,14 @@ def notices():
         "bert-base-uncased's WordPiece vocabulary and tokenizer, as sentence-transformers/all-MiniLM-L6-v2 publishes them",
         "(revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41), under the Apache License 2.0, whose text is in LICENSE.",
         "Changed: upgraded to the tokenizers 2.0 form, with truncation and padding removed (assets/README.md).",
+        "",
+        rule,
+        f"Swagger UI {version}",
+        rule,
+        "",
+        "The server's docs page holds Swagger UI's files, under the Apache License 2.0, whose text is in LICENSE. Its notice:",
+        "",
+        notice,
         "",
         rule,
         "LLVM (the CUDA wheel)",
