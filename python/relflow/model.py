@@ -16,7 +16,7 @@ import pyarrow as pa
 from rich.jupyter import JupyterMixin
 
 from relflow import mutate, native, presets, process, show, tasks, template, track, training, vocabulary
-from relflow.data import Data, connectors, opened, taken
+from relflow.data import Data, opened, outputs, taken
 from relflow.fields import check_fields, check_shape, chosen, lift, members
 from relflow.given import check, dumps
 from relflow.mutate import Node, NodeSelector
@@ -597,7 +597,9 @@ class Model(JupyterMixin):
         Args:
             data: An ``rf.Data``, data it reads, or records in a list, typed as in training.
             into: Write predictions to this file as they are made, instead of returning them: Parquet, Arrow IPC, JSON
-                lines or CSV, as its suffix says.
+                lines or CSV, as its suffix says. CSV holds no lists, and each answer of a target gets a column of its
+                own there. A file that is there gets them after its own rows, and one of other columns is refused. A
+                call that fails leaves it as it was.
             retain: Columns to carry along, or a mapping from new names to columns.
             batch_size: Most rows to predict at once.
             errors: What to do about a row with a value its field cannot read. ``raise`` fails.
@@ -622,7 +624,7 @@ class Model(JupyterMixin):
             tables = self._stream(data, retained, batch_size, errors, device)
             if into is None:
                 return pl.from_arrow(pa.concat_tables(tables, promote_options="permissive"))
-            connectors.write(tables, into)
+            outputs.write(tables, into)
         return None
 
     def _stream(

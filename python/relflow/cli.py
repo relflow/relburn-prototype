@@ -52,7 +52,7 @@ def parser() -> argparse.ArgumentParser:
     command(inspect)
     made = command(predict)
     made.add_argument("data", nargs="+", help="Files to predict: paths, globs or URLs.")
-    made.add_argument("--into", required=True, help="File to write: .parquet, .arrow, .jsonl or .csv.")
+    made.add_argument("--into", required=True, help="File to write, or to add to: .parquet, .arrow, .jsonl or .csv.")
     made.add_argument("--retain", nargs="+", metavar="COLUMN", help="Columns to carry along.")
     made.add_argument("--batch-size", type=int, help="Rows to predict at once (1024).")
     made.add_argument("--errors", choices=("raise", "column"), help="What to do about a value that cannot be read.")

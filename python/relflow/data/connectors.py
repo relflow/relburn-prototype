@@ -1,14 +1,13 @@
-"""Where ``rf.Data`` reads from, and the files that predictions go to. A connector has a ``schema`` and a number of
-``parts``, and ``read`` gives the batches of one part: of the columns named, at most ``rows`` rows each. Whatever it
-raises reaches the caller as it is."""
+"""Where ``rf.Data`` reads from. A connector has a ``schema`` and a number of ``parts``, and ``read`` gives the batches
+of one part: of the columns named, at most ``rows`` rows each. Whatever it raises reaches the caller as it is."""
 
 from __future__ import annotations
-import configparser
 
+import configparser
 import glob
 import os
 import re
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from itertools import batched, chain
 from pathlib import Path
 from typing import Any, Protocol
@@ -18,14 +17,11 @@ import polars as pl
 import pyarrow as pa
 import pyarrow.csv as pacsv
 import pyarrow.dataset as ds
-import pyarrow.parquet as pq
 
 from relflow import native
 
 ROWS = 4096
 """Records that a generator's are turned into Arrow at a time."""
-GROUP = 1 << 17
-"""Rows at least in a row group of a Parquet file that predictions are written to."""
 FORMATS = {
     ".parquet": "parquet",
     ".pq": "parquet",
@@ -158,46 +154,6 @@ def datasets(paths: list[str]) -> Fragments:
     if other := next((path for path, one in zip(paths, found, strict=True) if one.schema != found[0].schema), None):
         raise ValueError(f"'{paths[0]}' and '{other}' have different columns")
     return Fragments(found)
-
-
-def gathered(tables: Iterable[pa.Table], rows: int) -> Iterator[pa.Table]:
-    """The same rows in tables of at least ``rows`` each, but for the last."""
-    held: list[pa.Table] = []
-    for table in tables:
-        held.append(table)
-        if sum(map(len, held)) >= rows:
-            yield pa.concat_tables(held)
-            held = []
-    if held:
-        yield pa.concat_tables(held)
-
-
-def write(tables: Iterable[pa.Table], path: str | os.PathLike[str]) -> None:
-    """Write tables to one file as they come, one of them at least, in the format its suffix names."""
-    tables = iter(tables)
-    first = next(tables)
-    tables = chain([first], tables)
-    match format_of(os.fspath(path)):
-        case "parquet":
-            # Lists keep the name that predictions give their items, so that the file reads back as they were.
-            settings = {"compression": "zstd", "compression_level": 1, "use_compliant_nested_type": False}
-            writer = pq.ParquetWriter(path, first.schema, **settings)
-            # Each table becomes a row group, and batches of predictions would make small ones.
-            tables = gathered(tables, GROUP)
-        case "ipc":
-            writer = pa.ipc.new_file(path, first.schema)
-        case "csv":
-            writer = pacsv.CSVWriter(path, first.schema)
-        case "json":
-            with open(path, "wb") as file:
-                for table in tables:
-                    pl.from_arrow(table).write_ndjson(file)
-            return
-        case _:
-            raise ValueError(f"cannot write '{path}'. Name a file that ends with .parquet, .arrow, .jsonl or .csv")
-    with writer:
-        for table in tables:
-            writer.write_table(table)
 
 
 class Fragments:

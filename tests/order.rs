@@ -59,7 +59,7 @@ fn every_module_has_a_place_in_the_order() {
 /// What every data type calls its parts, each in the file of its own type.
 const PARTS: [&str; 6] = ["Settings", "Learned", "Field", "Input", "Truth", "Answer"];
 /// What Python sees under the name of the type it wraps.
-const WRAPPERS: [&str; 5] = ["Model", "Predictor", "Profile", "Server", "Source"];
+const WRAPPERS: [&str; 6] = ["Model", "Predictor", "Profile", "Server", "Source", "Writer"];
 
 /// The type a line declares, if it declares one. An associated type is indented, and belongs to its trait.
 fn declared(line: &str) -> Option<&str> {
