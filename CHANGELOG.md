@@ -4,6 +4,24 @@ What changed in each version of relflow since 0.7, newest first. Until 1.0, a ne
 API and the model file's format. What came before is in [relflow 0.7's
 releases](https://github.com/relflow/relflow/releases).
 
+## 0.8.0rc3, not released yet
+
+- **Predictions are added to a file that is there.** `model.predict(data, into=...)` and `relflow predict --into` put
+  their rows after its own, and refuse a file of another format or with other columns. The file only changes once every
+  row is predicted, so a job that fails leaves it as it was.
+- **Parquet holds every prediction.** Lists longer than their branch's `length`, and those with null records, were
+  refused. Vectors inside of a branch are plain lists in Parquet, as pyarrow cannot read others that are null. CSV holds
+  targets too, each answer in a column of its own, such as `churn.probability`.
+- `rf.Data.remote` reads S3 with the keys and the region that `aws configure` saved where the environment has none, and
+  says so at once if they come from a single sign-on, which it cannot use.
+- **Serving** answers with status 500 where the server fails, as when a postprocessor raises, and logs the exception
+  with its traceback. It answered 422 with the exception's text, and logged nothing.
+- Models pickle, and `copy.deepcopy` makes one that trains by itself.
+- A `Coordinates` target whose places are all the same trains. Its loss became NaN.
+- The warning of labels that training read too little names their field, and saving a model warns of a processor that was
+  written in the script or notebook that runs, as nothing else can import it.
+- `THIRD-PARTY-NOTICES.txt` has four licenses that it lacked.
+
 ## 0.8.0rc2, 2026-12-28
 
 - **Wheels for macOS on Apple silicon**, which train on the CPU, and **for Windows on x86-64**, which train on NVIDIA's
