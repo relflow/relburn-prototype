@@ -22,7 +22,7 @@ name one of the modules of `rf.Data` for what the data itself cannot say.
 | Your source or requirement | Start with | What you own |
 | --- | --- | --- |
 | Files, a folder, or a glob on this machine | The path, or `rf.Data.local(...)` | Prepared observations and split selection. |
-| Files in an object store | The URL, or `rf.Data.remote(...)` | The same, and credentials in the environment. |
+| Files in an object store | The URL, or `rf.Data.remote(...)` | The same, and credentials in the environment. For S3, those that `aws configure` saved do as well. |
 | A Polars frame, or a query over larger data | The frame, or `rf.Data.polars(...)` | A query that gives the same columns on every pass. |
 | An Arrow table or dataset, a pandas frame, or a list of mappings | The object, or `rf.Data.arrow(...)` | A stable schema. |
 | A DuckDB query | `rf.Data.duckdb(sql)` | An `ORDER BY`, where order matters. |

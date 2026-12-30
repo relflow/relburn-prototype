@@ -43,7 +43,8 @@ relflow predict customer.rf purchase-requests/*.parquet \
 
 The job reads its files in batches and writes each batch as it is made, so it does
 not collect the complete output in memory. Paths, globs, and URLs all work. The
-suffix of `--into` chooses the format, as `into` does in
+suffix of `--into` chooses the format, and a file that is there gets the new rows after
+its own, as with `into` in
 [Python](/advanced/inference-and-deployment/#stream-a-prediction-job-to-files).
 
 Name several columns after `--retain` to keep each of them. Retained identifiers help

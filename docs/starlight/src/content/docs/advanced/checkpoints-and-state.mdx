@@ -60,6 +60,10 @@ The artifact includes learned encoding state such as vocabularies and numeric
 normalizers. A label's place in its vocabulary is meaningful only beside the
 corresponding learned rows, which is why they travel in one file.
 
+To keep a model as it is while another one trains on, copy it: `copy.deepcopy(model)`
+shares no weights with the original. A model also pickles, so it can be sent to another
+process.
+
 ## Start a new fit from learned state
 
 An ordinary second `fit` creates a fresh optimizer run over the current model
@@ -141,7 +145,7 @@ for the optimizer to continue from.
   [processors](/concepts/data-flow/) by their import path, with the arguments bound to
   them. Keep them in a module of their own, and version that module beside the artifact.
   One written in a script or a notebook is found again only by that same script or
-  notebook, and nothing warns of it when the model is saved.
+  notebook, and relflow warns of it when the model is saved.
 - **Schema changes are deliberate.** Loading uses the saved schema. Apply
   [mutations](/advanced/mutations/) as a separate operation and start a new fit when
   changing the task; a checkpoint from before the edit is not a resume for the

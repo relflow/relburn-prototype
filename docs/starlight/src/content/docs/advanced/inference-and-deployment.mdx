@@ -60,12 +60,23 @@ model.predict(
 )
 ```
 
-The suffix chooses the format: `.parquet`, `.arrow` for Arrow IPC, or `.jsonl` for JSON
-Lines. `.csv` holds no nested columns, so it needs a postprocessor that takes the
-answers out of their structs.
+The suffix chooses the format: `.parquet`, `.arrow` for Arrow IPC, `.jsonl` for JSON
+Lines, or `.csv`. CSV holds no structs, so each answer gets a column of its own there,
+such as `returns_in_30d.probability`. It holds no lists either: name another format for
+targets inside a branch. Parquet holds a vector inside a branch as a plain list.
 
-A few rows with large histories can still produce a large batch. Use a fresh output
-file for each run, and check that the job ended before treating the file as finished.
+The rows go to a file beside the one you name, which takes its place once every row is
+predicted. A file that is there is therefore complete, and a job that fails leaves it
+as it was. A few rows with large histories can still produce a large batch.
+
+### Add to a file that is there
+
+A file that exists keeps its rows, and the new ones follow them. One of another format,
+or with other columns, is refused, and the error names the first column that differs.
+
+Running the same job twice adds its rows twice. Name a file for each run, as above, or
+remove the old one first. relflow copies the rows that a file holds to add to it, so the
+disk needs room for both.
 
 ## Serve the trained artifact
 
@@ -157,6 +168,12 @@ accessing its prediction fields. A single object that fails returns HTTP 422.
 
 Malformed bodies receive 400, and unsupported content types receive 415. When more
 requests wait than `queue` allows, new ones receive 503 with `Retry-After`.
+
+An exception in a preprocessor says what is wrong with a request: the client receives
+422 with its message, so keep what clients must not see out of it. Everything else that
+fails is the server's own doing, such as an exception in a postprocessor. The client
+receives 500 and no details, and the `relflow` logger gets the exception with its
+traceback.
 
 ## Tune the whole request path
 
