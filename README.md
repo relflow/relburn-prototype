@@ -549,7 +549,13 @@ come with it, such as `ks`, or `unseen`, the share of values the reference never
 from chance: under 1 is chance, and over 2 almost certainly is not. The labels of a Category, Set
 or Group also come with `vanished_mass`, the share of the reference on labels the new data never read, and
 `missed_from_current` and `missed_from_reference`, how surprising it is, in powers of ten, that one side holds none of
-the labels it lacks: 0 where chance explains it. P901 to P913 under [evidence](evidence/README.md#profile) check which
+the labels it lacks: 0 where chance explains it. A field of numbers, durations or ordinals also comes with `mean_z` and
+`log_mean_z`, Welch's z of how far the mean of its values and of their logarithms moved, and `log_sd_ratio`, the natural
+logarithm of how many times as widely its values spread, each left out where there is no spread to compare by. The two z
+are left out too where a side holds fewer than 30 values, as a few skewed values often read as moved when they did not,
+and the ratio where one holds fewer than two. These z take rows or records (inside a list, records) to be independent of
+each other, so where they come in clumps, such as many orders of one customer, they read further beyond chance than they
+are, and heavy tails can overstate them too. P901 to P913 under [evidence](evidence/README.md#profile) check which
 moves score over 0.1, and that fresh samples stay under it.
 
 ## Training

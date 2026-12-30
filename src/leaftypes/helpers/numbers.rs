@@ -35,6 +35,10 @@ const BOUND: f64 = 1e4 / (16.0 * PI);
 const REACH: f64 = 6.0;
 /// Largest logarithm written, safely within float64.
 const LIMIT: f64 = 80.0;
+/// Fewest values a side holds for a z of its mean. The spread of a handful of skewed values is often far too small, as
+/// they miss the tail, and the z then far too large: a batch of 5 lognormal values that did not move passes 5 about 7
+/// times in 100 against a large reference, and one of 10 about 3.4 times.
+const FEWEST: u64 = 30;
 
 /// `sign(x) ln(1 + |x|)`: near-linear around zero and logarithmic in the tails.
 fn compress(value: f64) -> f64 {
@@ -114,11 +118,67 @@ impl Fingerprint for NumberStats {
         self.digest.merge(&other.digest);
     }
 
-    /// How far the values moved, and how far their `mean` did, in standard deviations.
+    /// How far the values moved, and how far their `mean` did, in standard deviations. Beside them come how far beyond
+    /// chance their moments moved ([`beyond_chance`]).
     fn drift(&self, current: &Self) -> Option<Drift> {
         let mean = self.raw.standardize(current.raw.mean);
-        drift::numbers(&self.digest, &current.digest).map(|found| found.with("mean", mean))
+        let found = drift::numbers(&self.digest, &current.digest).map(|found| found.with("mean", mean));
+        found.map(|found| beyond_chance(found, self, current))
     }
+}
+
+/// `found`, the drift of a field's numbers, with how far beyond chance their moments moved:
+/// - `mean_z` and `log_mean_z`, Welch's z of how far the mean of the values moved, and that of their logarithms
+///   ([`compress`]), below 0 where it fell;
+/// - `log_sd_ratio`, the natural logarithm of how many times as widely the values spread.
+///
+/// Each takes sample variances. A z is left out where a side holds fewer than [`FEWEST`] values, where neither side's
+/// values spread and their means differ, and where its error is too large for a float64; the ratio where a side holds
+/// fewer than two values, or its values do not spread. A z takes rows or records (inside a list, records) to be
+/// independent of each other, so where they come in clumps, such as many orders of one customer, it reads further
+/// beyond chance than it is; heavy tails can overstate it too.
+fn beyond_chance(found: Drift, reference: &NumberStats, current: &NumberStats) -> Drift {
+    let enough = reference.raw.count.min(current.raw.count) >= FEWEST;
+    let z = |reference, current| if enough { welch(reference, current) } else { None };
+    let measures = [
+        ("mean_z", z(&reference.raw, &current.raw)),
+        ("log_mean_z", z(&reference.log, &current.log)),
+        ("log_sd_ratio", spread(&reference.raw, &current.raw)),
+    ];
+    measures.into_iter().fold(found, |found, (name, value)| match value {
+        Some(value) => found.with(name, value),
+        None => found,
+    })
+}
+
+/// The sample variance of some moments, if they hold two values or more and it is a number.
+fn sample(moments: &Moments) -> Option<f64> {
+    let count = moments.count as f64;
+    (moments.count >= 2 && moments.var.is_finite()).then(|| moments.var * count / (count - 1.0))
+}
+
+/// Welch's z of how far the mean of `current` moved from that of `reference`. Where neither spreads it is 0 if the means
+/// are the same, and None if they are not. It is None too where its error is too large for a float64, as any move
+/// would then read as none.
+fn welch(reference: &Moments, current: &Moments) -> Option<f64> {
+    let (own, theirs) = (sample(reference)?, sample(current)?);
+    let gap = current.mean - reference.mean;
+    let error = (own / reference.count as f64 + theirs / current.count as f64).sqrt();
+    if !error.is_finite() {
+        return None;
+    }
+    if error > 0.0 { finite(gap / error) } else { (gap == 0.0).then_some(0.0) }
+}
+
+/// The natural logarithm of how many times as widely `current` spreads as `reference`, or None if either does not.
+fn spread(reference: &Moments, current: &Moments) -> Option<f64> {
+    let (own, theirs) = (sample(reference)?, sample(current)?);
+    (own > 0.0 && theirs > 0.0).then(|| (theirs.sqrt() / own.sqrt()).ln()).and_then(finite)
+}
+
+/// A measure if it is finite, with −0.0 made +0.0, as adding +0.0 does.
+fn finite(value: f64) -> Option<f64> {
+    value.is_finite().then_some(value + 0.0)
 }
 
 /// A field of numbers, ready to read and to predict.
@@ -526,5 +586,159 @@ mod tests {
         assert_eq!(encoded.content.lanes.values.len(), 6);
         let truth = field.truth(&column).unwrap();
         assert_eq!((truth.others, truth.cells), (vec![1], Some(vec![0, 3])));
+    }
+
+    /// How far the numbers of `current` moved from those of `reference`, as a profile learns each.
+    fn drifted(reference: &[f64], current: &[f64]) -> Drift {
+        learned(reference.to_vec(), None).0.drift(&learned(current.to_vec(), None).0).unwrap()
+    }
+
+    /// The measures of how far beyond chance the moments moved.
+    const BEYOND: [&str; 3] = ["mean_z", "log_mean_z", "log_sd_ratio"];
+
+    /// Check some of a drift's measures, and its score by the name `score`, each to a millionth.
+    fn measures(drift: &Drift, expected: &[(&str, f64)]) {
+        for &(name, value) in expected {
+            let found = if name == "score" { Some(drift.score) } else { drift.measures.get(name).copied() };
+            assert!(found.is_some_and(|found| (found - value).abs() < 1e-6), "{name}: expected {value}, got {found:?}");
+        }
+    }
+
+    /// Welch's z of the means of the numbers and of their logarithms, however few there are: `mean_z` and `log_mean_z`
+    /// without the [`FEWEST`] they take.
+    fn zs(reference: &[f64], current: &[f64]) -> [Option<f64>; 2] {
+        let [reference, current] = [reference, current].map(|values| learned(values.to_vec(), None).0);
+        [welch(&reference.raw, &current.raw), welch(&reference.log, &current.log)]
+    }
+
+    /// Check both of [`zs`], each to a millionth.
+    fn both(found: [Option<f64>; 2], expected: [f64; 2]) {
+        let near = |(found, value): (&Option<f64>, f64)| found.is_some_and(|found| (found - value).abs() < 1e-6);
+        assert!(found.iter().zip(expected).all(near), "expected {expected:?}, got {found:?}");
+    }
+
+    /// Check that these measures are left out.
+    fn absent(drift: &Drift, names: &[&str]) {
+        for name in names {
+            assert!(!drift.measures.contains_key(*name), "{name} is {:?}", drift.measures.get(*name));
+        }
+    }
+
+    #[test]
+    fn numbers_shifted_by_one_have_a_z_of_their_means_and_the_same_spread() {
+        let (reference, current) = ([0.0, 1.0, 2.0, 3.0], [1.0, 2.0, 3.0, 4.0]);
+        both(zs(&reference, &current), [1.0954451150103321, 1.1182072600987112]);
+        let found = drifted(&reference, &current);
+        measures(&found, &[("ks", 0.375), ("mean", 0.894427), ("score", 0.0)]);
+        let spread = found.measures.get("log_sd_ratio").copied();
+        assert!(spread.is_some_and(|spread| spread == 0.0 && spread.is_sign_positive()), "log_sd_ratio is {spread:?}");
+    }
+
+    #[test]
+    fn a_constant_reference_has_no_spread_to_compare_but_its_means_still_have_a_z() {
+        let (reference, current) = ([5.0; 4], [5.0, 5.0, 5.0, 6.0]);
+        both(zs(&reference, &current), [1.0, 1.0]);
+        let found = drifted(&reference, &current);
+        measures(&found, &[("ks", 0.375)]);
+        absent(&found, &["log_sd_ratio"]);
+        // A standard deviation of 0 is kept above it, so that the mean moves by billions of them.
+        assert!((found.measures["mean"] / (0.25 / 6e-12) - 1.0).abs() < 1e-9, "{found:?}");
+    }
+
+    #[test]
+    fn numbers_twice_as_far_apart_spread_twice_as_wide() {
+        let (reference, current) = ([0.0, 1.0, 2.0, 3.0], [0.0, 2.0, 4.0, 6.0]);
+        both(zs(&reference, &current), [1.0392304845413263, 0.7086563369015146]);
+        measures(&drifted(&reference, &current), &[("log_sd_ratio", std::f64::consts::LN_2)]);
+    }
+
+    #[test]
+    fn two_different_constants_have_neither_a_z_nor_a_spread() {
+        assert_eq!(zs(&[5.0; 4], &[6.0; 4]), [None, None]);
+        let found = drifted(&[5.0; 4], &[6.0; 4]);
+        measures(&found, &[("ks", 1.0)]);
+        absent(&found, &BEYOND);
+    }
+
+    #[test]
+    fn numbers_that_do_not_move_measure_a_positive_zero() {
+        let still = [0.0, 1.0, 2.0, 3.0];
+        let [mean, log] = zs(&still, &still);
+        let spread = drifted(&still, &still).measures.get("log_sd_ratio").copied();
+        for (name, value) in BEYOND.into_iter().zip([mean, log, spread]) {
+            assert!(value.is_some_and(|value| value == 0.0 && value.is_sign_positive()), "{name} is {value:?}");
+        }
+    }
+
+    #[test]
+    fn many_numbers_moved_by_a_hundredth_of_their_range_are_beyond_chance() {
+        let reference: Vec<f64> = (0..10_000).map(f64::from).collect();
+        let current: Vec<f64> = reference.iter().map(|value| value + 100.0).collect();
+        let found = drifted(&reference, &current);
+        measures(&found, &[("mean_z", 2.44936727748086), ("log_mean_z", 4.181577364890134)]);
+        let spread = found.measures.get("log_sd_ratio").copied();
+        assert!(spread.is_some_and(|spread| spread == 0.0 && spread.is_sign_positive()), "log_sd_ratio is {spread:?}");
+    }
+
+    #[test]
+    fn one_number_a_side_has_no_spread_to_tell_chance_by() {
+        assert_eq!(zs(&[3.0], &[4.0]), [None, None]);
+        let found = drifted(&[3.0], &[4.0]);
+        absent(&found, &BEYOND);
+        assert!(found.measures.contains_key("ks") && found.measures.contains_key("mean"), "{found:?}");
+    }
+
+    #[test]
+    fn a_z_takes_thirty_values_on_each_side_and_a_ratio_of_spreads_does_not() {
+        let many: Vec<f64> = (0..1000).map(f64::from).collect();
+        let (short, enough) = (&many[..29], &many[..30]);
+        for (reference, current) in [(&many[..], short), (short, &many[..])] {
+            let found = drifted(reference, current);
+            absent(&found, &["mean_z", "log_mean_z"]);
+            assert!(found.measures.contains_key("log_sd_ratio"), "{found:?}");
+        }
+        for (reference, current) in [(&many[..], enough), (enough, &many[..])] {
+            let found = drifted(reference, current);
+            assert!(BEYOND.iter().all(|name| found.measures.contains_key(*name)), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn a_spread_too_wide_for_a_float64_leaves_the_z_of_the_means_out() {
+        let current = learned(vec![1.0, 2.0, 3.0, 4.0], None).0;
+        // Squares of numbers near 1e200 pass what a float64 holds, so their variance is no number.
+        let near = learned(vec![9.0e199, 9.5e199, 9.9e199], None).0;
+        // Halves merge into a variance that a float64 holds, but neither their sample variance nor its error does.
+        let mut halves = learned(vec![-6.5e153; 50], None).0;
+        halves.merge(learned(vec![6.5e153; 50], None).0);
+        for reference in [near, halves] {
+            assert_eq!(welch(&reference.raw, &current.raw), None);
+            // Their logarithms spread as far as any.
+            assert!(welch(&reference.log, &current.log).is_some());
+            let found = reference.drift(&current).unwrap();
+            assert!(found.measures.values().all(|value| value.is_finite()), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn profiles_of_halves_merge_into_the_moment_measures_of_the_whole() {
+        let values: Vec<f64> = (0..1000).map(|at| ((at * 7919) % 1013) as f64 / 7.0 + 50.0).collect();
+        let reference: Vec<f64> = (0..800).map(|at| ((at * 104_729) % 997) as f64 / 9.0 + 40.0).collect();
+        let reference = learned(reference, None).0;
+        let beyond = |current: &NumberStats| {
+            let found = reference.drift(current).unwrap();
+            BEYOND.map(|name| found.measures.get(name).copied())
+        };
+        let whole = beyond(&learned(values.clone(), None).0);
+        assert!(whole.iter().all(|value| value.is_some_and(|value| value.abs() > 0.01)), "{whole:?}");
+        let (first, second) = values.split_at(400);
+        for (one, other) in [(first, second), (second, first)] {
+            let mut merged = learned(one.to_vec(), None).0;
+            merged.merge(learned(other.to_vec(), None).0);
+            for (merged, whole) in beyond(&merged).iter().zip(&whole) {
+                let (merged, whole) = (merged.unwrap(), whole.unwrap());
+                assert!((merged - whole).abs() <= 1e-9 * whole.abs(), "merged {merged}, whole {whole}");
+            }
+        }
     }
 }
