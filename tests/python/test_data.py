@@ -3,6 +3,8 @@ reads its data once an epoch, and nothing is read until a model's method starts.
 
 import http.server
 import json
+import os
+import re
 import threading
 
 import numpy as np
@@ -205,7 +207,9 @@ def test_parquet_in_an_object_store_is_read_by_row_group_and_column(rows, tmp_pa
         read(f"file://{tmp_path}/nothing/")
 
 
-def test_an_object_store_gets_the_credentials_of_the_environment(rows, tmp_path, monkeypatch):
+@pytest.fixture
+def store(rows, tmp_path, monkeypatch):
+    """An object store with the file ``s3://shop/rows.parquet``, and what signed each request to it."""
     pq.write_table(rows, tmp_path / "rows.parquet")
     file, signed = (tmp_path / "rows.parquet").read_bytes(), []
 
@@ -231,13 +235,40 @@ def test_an_object_store_gets_the_credentials_of_the_environment(rows, tmp_path,
 
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Store) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
+        for name in [name for name in os.environ if name.startswith("AWS_")]:
+            monkeypatch.delenv(name)
         monkeypatch.setenv("AWS_ENDPOINT", f"http://127.0.0.1:{server.server_port}")
         monkeypatch.setenv("AWS_ALLOW_HTTP", "true")
-        monkeypatch.setenv("AWS_ACCESS_KEY_ID", "somebody")
-        monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
-        assert read("s3://shop/rows.parquet").equals(rows)
+        monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "credentials"))
+        monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "config"))
+        yield signed
         server.shutdown()
-    assert signed and all("Credential=somebody/" in one for one in signed)
+
+
+def test_an_object_store_gets_the_credentials_of_the_environment(rows, store, tmp_path, monkeypatch):
+    (tmp_path / "credentials").write_text("[default]\naws_access_key_id = saved\naws_secret_access_key = secret\n")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "somebody")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
+    assert read("s3://shop/rows.parquet").equals(rows)
+    assert store and all("Credential=somebody/" in one for one in store)
+
+
+def test_an_object_store_gets_what_aws_configure_saved(rows, store, tmp_path, monkeypatch):
+    keys = "aws_access_key_id = {0}\naws_secret_access_key = secret\n"
+    (tmp_path / "credentials").write_text(f"[default]\n{keys.format('me')}[work]\n{keys.format('us')}")
+    (tmp_path / "config").write_text(
+        "[default]\nregion = eu-west-1\n[profile work]\nregion = us-west-2\n[profile sso]\nsso_session = x\n"
+    )
+    for profile, signature in ((None, "Credential=me/{}/eu-west-1/"), ("work", "Credential=us/{}/us-west-2/")):
+        if profile:
+            monkeypatch.setenv("AWS_PROFILE", profile)
+        store.clear()
+        assert read("s3://shop/rows.parquet").equals(rows)
+        day = re.search(r"/(\d{8})/", store[0])[1]
+        assert all(signature.format(day) in one for one in store)
+    monkeypatch.setenv("AWS_PROFILE", "sso")
+    with pytest.raises(ValueError, match="aws configure export-credentials --profile sso"):
+        read("s3://shop/rows.parquet")
 
 
 def test_everything_that_speaks_arrow(rows):

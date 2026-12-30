@@ -115,10 +115,11 @@ impl Source {
         unlocked(py, || connect::files(&paths)).map(Self::new)
     }
 
-    /// Parquet in object stores: files, folders and globs, by their URLs.
+    /// Parquet in object stores: files, folders and globs, by their URLs. `saved` are settings of the stores that the
+    /// environment does not hold, by the names it has for them.
     #[staticmethod]
-    fn remote(py: Python, urls: Vec<String>) -> PyResult<Self> {
-        unlocked(py, || connect::remote(&urls)).map(Self::new)
+    fn remote(py: Python, urls: Vec<String>, saved: Vec<(String, String)>) -> PyResult<Self> {
+        unlocked(py, || connect::remote(&urls, saved)).map(Self::new)
     }
 
     /// What a connector written in Python reads.

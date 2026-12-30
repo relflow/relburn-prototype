@@ -3,6 +3,7 @@
 raises reaches the caller as it is."""
 
 from __future__ import annotations
+import configparser
 
 import glob
 import os
@@ -109,8 +110,45 @@ def local(paths: list[str]) -> Opened:
 
 def remote(urls: list[str]) -> Opened:
     """Files in object stores. As for ``local``, but that Rust reads folders and globs of Parquet too."""
-    parquet = all(format_of(url) in (None, "parquet") for url in urls)
-    return native.Source.remote(urls) if parquet else datasets(urls)
+    if not all(format_of(url) in (None, "parquet") for url in urls):
+        return datasets(urls)
+    amazon = any(urlsplit(url).scheme in ("s3", "s3a") for url in urls)
+    return native.Source.remote(urls, list(saved_by_aws().items()) if amazon else [])
+
+
+AWS = {
+    "aws_access_key_id": "AWS_ACCESS_KEY_ID",
+    "aws_secret_access_key": "AWS_SECRET_ACCESS_KEY",
+    "aws_session_token": "AWS_SESSION_TOKEN",
+}
+"""The keys of a profile that ``aws configure`` saves, and the variables that hold them in an environment."""
+
+
+def saved_by_aws() -> dict[str, str]:
+    """What the profile in use holds under ``~/.aws`` that the environment does not: its keys, unless the environment
+    has some way to get keys, and its region."""
+    profile = os.environ.get("AWS_PROFILE") or "default"
+    found: dict[str, str] = {}
+    for variable, name, section in (
+        ("AWS_CONFIG_FILE", "config", profile if profile == "default" else f"profile {profile}"),
+        ("AWS_SHARED_CREDENTIALS_FILE", "credentials", profile),
+    ):
+        parser = configparser.RawConfigParser()
+        parser.read(os.environ.get(variable) or os.path.expanduser(f"~/.aws/{name}"), encoding="utf-8")
+        found |= dict(parser[section]) if section in parser else {}
+    settings = {}
+    if "region" in found and not os.environ.keys() & {"AWS_REGION", "AWS_DEFAULT_REGION"}:
+        settings["AWS_REGION"] = found["region"]
+    ways = {"AWS_ACCESS_KEY_ID", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI"}
+    if os.environ.keys() & (ways | {"AWS_CONTAINER_CREDENTIALS_FULL_URI", "AWS_SKIP_SIGNATURE"}):
+        return settings
+    others = found.keys() & {"credential_process", "role_arn", "sso_session", "sso_start_url"}
+    if others and "aws_access_key_id" not in found:
+        raise ValueError(
+            f"the AWS profile '{profile}' has no keys but a {min(others)}, which AWS's own tools turn into some. "
+            f'Put them in the environment: eval "$(aws configure export-credentials --profile {profile} --format env)"'
+        )
+    return settings | {variable: found[name] for name, variable in AWS.items() if name in found}
 
 
 def datasets(paths: list[str]) -> Fragments:

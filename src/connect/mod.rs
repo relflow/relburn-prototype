@@ -62,7 +62,7 @@ pub trait Connector: Send + Sync {
 
 /// Object stores, in a build that has none.
 #[cfg(not(feature = "cloud"))]
-pub fn remote(_: &[String]) -> Result<Arc<dyn Connector>> {
+pub fn remote(_: &[String], _: Vec<(String, String)>) -> Result<Arc<dyn Connector>> {
     anyhow::bail!("this build reads no object stores. Build it with the 'cloud' feature")
 }
 

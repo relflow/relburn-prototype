@@ -63,12 +63,12 @@ impl AsyncFileReader for Object {
 }
 
 /// Open URLs such as `s3://shop/orders/`, each a file, a folder or a glob, as one source. Each store has the settings and
-/// credentials that the environment gives it.
-pub fn open(urls: &[String]) -> Result<Arc<dyn Connector>> {
+/// credentials that the environment gives it, and those `saved` elsewhere, by the names that the environment has for them.
+pub fn open(urls: &[String], saved: Vec<(String, String)>) -> Result<Arc<dyn Connector>> {
     let set =
         std::env::vars_os().filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)));
     let of_a_store = |name: &str| ["AWS_", "AZURE_", "GOOGLE_"].iter().any(|store| name.starts_with(store));
-    let environment: Vec<_> = set.filter(|(name, _)| of_a_store(name)).collect();
+    let environment: Vec<_> = set.filter(|(name, _)| of_a_store(name)).chain(saved).collect();
     // One client for each store, which keeps its connections and its credentials.
     let mut stores: HashMap<String, Arc<dyn ObjectStore>> = HashMap::new();
     let mut places = Vec::with_capacity(urls.len());
@@ -113,7 +113,7 @@ async fn find(store: Arc<dyn ObjectStore>, path: Path) -> Result<Vec<Object>> {
             Err(object_store::Error::NotFound { .. }) => {}
             // Windows opens no folder as a file, and calls that a lack of rights.
             Err(object_store::Error::Generic { store: "LocalFileSystem", .. }) => {}
-            Err(error) => return Err(error).with_context(|| format!("cannot find '{path}'")),
+            Err(error) => return Err(lost(error, &path)),
         }
     }
     let wanted = |found: &ObjectMeta| match &glob {
@@ -125,10 +125,18 @@ async fn find(store: Arc<dyn ObjectStore>, path: Path) -> Result<Vec<Object>> {
     };
     let folder = Path::from(text.split('/').take_while(|part| !part.contains('*')).collect::<Vec<_>>().join("/"));
     let found = store.list(Some(&folder)).try_filter(|found| ready(wanted(found))).map_ok(object);
-    let mut found: Vec<Object> = found.try_collect().await?;
+    let mut found: Vec<Object> = found.try_collect().await.map_err(|error| lost(error, &path))?;
     ensure!(!found.is_empty(), "'{path}' matches no objects: none has that name, and none is in it");
     found.sort_by(|one, other| one.path.cmp(&other.path));
     Ok(found)
+}
+
+/// Why nothing was found at a path. Without keys, S3's client asks the machine it runs on for some, as EC2's have them.
+fn lost(error: object_store::Error, path: &Path) -> anyhow::Error {
+    let keyless = error.to_string().contains("169.254.169.254");
+    let hint =
+        ", as there are no AWS credentials. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, or run `aws configure`";
+    anyhow::Error::from(error).context(format!("cannot find '{path}'{}", if keyless { hint } else { "" }))
 }
 
 impl Connector for Files<Object> {
