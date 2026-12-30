@@ -53,7 +53,7 @@ INFERENCE = "inference"
 logger = logging.getLogger("relflow")
 
 WARNED: set[str] = set()
-"""The warnings of unbounded lists that this process has given."""
+"""The warnings of unbounded lists, and of processors that only this script can import, that this process has given."""
 
 
 class Model(JupyterMixin):
@@ -563,6 +563,14 @@ class Model(JupyterMixin):
 
     def _extra(self) -> dict[str, Any]:
         """What a saved model keeps for Python: its processors, training defaults and branch defaults."""
+        for step in (*self.preprocess, *self.postprocess):
+            said = (
+                f"the model names its {step.stage} '{step.name}' as one of the script or notebook that runs now, so it "
+                "loads nowhere else. Move the function to a module"
+            )
+            if step.function.__module__ == "__main__" and said not in WARNED:
+                WARNED.add(said)
+                logger.warning(said, extra={"component": "model", "processor": step.name})
         return {
             "preprocess": [step.reference() for step in self.preprocess],
             "postprocess": [step.reference() for step in self.postprocess],
@@ -815,6 +823,12 @@ class Model(JupyterMixin):
         with mutate.override(self, *predicates, strict=strict, include_root=include_root, **values):
             yield
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        """A model pickles and copies as the file that ``save`` writes, or as its declaration before it has seen data.
+        A copy trains and changes by itself."""
+        state = {name: value for name, value in vars(self).items() if name not in PASSING}
+        return revive, (type(self), self.native.bytes() if self.native.ready else self.native.declaration, state)
+
     def save(self, path: str | Path) -> Path:
         """Write the model to one safetensors file, making its folder if there is none, and return its path.
 
@@ -843,6 +857,19 @@ class Model(JupyterMixin):
         model.postprocess = tuple(process.restore(step, "postprocess") for step in extra["postprocess"])
         model._warn_unbounded()
         return model
+
+
+PASSING = {"native", "predictors", "loops", "_run", "_snapshot"}
+"""What a model holds that no copy of it gets as it is: its network, and what is under way."""
+
+
+def revive(kind: type[Model], saved: bytes | str, state: dict[str, Any]) -> Model:
+    """A model of class ``kind`` from what ``Model.__reduce__`` kept of one."""
+    model = kind.__new__(kind)
+    model.native = native.Model.parse(saved) if isinstance(saved, bytes) else native.Model(saved)
+    model.predictors = {}
+    vars(model).update(state)
+    return model
 
 
 def header(path: Path) -> dict[str, Any]:
