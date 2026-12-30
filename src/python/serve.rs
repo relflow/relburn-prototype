@@ -1,15 +1,15 @@
 //! The server from Python. Processors take the interpreter only while they run.
 
-use anyhow::Result;
+use anyhow::{Error, Result};
 use arrow::datatypes::Schema;
 use arrow::pyarrow::PyArrowType;
 use pyo3::prelude::*;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use super::connect::steps;
 use super::model::Predictor;
-use super::unlocked;
-use crate::serve::workers::{Limits, Pipeline};
+use super::{raise, unlocked};
+use crate::serve::workers::{Limits, OnFailure, Pipeline};
 use crate::serve::{self, ServerOptions};
 
 #[pyclass(frozen, module = "relflow.native")]
@@ -24,9 +24,12 @@ impl Server {
 #[pymethods]
 impl Server {
     /// Start serving. `before` and `after` are functions from one record batch to another, `retain`
-    /// pairs names with the columns they carry along, and `version` is the one that saved the model.
+    /// pairs names with the columns they carry along, `report` is called with every exception that is no fault of a
+    /// request, and `version` is the one that saved the model.
     #[new]
-    #[pyo3(signature = (predictor, columns, *, before, after, retain, address, threads, queue, strict, version=None))]
+    #[pyo3(signature = (
+        predictor, columns, *, before, after, retain, report, address, threads, queue, strict, version=None
+    ))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         py: Python,
@@ -35,6 +38,7 @@ impl Server {
         before: Vec<Py<PyAny>>,
         after: Vec<Py<PyAny>>,
         retain: Vec<(String, String)>,
+        report: Py<PyAny>,
         address: String,
         threads: Option<usize>,
         queue: usize,
@@ -42,7 +46,14 @@ impl Server {
         version: Option<String>,
     ) -> PyResult<Self> {
         let [before, after] = [before, after].map(|calls| steps(calls.into_iter().map(|call| (call, None)).collect()));
-        let pipeline = Pipeline { predictor: predictor.0.clone(), before, after, retain, version };
+        let report: OnFailure = Arc::new(move |error: Error| {
+            Python::attach(|py| {
+                if let Err(raised) = report.call1(py, (raise(error).into_value(py),)) {
+                    raised.print(py);
+                }
+            });
+        });
+        let pipeline = Pipeline { predictor: predictor.0.clone(), before, after, retain, version, report };
         let limits = Limits { threads: threads.unwrap_or(Limits::default().threads), queue };
         let start = || -> Result<_> {
             serve::Server::start(&pipeline, &columns.0, ServerOptions { address, limits, strict, signals: false })

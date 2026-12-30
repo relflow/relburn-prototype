@@ -22,7 +22,7 @@ from relflow.given import check, dumps
 from relflow.mutate import Node, NodeSelector
 from relflow.process import Processor
 from relflow.profile import Profile
-from relflow.serve import Server
+from relflow.serve import Server, report
 from relflow.tasks import Hide, Task
 
 if TYPE_CHECKING:
@@ -714,7 +714,7 @@ class Model(JupyterMixin):
         before, after = ([step.batch for step in steps] for steps in (self.preprocess, self.postprocess))
         settings = {"threads": threads, "queue": queue, "strict": strict}
         address = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
-        steps = {"before": before, "after": after, "retain": list(retained.items())}
+        steps = {"before": before, "after": after, "retain": list(retained.items()), "report": report}
         held = native.Server(
             self._predictor(), self.native.columns(), address=address, **steps, **settings, version=self.version
         )

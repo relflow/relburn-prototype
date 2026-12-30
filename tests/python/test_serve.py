@@ -1,7 +1,9 @@
 import json
+import logging
 import signal
 import subprocess
 import sys
+import traceback
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -99,6 +101,25 @@ def test_a_processor_that_fails_says_so():
         status, answer = ask(server.url, {"x": 13})
         assert status == 422 and "no thirteen" in answer["error"]["message"]
         assert ask(server.url, {"x": 12})[0] == 200
+
+
+def test_what_fails_in_the_server_is_logged_and_not_told(caplog):
+    import relflow as rf
+
+    @rf.postprocess
+    def joined(table):
+        raise LookupError("no table 'accounts'")
+
+    model = rf.Model(x=rf.Number, y=rf.Boolean(predict=True), width=16, postprocess=joined)
+    model.fit(pa.table({"x": [1.0, 2.0], "y": [True, False]}), steps=1)
+    with model.serve(port=0, threads=1) as server, caplog.at_level(logging.ERROR, logger="relflow"):
+        assert not caplog.records
+        status, answer = ask(server.url, {"x": 12})
+    assert status == 500 and "accounts" not in answer["error"]["message"]
+    [record] = caplog.records
+    assert record.component == "serve"
+    said = "".join(traceback.format_exception(record.exc_info[1]))
+    assert "no table 'accounts'" in said and "in joined" in said
 
 
 def test_a_saved_model_is_served_from_the_shell(model, tmp_path):

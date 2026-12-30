@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Self
 
 from relflow import native
 
 __all__ = ["Server"]
+
+logger = logging.getLogger("relflow")
+
+
+def report(error: BaseException) -> None:
+    """Log what failed while a request was answered and is no fault of it, such as an exception in a postprocessor. The
+    client only hears that the server failed."""
+    logger.error("a request failed in the server", exc_info=error, extra={"component": "serve"})
 
 
 class Server:
@@ -18,6 +27,10 @@ class Server:
     and ``error`` for every row, and an Arrow answer adds a column called ``error``. ``GET /health``
     says whether the server is up, and ``GET /schema`` which columns go in and out. Predictions carry
     the relflow version that saved the model in the header ``X-RelFlow-Model-Version``.
+
+    A request whose rows cannot be read gets status 422 and the reason, also where a preprocessor raises it. What fails
+    after that, in the model or in a postprocessor, is status 500 to the client, and an error with its traceback in the
+    ``relflow`` logger.
 
     Stop it with ``stop``, by leaving its ``with`` block, or by Ctrl-C during ``wait``.
     """
