@@ -31,7 +31,7 @@ yet, and [Coming from relflow 0.7](#coming-from-relflow-07) what reads different
 ## Install
 
 ```bash
-pip install relflow==0.8.0rc1
+pip install relflow==0.8.0rc2
 ```
 
 It needs Linux and Python 3.12 or later, but not its free-threaded builds. pip takes the first wheel that fits, and
@@ -188,7 +188,9 @@ card's predictions against the CPU's. On 2026-12-24 it passed on the wheels of `
   L4, A10, L40S, A100, RTX PRO 6000 Blackwell, H100, H200, B200 and B300. The GPU tests pass on each generation. Newer
   cards multiply in TF32, so their predictions differ from the CPU's by about 0.0001, and a T4's do not. With
   `devices=2`, two T4s train 1.6 times as fast as one, and two L4s 1.2 to 1.4 times.
-- **Not tried**: macOS, Windows, AMD's and Apple's cards, and NVIDIA drivers before 580.
+- **Windows and macOS** (`.github/workflows/wheels.yml`): on GitHub's machines all Python tests pass on both, on the
+  CPU. On Windows a T4 with driver 582 trains and predicts as the CPU does, to 5e-7.
+- **Not tried**: AMD's and Apple's cards, and NVIDIA drivers before 580.
 
 How fast the cards train, in rows a second against the RTX 3090 beside a Ryzen 7950X3D. The rows have 32 orders on
 average, in batches of 64 at width 128, of 512 at 256, and of 2,048 at 512:
@@ -872,7 +874,7 @@ operations, or against the CPU.
 
 - Pretrained encoders from HuggingFace: text through a transformer (`rf.Text` reads weighted WordPieces), and
   `rf.Image`, `rf.Audio` and `rf.Video`.
-- Wheels for macOS and Windows. 0.7 runs there.
+- Wheels for Macs with Intel's processors and for Windows on ARM. 0.7 runs there.
 - `rf.Quantile`, which is gone, and reductions other than attention pooling (`reduction=None`, answers).
 - Embeddings of lists and fields: only the model's own summary is written. relflow 0.7 has no masking schedules
   either: its rates are fixed.

@@ -55,7 +55,7 @@ def path(request):
 
 
 def test_the_docs_can_read_its_header(path):
-    source = path.read_text()
+    source = path.read_text(encoding="utf-8")
     assert source.startswith("# %% [markdown]\n# ---\n")
     header = run.header(path)
     assert set(header) == HEADER
@@ -88,7 +88,7 @@ def test_the_docs_can_read_its_header(path):
 
 
 def test_the_docs_can_read_its_tags(path):
-    source = path.read_text()
+    source = path.read_text(encoding="utf-8")
     assert source.count("\n# /// script\n") == 1
     (block,) = re.findall(r"^# %%\n# /// script\n((?:#(?: .*)?\n)*)# ///$", source, re.MULTILINE)
     tags = tomllib.loads("\n".join(line[2:] for line in block.splitlines()))["tool"]["relflow"]["evidence"]
@@ -99,7 +99,7 @@ def test_the_docs_can_read_its_tags(path):
 
 
 def test_it_stands_alone(path):
-    tree = ast.parse(path.read_text())
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     imports = [name.name for node in ast.walk(tree) if isinstance(node, ast.Import) for name in node.names]
     imports += [node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
     allowed = {"numpy", "polars", "relflow"} | sys.stdlib_module_names
@@ -108,7 +108,7 @@ def test_it_stands_alone(path):
 
 
 def test_its_seed_decides_everything(path):
-    source = path.read_text()
+    source = path.read_text(encoding="utf-8")
     assert set(re.findall(r"np\.random\.(\w+)", source)) <= {"default_rng"}
     draws = re.search(r"\bmodel\.(extend|reset)\(", source)
     assert not draws or "rf.seed(" in source, "extend and reset draw new weights from the generator that rf.seed sets"
