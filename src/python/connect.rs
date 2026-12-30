@@ -1,6 +1,6 @@
 //! Sources and processors, seen from Python. Record batches cross as Arrow, uncopied.
 
-use anyhow::Result;
+use anyhow::{Context, Result, anyhow};
 use arrow::array::{RecordBatch, RecordBatchIterator, RecordBatchReader};
 use arrow::datatypes::{Schema, SchemaRef};
 use arrow::error::ArrowError;
@@ -10,7 +10,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyCapsule, PyIterator};
 use std::iter::once;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use super::unlocked;
 use crate::connect::{self, BatchStream, Connector, Memory, Scan};
@@ -97,6 +97,47 @@ impl RecordBatchReader for PythonBatches {
     }
 }
 
+/// A file of Parquet or Arrow IPC that is written table by table.
+#[pyclass(frozen, module = "relflow.native")]
+pub struct Writer(Mutex<Option<connect::Writer>>);
+
+impl Writer {
+    fn held(&self) -> Result<MutexGuard<'_, Option<connect::Writer>>> {
+        self.0.lock().map_err(|_| anyhow!("writing the file failed before"))
+    }
+}
+
+#[pymethods]
+impl Writer {
+    /// Start the file at `path`, with the rows of the file `before` first if one is given.
+    #[new]
+    fn new(
+        py: Python,
+        path: PathBuf,
+        schema: PyArrowType<Schema>,
+        before: Option<PathBuf>,
+        parquet: bool,
+    ) -> PyResult<Self> {
+        let writer = unlocked(py, || connect::Writer::create(&path, parquet, &schema.0, before.as_deref()))?;
+        Ok(Self(Mutex::new(Some(writer))))
+    }
+
+    /// Write the rows of a table.
+    fn write(&self, py: Python, table: PyArrowType<Table>) -> PyResult<()> {
+        let (batches, _) = table.0.into_inner();
+        unlocked(py, || {
+            let mut held = self.held()?;
+            let writer = held.as_mut().context("the file is closed")?;
+            batches.iter().try_for_each(|batch| writer.write(batch))
+        })
+    }
+
+    /// Finish the file.
+    fn close(&self, py: Python) -> PyResult<()> {
+        unlocked(py, || self.held()?.take().map_or(Ok(()), connect::Writer::close))
+    }
+}
+
 /// Something that yields record batches, with the steps they pass through.
 #[pyclass(frozen, module = "relflow.native")]
 pub struct Source(pub load::Source);
@@ -115,10 +156,11 @@ impl Source {
         unlocked(py, || connect::files(&paths)).map(Self::new)
     }
 
-    /// Parquet in object stores: files, folders and globs, by their URLs.
+    /// Parquet in object stores: files, folders and globs, by their URLs. `saved` are settings of the stores that the
+    /// environment does not hold, by the names it has for them.
     #[staticmethod]
-    fn remote(py: Python, urls: Vec<String>) -> PyResult<Self> {
-        unlocked(py, || connect::remote(&urls)).map(Self::new)
+    fn remote(py: Python, urls: Vec<String>, saved: Vec<(String, String)>) -> PyResult<Self> {
+        unlocked(py, || connect::remote(&urls, saved)).map(Self::new)
     }
 
     /// What a connector written in Python reads.

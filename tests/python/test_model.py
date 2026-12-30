@@ -1,5 +1,7 @@
+import copy
 import json
 import logging
+import pickle
 import subprocess
 import sys
 from pathlib import Path
@@ -99,6 +101,39 @@ def test_a_saved_model_names_what_it_cannot_import(model, tmp_path):
     with pytest.raises(ValueError, match="not a relflow model"):
         (tmp_path / "other.rf").write_bytes(b"\x02\x00\x00\x00\x00\x00\x00\x00{}")
         rf.load(tmp_path / "other.rf")
+
+
+def test_saving_warns_of_a_processor_that_only_the_script_can_import(tmp_path):
+    (tmp_path / "train.py").write_text(
+        "import relflow as rf\n"
+        "@rf.postprocess\n"
+        "def flat(table):\n"
+        "    return table\n"
+        "model = rf.Model(x=rf.Number, y=rf.Boolean(predict=True), width=16, postprocess=flat)\n"
+        "model.fit([{'x': 1.0, 'y': True}, {'x': 2.0, 'y': False}], steps=1)\n"
+        "model.save('model.rf')\n"
+        "model.save('model.rf')\n"
+    )
+    ran = subprocess.run([sys.executable, "train.py"], cwd=tmp_path, check=True, capture_output=True, text=True)
+    assert ran.stderr.count("names its postprocess 'flat' as one of the script or notebook that runs now") == 1
+    with pytest.raises(ImportError, match="needs the postprocess '__main__:flat'"):
+        rf.load(tmp_path / "model.rf")
+
+
+def test_a_model_pickles_and_a_copy_goes_its_own_way(model):
+    rows = shop.customers(30, 8)
+    want = model.predict(rows)
+    for twin in (pickle.loads(pickle.dumps(model)), copy.deepcopy(model)):
+        assert type(twin) is shop.Customer and twin.postprocess[0].bound == {"above": 0.4}
+        assert (twin.history, twin.version) == (model.history, model.version)
+        same(twin.predict(rows), want)
+        twin.fit(rows, steps=3, learning_rate=1e-2)
+        assert not twin.predict(rows).equals(want)
+    same(model.predict(rows), want)
+    # One that has seen no data yet is as it was declared.
+    fresh = pickle.loads(pickle.dumps(shop.Customer(width=32)))
+    assert fresh.targets == model.targets and fresh.profiled is None
+    fresh.fit(rows, steps=1)
 
 
 def test_small_tables_and_streams_agree(model):

@@ -65,6 +65,7 @@ fn raise(error: anyhow::Error) -> PyErr {
 #[pymodule]
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<connect::Source>()?;
+    module.add_class::<connect::Writer>()?;
     module.add_class::<model::Model>()?;
     module.add_class::<model::Predictor>()?;
     module.add_class::<model::Predictions>()?;

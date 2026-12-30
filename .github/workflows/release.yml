@@ -1,0 +1,34 @@
+# Publishes relflow on PyPI, which trusts this file in the environment "pypi": no token is kept anywhere.
+#
+# Publishing a release on GitHub starts it. It sends the wheels attached to that release, as they were tested:
+# scripts/wheels.sh builds those for Linux, and wheels.yml those for macOS and Windows.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  pypi:
+    name: PyPI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: pypi
+    permissions:
+      contents: read # the release's files
+      id-token: write # a pass for PyPI, good for this run
+    steps:
+      - name: Take the release's wheels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "relflow-${TAG#v}-*.whl" --dir dist
+          sha256sum dist/*
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          # An attestation would name this repository and its commit in a public log, for good.
+          attestations: false

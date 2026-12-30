@@ -34,6 +34,11 @@ pub struct Saver {
 impl Saver {
     /// Write a model with this network and these weights, and the state of its run if it is a checkpoint.
     pub fn save(&self, path: &Path, network: &Network, values: &Values, run: Option<&RunState>) -> Result<()> {
+        write(path, &self.bytes(network, values, run)?)
+    }
+
+    /// What [`save`](Saver::save) writes.
+    fn bytes(&self, network: &Network, values: &Values, run: Option<&RunState>) -> Result<Vec<u8>> {
         let mut metadata = HashMap::from([
             ("declaration".to_string(), serde_json::to_string(&self.schema.declared)?),
             ("profile".to_string(), serde_json::to_string(&network.encoder.learned())?),
@@ -53,19 +58,23 @@ impl Saver {
                 tensors.extend(values.map(|(at, values)| (format!("#{kind}.{at}"), vec![values.len()], &values[..])));
             }
         }
-        write(path, &tensors, metadata)
+        serialize(&tensors, metadata)
     }
 }
 
-/// Write a file aside and move it into place, so that a reader never sees half of one.
-fn write(path: &Path, tensors: &[(String, Vec<usize>, &[f32])], mut metadata: HashMap<String, String>) -> Result<()> {
+/// Tensors and all else that a model is, as the bytes of a file.
+fn serialize(tensors: &[(String, Vec<usize>, &[f32])], mut metadata: HashMap<String, String>) -> Result<Vec<u8>> {
     metadata.insert("format".to_string(), FORMAT.to_string());
     metadata.insert("version".to_string(), crate::version());
     let mut views = Vec::with_capacity(tensors.len());
     for (name, shape, values) in tensors {
         views.push((name, TensorView::new(Dtype::F32, shape.clone(), bytemuck::cast_slice(values))?));
     }
-    let bytes = safetensors::serialize(views, Some(metadata))?;
+    Ok(safetensors::serialize(views, Some(metadata))?)
+}
+
+/// Write a file aside and move it into place, so that a reader never sees half of one.
+fn write(path: &Path, bytes: &[u8]) -> Result<()> {
     let aside = path.with_extension("partial");
     std::fs::write(&aside, bytes).with_context(|| format!("cannot write '{}'", aside.display()))?;
     std::fs::rename(&aside, path).with_context(|| format!("cannot write '{}'", path.display()))
@@ -83,14 +92,18 @@ struct ModelFile {
 
 impl ModelFile {
     fn open(path: &Path) -> Result<Self> {
-        let bytes = std::fs::read(path).with_context(|| format!("cannot read '{}'", path.display()))?;
+        Self::parse(path, &std::fs::read(path).with_context(|| format!("cannot read '{}'", path.display()))?)
+    }
+
+    /// The model in the bytes of a file at `path`.
+    fn parse(path: &Path, bytes: &[u8]) -> Result<Self> {
         let not = || format!("'{}' is not a relflow model", path.display());
-        let (_, header) = SafeTensors::read_metadata(&bytes).with_context(not)?;
+        let (_, header) = SafeTensors::read_metadata(bytes).with_context(not)?;
         let metadata = header.metadata().as_ref().with_context(not)?.clone();
         let format = metadata.get("format").with_context(not)?;
         ensure!(format == FORMAT, "'{}' has format {format}, this version reads {FORMAT}", path.display());
         let mut tensors = Named::new();
-        for (name, view) in SafeTensors::deserialize(&bytes)?.tensors() {
+        for (name, view) in SafeTensors::deserialize(bytes)?.tensors() {
             ensure!(view.dtype() == Dtype::F32, "weight '{name}' is {:?}, not float32", view.dtype());
             tensors.insert(name, (view.shape().to_vec(), bytemuck::pod_collect_to_vec(view.data())));
         }
@@ -125,6 +138,19 @@ impl Model {
         saver.save(path, network, values, None)
     }
 
+    /// What [`save`](Model::save) writes, for whoever keeps models elsewhere than in files. [`parse`](Model::parse)
+    /// reads it.
+    pub fn bytes(&self) -> Result<Vec<u8>> {
+        let saver = self.saver("")?;
+        let Ready { network, values, .. } = self.ready()?;
+        saver.bytes(network, values, None)
+    }
+
+    /// Read a model from what [`bytes`](Model::bytes) gave.
+    pub fn parse(bytes: &[u8]) -> Result<Self> {
+        Ok(Self::opened(ModelFile::parse(Path::new("a copy of a model"), bytes)?)?.0)
+    }
+
     /// What saving checkpoints of a run of this model needs, taken now, with `extra` text for each file.
     ///
     /// # Errors
@@ -138,7 +164,10 @@ impl Model {
     /// Read a model that [`save`](Model::save) wrote, with its extra text. Third-party types must be
     /// registered before. A checkpoint reads as the model it averaged.
     pub fn load(path: &Path) -> Result<(Self, String)> {
-        let mut file = ModelFile::open(path)?;
+        Self::opened(ModelFile::open(path)?)
+    }
+
+    fn opened(mut file: ModelFile) -> Result<(Self, String)> {
         let mut model = Self::new(file.read("declaration")?)?;
         model.take(&mut file)?;
         model.version = file.metadata.remove("version");
@@ -180,7 +209,7 @@ impl Model {
 impl Profile {
     /// Write the profile to `path`, as a model file without a model: what [`load`](Profile::load) reads.
     pub fn save(&self, path: &Path) -> Result<()> {
-        write(path, &[], HashMap::from([("profile".to_string(), serde_json::to_string(self)?)]))
+        write(path, &serialize(&[], HashMap::from([("profile".to_string(), serde_json::to_string(self)?)]))?)
     }
 
     /// Read the profile of a file that [`save`](Profile::save), [`Model::save`] or a checkpoint of a run

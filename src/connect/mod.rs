@@ -3,11 +3,12 @@
 //! A connector answers three questions: what its columns are, how many parts it splits into, and how to stream one part.
 //! Everything else (shuffling, parallel reads, projection, batching) is built on those. Parquet is read here, a row group
 //! at a time: [`files`] on this machine, and [`remote`] ones in object stores. Python's `rf.Data` brings the rest, as
-//! connectors of its own.
+//! connectors of its own. Predictions go to files by a [`Writer`].
 
 #[cfg(feature = "cloud")]
 mod cloud;
 mod parquet;
+mod write;
 
 use anyhow::Result;
 use arrow::array::{RecordBatch, RecordBatchIterator, RecordBatchReader};
@@ -18,6 +19,7 @@ use std::sync::Arc;
 #[cfg(feature = "cloud")]
 pub use cloud::open as remote;
 pub use parquet::open as files;
+pub use write::Writer;
 
 /// One pass over one part of a source.
 pub type BatchStream = Box<dyn RecordBatchReader + Send>;
@@ -62,7 +64,7 @@ pub trait Connector: Send + Sync {
 
 /// Object stores, in a build that has none.
 #[cfg(not(feature = "cloud"))]
-pub fn remote(_: &[String]) -> Result<Arc<dyn Connector>> {
+pub fn remote(_: &[String], _: Vec<(String, String)>) -> Result<Arc<dyn Connector>> {
     anyhow::bail!("this build reads no object stores. Build it with the 'cloud' feature")
 }
 

@@ -1,6 +1,7 @@
 """Labels admitted by a profile and while training: in the order they come, with their types, counts and room, and one
 vector of each for every field that holds it."""
 
+import logging
 import warnings
 
 import numpy as np
@@ -175,3 +176,13 @@ def test_booleans_enums_and_numbers_say_what_training_saw():
     spend = learned("/spend")["raw"]
     assert (spend["mean"], spend["var"], spend["std"]) == pytest.approx((3.0, 3.5, 3.5**0.5))
     assert spend["count"] == learned("/rank")["raw"]["count"] == 4
+
+
+def test_a_warning_of_labels_read_too_little_names_their_field(caplog):
+    columns = {"plan": ["free", "pro"] * 20, "city": [str(at) for at in range(40)], "churn": [True, False] * 20}
+    model = rf.Model(plan=rf.Category, city=rf.Category, churn=rf.Boolean(predict=True), width=16)
+    model.fit(pa.table(columns), epochs=1)
+    with caplog.at_level(logging.WARNING, logger="relflow"):
+        model.test(pa.table(columns))
+    [record] = caplog.records
+    assert record.getMessage().startswith("'/city' learned 40 of its 40 labels from fewer than 10 observations each")

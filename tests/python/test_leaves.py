@@ -33,7 +33,7 @@ def test_a_class_carries_its_options_forms_and_defaults():
 
 
 def test_the_stub_for_editors_is_up_to_date():
-    with open(generate.STUB) as stub:
+    with open(generate.STUB, encoding="utf-8") as stub:
         assert stub.read() == generate.written(leaves.DESCRIPTIONS), "run: python -m relflow.generate"
 
 
@@ -272,3 +272,10 @@ def test_chances_are_true_ones():
     assert said.struct["present"].mean() == pytest.approx(0.9, abs=0.02)
     # What it says is the likelier answer.
     assert (said.struct["value"] == (said.struct["probability"] >= 0.5)).all()
+
+
+def test_places_that_are_all_the_same_are_learned():
+    rows = pa.table({"x": [float(at % 7) for at in range(64)], "home": [[52.37, 4.89]] * 64})
+    model = rf.Model(x=rf.Number, home=rf.Coordinates(predict=True), width=16)
+    model.fit(rows, epochs=5, batch_size=8, learning_rate=1e-3)
+    assert model.predict(rows)["home"].struct["value"][0].to_list() == pytest.approx([52.37, 4.89], abs=1e-3)

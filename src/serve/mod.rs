@@ -78,8 +78,9 @@ pub fn routes(pipeline: &Pipeline, trained: &Columns, limits: Limits, strict: bo
     let inputs = if pipeline.before.is_empty() { json::columns(encoder, trained) } else { json::raw(trained) };
     let blank = inputs.fields().iter().map(|field| new_null_array(field.data_type(), 1)).collect();
     let blank = RecordBatch::try_new(inputs.clone(), blank)?;
-    // A processor may refuse a row of nulls, which is no reason not to start.
-    let answered = (0..WARM).map_while(|_| pipeline.run(blank.clone()).ok()).last().map(|answer| answer.rows.schema());
+    // A processor may refuse a row of nulls, which is no reason not to start, nor to report.
+    let quiet = Pipeline { report: Arc::new(drop), ..pipeline.clone() };
+    let answered = (0..WARM).map_while(|_| quiet.run(blank.clone()).ok()).last().map(|answer| answer.rows.schema());
     let predictions = answered.as_ref().map(|columns| columns.fields());
     let version = pipeline.version.as_deref();
     Ok(Routes(Data::new(App {
@@ -187,8 +188,9 @@ pub enum Refusal {
     /// The model cannot answer the rows.
     #[error("{0}")]
     Unpredictable(String),
-    #[error("the predictions cannot be written: {0}")]
-    Unwritten(String),
+    /// No fault of the request. What failed is in the server's log, and none of the client's business.
+    #[error("the server failed on this request. Its log says how")]
+    Failed,
     #[error("too many requests are waiting. Try again in a moment")]
     Busy,
 }
@@ -199,7 +201,7 @@ impl ResponseError for Refusal {
             Refusal::Malformed(_) => StatusCode::BAD_REQUEST,
             Refusal::MediaType(_) => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Refusal::Unpredictable(_) => StatusCode::UNPROCESSABLE_ENTITY,
-            Refusal::Unwritten(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Refusal::Failed => StatusCode::INTERNAL_SERVER_ERROR,
             Refusal::Busy => StatusCode::SERVICE_UNAVAILABLE,
         }
     }
@@ -244,7 +246,7 @@ impl ResponseError for Refusal {
             body = RowAnswer,
         ),
         (status = 422, description = "The one JSON record, or the Arrow stream, cannot be predicted.", body = RowAnswer),
-        (status = 500, description = "The answer could not be written.", body = RowAnswer),
+        (status = 500, description = "The server failed on the request. Its log says how.", body = RowAnswer),
         (
             status = 503,
             description = "Too many requests are waiting.",
@@ -273,7 +275,7 @@ async fn predict_json(app: &App, body: &[u8]) -> Result<HttpResponse, Refusal> {
         app.reader.read(body).map_err(|error| Refusal::Malformed(format!("valid JSON: {error:#}")))?;
     let mut answers = Vec::new();
     for predicted in app.workers.run(batches).await? {
-        answers.extend(json::answers(&predicted).map_err(|error| Refusal::Unwritten(format!("{error:#}")))?);
+        answers.extend(json::answers(&predicted).map_err(|error| app.workers.pipeline.failed(error))?);
     }
     // Ascending, so each lands where it was in the body.
     for (at, why) in bad {
@@ -290,16 +292,19 @@ async fn predict_json(app: &App, body: &[u8]) -> Result<HttpResponse, Refusal> {
 async fn predict_arrow(app: &App, body: &[u8]) -> Result<HttpResponse, Refusal> {
     let read = || StreamReader::try_new(body, None)?.collect::<Result<Vec<_>, ArrowError>>();
     let batches = read().map_err(|error| Refusal::Malformed(format!("an Arrow IPC stream: {error}")))?;
+    if batches.is_empty() {
+        return Err(Refusal::Unpredictable("the stream has no rows".to_string()));
+    }
     let answers = app.workers.run(batches).await?;
     let version = app.version.as_ref().and_then(|version| version.to_str().ok());
     let write = || -> Result<Vec<u8>> {
         let answers = answers.into_iter().map(|answer| with_errors(answer, version)).collect::<Result<Vec<_>>>()?;
-        let schema = answers.first().context("the stream has no rows")?.schema();
+        let schema = answers.first().context("no answers")?.schema();
         let mut writer = StreamWriter::try_new(Vec::new(), &schema)?;
         answers.iter().try_for_each(|rows| writer.write(rows))?;
         Ok(writer.into_inner()?)
     };
-    let stream = write().map_err(|error| Refusal::Unpredictable(format!("{error:#}")))?;
+    let stream = write().map_err(|error| app.workers.pipeline.failed(error))?;
     Ok(HttpResponse::Ok().content_type(ARROW).body(stream))
 }
 

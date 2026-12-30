@@ -186,13 +186,14 @@ pub struct Field {
 }
 
 impl Field {
-    /// The great-circle angle between each predicted position and the true one, in radians.
+    /// The great-circle angle between each predicted position and the true one, in radians. It has a gradient of zero
+    /// where the two are the same, which a square root by itself has not.
     fn angles(&self, Truth { unit }: Truth, direction: Tensor<2>) -> Tensor<2> {
         let center = Tensor::<1>::from_floats(self.center.map(|axis| axis as f32), &direction.device());
         let direction = direction * self.scale as f32 + center.unsqueeze_dim(0);
         let predicted = direction.clone() / direction.square().sum_dim(1).sqrt();
         let cross = predicted.clone().cross(unit.clone(), 1);
-        let sine = cross.square().sum_dim(1).sqrt();
+        let sine = cross.square().sum_dim(1).clamp_min(f32::MIN_POSITIVE).sqrt();
         let cosine = (predicted * unit).sum_dim(1);
         sine.atan2(cosine)
     }

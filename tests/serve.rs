@@ -4,7 +4,7 @@
 
 mod common;
 
-use anyhow::{Result, ensure};
+use anyhow::{Result, bail, ensure};
 use arrow::array::{Array, ArrayRef, AsArray, Float64Array, RecordBatch};
 use arrow::datatypes::Float32Type;
 use arrow::ipc::{reader::StreamReader, writer::StreamWriter};
@@ -38,7 +38,8 @@ fn fixture() -> Fixture {
     model.adopt(model.profile(&source(customers(200, 0)), SampleSize::All, 1).unwrap(), 1).unwrap();
     let predictor = Arc::new(model.predictor(&Device::flex()).unwrap());
     let version = Some("9.9.9".to_string());
-    let pipeline = Pipeline { predictor, before: Vec::new(), after: Vec::new(), retain: Vec::new(), version };
+    let report = Arc::new(|error| panic!("{error:#}"));
+    let pipeline = Pipeline { predictor, before: Vec::new(), after: Vec::new(), retain: Vec::new(), version, report };
     Fixture { model, pipeline }
 }
 
@@ -180,6 +181,39 @@ fn a_bad_row_fails_alone() {
     let (status, answer) = ask(strict.address, &json!({"age": 40, "ages": 1}));
     assert_eq!(status, 422);
     assert!(answer["error"]["message"].as_str().unwrap().contains("ages"), "{answer}");
+}
+
+/// Fails in another way for one row, for two and for three.
+struct Broken;
+
+impl BatchStep for Broken {
+    fn apply(&self, rows: RecordBatch) -> Result<RecordBatch> {
+        match rows.num_rows() {
+            1 => bail!("a table is gone"),
+            2 => panic!("a table is lost"),
+            3 => Ok(rows.slice(0, 1)),
+            _ => Ok(rows),
+        }
+    }
+}
+
+#[test]
+fn what_fails_in_the_server_is_reported_and_not_told() {
+    let mut fixture = fixture();
+    let reported = Arc::new(Mutex::new(Vec::new()));
+    let reports = reported.clone();
+    fixture.pipeline.report = Arc::new(move |error| reports.lock().unwrap().push(format!("{error:#}")));
+    fixture.pipeline.after = vec![Arc::new(Broken)];
+    let server = fixture.serve(limits(1, 4), false);
+    assert!(reported.lock().unwrap().is_empty(), "the rows of the warm-up are nobody's request");
+    for (count, why) in [(1, "is gone"), (2, "is lost"), (3, "turned the 3 row(s) of a request into 1")] {
+        let (status, answer) = ask(server.address, &json!(vec![json!({"age": 30}); count]));
+        assert_eq!((status, &answer["error"]["status_code"]), (500, &json!(500)));
+        assert!(!answer.to_string().contains("table") && !answer.to_string().contains("row(s)"), "{answer}");
+        let reported = std::mem::take(&mut *reported.lock().unwrap());
+        assert!(reported.len() == 1 && reported[0].contains(why), "{reported:?}");
+    }
+    assert_eq!(ask(server.address, &json!(vec![json!({"age": 30}); 4])).0, 200);
 }
 
 /// Holds whoever passes until it is opened, and fails for rows of the age 13.

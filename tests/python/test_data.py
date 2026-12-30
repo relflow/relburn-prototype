@@ -3,6 +3,8 @@ reads its data once an epoch, and nothing is read until a model's method starts.
 
 import http.server
 import json
+import os
+import re
 import threading
 
 import numpy as np
@@ -205,7 +207,9 @@ def test_parquet_in_an_object_store_is_read_by_row_group_and_column(rows, tmp_pa
         read(f"file://{tmp_path}/nothing/")
 
 
-def test_an_object_store_gets_the_credentials_of_the_environment(rows, tmp_path, monkeypatch):
+@pytest.fixture
+def store(rows, tmp_path, monkeypatch):
+    """An object store with the file ``s3://shop/rows.parquet``, and what signed each request to it."""
     pq.write_table(rows, tmp_path / "rows.parquet")
     file, signed = (tmp_path / "rows.parquet").read_bytes(), []
 
@@ -231,13 +235,40 @@ def test_an_object_store_gets_the_credentials_of_the_environment(rows, tmp_path,
 
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Store) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
+        for name in [name for name in os.environ if name.startswith("AWS_")]:
+            monkeypatch.delenv(name)
         monkeypatch.setenv("AWS_ENDPOINT", f"http://127.0.0.1:{server.server_port}")
         monkeypatch.setenv("AWS_ALLOW_HTTP", "true")
-        monkeypatch.setenv("AWS_ACCESS_KEY_ID", "somebody")
-        monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
-        assert read("s3://shop/rows.parquet").equals(rows)
+        monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "credentials"))
+        monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "config"))
+        yield signed
         server.shutdown()
-    assert signed and all("Credential=somebody/" in one for one in signed)
+
+
+def test_an_object_store_gets_the_credentials_of_the_environment(rows, store, tmp_path, monkeypatch):
+    (tmp_path / "credentials").write_text("[default]\naws_access_key_id = saved\naws_secret_access_key = secret\n")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "somebody")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
+    assert read("s3://shop/rows.parquet").equals(rows)
+    assert store and all("Credential=somebody/" in one for one in store)
+
+
+def test_an_object_store_gets_what_aws_configure_saved(rows, store, tmp_path, monkeypatch):
+    keys = "aws_access_key_id = {0}\naws_secret_access_key = secret\n"
+    (tmp_path / "credentials").write_text(f"[default]\n{keys.format('me')}[work]\n{keys.format('us')}")
+    (tmp_path / "config").write_text(
+        "[default]\nregion = eu-west-1\n[profile work]\nregion = us-west-2\n[profile sso]\nsso_session = x\n"
+    )
+    for profile, signature in ((None, "Credential=me/{}/eu-west-1/"), ("work", "Credential=us/{}/us-west-2/")):
+        if profile:
+            monkeypatch.setenv("AWS_PROFILE", profile)
+        store.clear()
+        assert read("s3://shop/rows.parquet").equals(rows)
+        day = re.search(r"/(\d{8})/", store[0])[1]
+        assert all(signature.format(day) in one for one in store)
+    monkeypatch.setenv("AWS_PROFILE", "sso")
+    with pytest.raises(ValueError, match="aws configure export-credentials --profile sso"):
+        read("s3://shop/rows.parquet")
 
 
 def test_everything_that_speaks_arrow(rows):
@@ -399,20 +430,148 @@ def test_training_reads_records_from_a_function():
     assert len(reports) == 3 and reports[-1]["validation"] < reports[0]["validation"]
 
 
-def test_predictions_go_where_they_are_sent(rows, tmp_path):
-    @rf.postprocess
-    def flat(table):
-        return table.select("customer_id", churn=pl.col("churn").struct.field("probability"))
+SUFFIXES = (".parquet", ".arrow", ".jsonl", ".csv")
 
-    for steps, suffixes in (((), (".parquet", ".arrow", ".jsonl")), (flat, (".csv",))):
-        trained = model(plan=rf.Category, churn=rf.Boolean(predict=True), postprocess=steps)
-        trained.fit(rows, steps=2)
-        want = trained.predict(rows, retain=["customer_id"])
-        for suffix in suffixes:
-            path = tmp_path / f"out{suffix}"
-            assert trained.predict(rows, into=path, retain=["customer_id"], batch_size=16) is None
-            assert read(path)["customer_id"].to_pylist() == want["customer_id"].to_list()
-    # A file has one row group for many batches.
-    assert pq.ParquetFile(tmp_path / "out.parquet").num_row_groups == 1
+
+@pytest.fixture(scope="module")
+def churner():
+    trained = model(plan=rf.Category, churn=rf.Boolean(predict=True))
+    trained.fit(shop.customers(40), steps=2)
+    return trained
+
+
+@pytest.mark.parametrize("suffix", SUFFIXES)
+def test_predictions_go_to_a_file_after_those_it_holds(churner, rows, suffix, tmp_path):
+    # The folder is made.
+    path, want = tmp_path / "out" / f"rows{suffix}", churner.predict(rows, retain=["customer_id"])
+    for times in (1, 2, 3):
+        assert churner.predict(rows, into=path, retain=["customer_id"], batch_size=16) is None
+        found = pl.from_arrow(read(path))
+        assert found["customer_id"].to_list() == want["customer_id"].to_list() * times
+        chances = found["churn.probability"] if suffix == ".csv" else found["churn"].struct["probability"]
+        assert chances.to_list() == pytest.approx(want["churn"].struct["probability"].to_list() * times)
+    if suffix == ".parquet":
+        # One row group for the batches of every call.
+        assert pq.ParquetFile(path).num_row_groups == 1
+    if suffix == ".csv":
+        assert found.columns == ["customer_id", "churn.value", "churn.probability", "churn.present"]
+    assert [file.name for file in path.parent.iterdir()] == [path.name]
+
+
+@pytest.mark.parametrize("suffix", SUFFIXES)
+def test_a_file_of_other_columns_or_another_format_is_refused_and_kept(churner, rows, suffix, tmp_path):
+    path = tmp_path / f"rows{suffix}"
+    churner.predict(rows, into=path, retain=["customer_id"])
+    held = path.read_bytes()
+    for retain, why in (
+        (["plan"], "it has 'customer_id'.* where they have 'plan'"),
+        (["customer_id", "plan"], "'plan'"),
+    ):
+        with pytest.raises(ValueError, match=f"rows{suffix}' cannot take these predictions: .*{why}"):
+            churner.predict(rows, into=path, retain=retain)
+        assert path.read_bytes() == held
+    path.write_text("no such file\n")
+    with pytest.raises(ValueError, match="cannot take these predictions"):
+        churner.predict(rows, into=path, retain=["customer_id"])
+    assert path.read_text() == "no such file\n" and list(tmp_path.iterdir()) == [path]
+
+
+def test_a_target_of_another_type_does_not_fit(churner, rows, tmp_path):
+    number = model(plan=rf.Category, churn=rf.Enum(values=["no", "yes"], predict=True))
+    number.fit(pl.from_arrow(rows).with_columns(churn=pl.lit("no")), steps=1)
+    for suffix, why in (
+        (".parquet", "(Boolean).* where they have"),
+        (".jsonl", "true or false where they have a text"),
+    ):
+        path = tmp_path / f"rows{suffix}"
+        churner.predict(rows, into=path)
+        with pytest.raises(ValueError, match=re.escape(why) if suffix == ".jsonl" else why):
+            number.predict(rows, into=path)
+
+
+@pytest.mark.parametrize("suffix", SUFFIXES)
+@pytest.mark.parametrize("there", [True, False])
+def test_a_job_that_fails_leaves_the_file_as_it_was(churner, rows, suffix, there, tmp_path):
+    path = tmp_path / f"rows{suffix}"
+    if there:
+        churner.predict(rows, into=path, retain=["customer_id"])
+    held = path.read_bytes() if there else None
+
+    def broken():
+        yield rows
+        raise LookupError("the rest is gone")
+
+    with pytest.raises(LookupError, match="the rest is gone"):
+        churner.predict(broken, into=path, retain=["customer_id"], batch_size=16)
+    assert [file.read_bytes() for file in tmp_path.iterdir()] == ([held] if there else [])
+
+
+def test_a_file_that_changes_meanwhile_is_not_overwritten(rows, tmp_path):
+    path = tmp_path / "rows.jsonl"
+
+    @rf.postprocess
+    def meddle(table):
+        if table["customer_id"][0] > 0:
+            path.write_text("somebody else's\n")
+        return table
+
+    trained = model(plan=rf.Category, churn=rf.Boolean(predict=True), postprocess=meddle)
+    trained.fit(rows, steps=1)
+    with pytest.raises(RuntimeError, match="changed while these predictions were made, so they are in"):
+        trained.predict(rows, into=path, retain=["customer_id"], batch_size=16)
+    [aside] = [file for file in tmp_path.iterdir() if file != path]
+    assert path.read_text() == "somebody else's\n" and len(aside.read_text().splitlines()) == 40
+
+
+def test_files_of_other_writers_are_added_to(churner, rows, tmp_path):
+    want = churner.predict(rows, retain=["customer_id"])
+    want.write_parquet(tmp_path / "polars.parquet")
+    pq.write_table(want.to_arrow(), tmp_path / "pyarrow.parquet", row_group_size=7)
+    want.write_ipc(tmp_path / "polars.arrow")
+    # Without a line break at its end.
+    (tmp_path / "rows.jsonl").write_text(want.write_ndjson().rstrip())
+    for path in list(tmp_path.iterdir()):
+        churner.predict(rows, into=path, retain=["customer_id"])
+        assert read(path)["customer_id"].to_pylist() == want["customer_id"].to_list() * 2
+
+
+def test_every_reader_opens_lists_that_a_branch_cut_or_read_no_record_of(tmp_path):
+    class Order(rf.Branch):
+        amount = rf.Number(predict=True)
+        heading = rf.Vector(size=2, predict=True)
+
+    trained = model(plan=rf.Category, orders=Order(length=2), going=rf.Vector(size=2, predict=True))
+    trained.fit(shop.customers(40), steps=2)
+    order = {"channel": "web"}
+    held = [[order] * 4, [None, order], [], None]
+    path = tmp_path / "rows.parquet"
+    trained.predict(pa.table({"plan": ["free"] * 4, "orders": held}), into=path)
+    for found in (pq.read_table(path).to_pylist(), pl.read_parquet(path).to_dicts(), duckdb_rows(path)):
+        first, second, empty, none = (row["orders"] for row in found)
+        # Of four records, the model read the last two.
+        assert [record["amount"] is None for record in first] == [True, True, False, False]
+        assert second[0] is None and len(second[1]["heading"]["value"]) == 2
+        assert (empty, none) == ([], None)
+    # Vectors keep their size outside of lists.
+    assert pl.read_parquet(path)["going"].struct["value"].dtype == pl.Array(pl.Float32, 2)
+
+
+def duckdb_rows(path):
+    return pl.from_arrow(duckdb.sql(f"select * from '{path}'").to_arrow_table()).to_dicts()
+
+
+def test_predictions_need_a_file_that_can_hold_them(churner, rows, tmp_path):
     with pytest.raises(ValueError, match="Name a file that ends with"):
-        trained.predict(rows, into=tmp_path / "out.txt", retain=["customer_id"])
+        churner.predict(rows, into=tmp_path / "out.txt")
+    with pytest.raises(ValueError, match="files on this machine"):
+        churner.predict(rows, into="s3://shop/out.parquet")
+
+    @rf.postprocess
+    def listed(table):
+        return table.with_columns(ids=pl.concat_list("customer_id"))
+
+    lists = model(plan=rf.Category, churn=rf.Boolean(predict=True), postprocess=listed)
+    lists.fit(rows, steps=1)
+    with pytest.raises(ValueError, match="CSV holds no lists, and 'ids' is one"):
+        lists.predict(rows, into=tmp_path / "out.csv", retain=["customer_id"])
+    assert not list(tmp_path.iterdir())

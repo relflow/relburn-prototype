@@ -111,8 +111,9 @@ class Data:
         a file, a folder, or a glob, or a list of these, read in its order.
 
         relflow reads Parquet itself, a row group at a time across readers and only in the columns the model's
-        fields need, with the credentials the environment gives, as each store's own tools find them. Other files are
-        read as ``local`` reads them.
+        fields need. Credentials and settings come from the environment, such as ``AWS_ACCESS_KEY_ID``,
+        ``GOOGLE_APPLICATION_CREDENTIALS`` and ``AZURE_STORAGE_ACCOUNT_NAME``, and for S3 also from what
+        ``aws configure`` saved. Other files are read as ``local`` reads them.
         """
         urls = connectors.listed(url)
         for one in urls:

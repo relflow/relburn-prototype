@@ -77,6 +77,14 @@ class Processor:
         batches = table.to_batches()
         return batches[0] if batches else pa.RecordBatch.from_pylist([], table.schema)
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        """It pickles as a saved model names it, as its module holds the processor under the function's name."""
+        return restore, (self.reference(), self.stage)
+
+    def __deepcopy__(self, _: Any) -> Self:
+        """Itself, as it never changes."""
+        return self
+
     def reference(self) -> dict[str, Any]:
         """Where a saved model finds this processor again."""
         module, name = self.function.__module__, self.function.__qualname__

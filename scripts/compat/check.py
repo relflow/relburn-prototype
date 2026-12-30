@@ -3,13 +3,13 @@
     python check.py [DEVICE] [ROWS] [EXTRA ...]        DEVICE is auto, cpu or cuda:0
 
 It trains a small model with every common kind of field, predicts, saves, loads and predicts again, and holds a card's
-predictions against the CPU's, also of customers without any orders. Its last line is "RESULT " and JSON: where it ran,
-how far it came, and how long each part took. It needs nothing but the wheel. systems.sh runs it in clean Linux
+predictions against the CPU's, also of customers without any orders. It says each part as it ends, and its last line is
+"RESULT " and JSON: where it ran, how far it came, and how long each part took. It needs nothing but the wheel. systems.sh runs it in clean Linux
 systems, and cards.py on Modal's cards.
 
 Extras, for a card:
 
-    speed    rows a second at three sizes of work
+    speed    rows a second at three sizes of work, of which the largest takes a T4 most of an hour
     memory   a batch that few cards train at once, which fit has to split
     two      each step shared by two cards, against one card alone
     starve   more than the card has room for, which has to be a MemoryError, and a fit after it
@@ -60,7 +60,8 @@ class Report:
         self.found["at"], self.clock = part, time.perf_counter()
 
     def end(self, **found):
-        self.found["seconds"][self.found["at"]] = round(time.perf_counter() - self.clock, 2)
+        self.found["seconds"][self.found["at"]] = took = round(time.perf_counter() - self.clock, 2)
+        print(f"{self.found['at']}: {took} s {found or ''}", flush=True)
         self.found |= found
 
 

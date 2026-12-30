@@ -29,8 +29,9 @@ def warn(address: str, strata: str, few: int, size: int, least: int) -> None:
         "minimum_observations": least,
     }
     logger.warning(
-        f"vocabulary entries have fewer than {ENOUGH} training observations; cold-start representations may "
-        "affect metrics or predictions. Continue training and evaluate low-exposure labels separately.",
+        f"'{address}' learned {few} of its {size} labels from fewer than {ENOUGH} observations each: cold-start "
+        "representations may affect metrics or predictions. Continue training and evaluate low-exposure labels "
+        "separately.",
         extra=context,
     )
 

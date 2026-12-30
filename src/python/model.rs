@@ -9,7 +9,7 @@ use burn::tensor::Device;
 use pyo3::call::PyCallArgs;
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
-use pyo3::types::{IntoPyDict, PyBool, PyDict, PyInt};
+use pyo3::types::{IntoPyDict, PyBool, PyBytes, PyDict, PyInt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -165,6 +165,16 @@ impl Model {
     fn load(py: Python, path: PathBuf) -> PyResult<(Self, String)> {
         let (model, extra) = unlocked(py, || model::Model::load(&path))?;
         Ok((Self(model), extra))
+    }
+
+    /// The model as bytes, which `parse` reads.
+    fn bytes<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        Ok(PyBytes::new(py, &unlocked(py, || self.0.bytes())?))
+    }
+
+    #[staticmethod]
+    fn parse(py: Python, bytes: &[u8]) -> PyResult<Self> {
+        Ok(Self(unlocked(py, || model::Model::parse(bytes))?))
     }
 
     /// Write the model. `extra` is text the caller gets back when loading.

@@ -5,7 +5,7 @@ any of them. This is a **release candidate of 0.8**, which is written in Rust, o
 PyTorch.
 
 ```bash
-pip install relflow==0.8.0rc1
+pip install relflow==0.8.0rc2
 ```
 
 `pip install relflow` still brings 0.7. The two differ, and a model saved by one does not load in the other: see
@@ -62,10 +62,12 @@ pip takes the wheel that fits, for Python 3.12 and later:
 | Linux on x86-64, glibc 2.34 or later: RHEL 9, Ubuntu 22.04, Debian 12 and newer | NVIDIA's cards, and the CPU where there is none | 62 MB |
 | Linux on x86-64, glibc 2.28 or later: RHEL 8 | the CPU | 16 MB |
 | Linux on 64-bit ARM, glibc 2.28 or later | the CPU | 14 MB |
+| Windows on x86-64 | NVIDIA's cards, and the CPU where there is none | 55 MB |
+| macOS 11 or later on Apple silicon | the CPU | 14 MB |
 
 A card needs NVIDIA's driver, 580 or newer, and no CUDA toolkit. A model's first fit on a card compiles its kernels for
-two to four minutes. They are kept in `~/.cache/cubecl`, so its later fits start within seconds. `device="cpu"` leaves
-the card alone. There are no wheels for macOS and Windows, where 0.7 runs.
+two to four minutes, and longer on Windows. They are kept in `~/.cache/cubecl`, so its later fits start within seconds.
+`device="cpu"` leaves the card alone. Apple's cards are not used, and there is no wheel for Macs with Intel's processors.
 
 ## Coming from 0.7
 
