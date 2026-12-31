@@ -111,6 +111,7 @@ mod card {
     use crate::model::network::Network;
     use crate::model::train::{Begun, TrainingStep};
     use crate::nn::gpu;
+    use crate::nn::stream::DeviceStream;
     use crate::nn::weights::Values;
 
     /// The probe, on a card: `None` where `fit.device` is none, or its runtime states no size, or there are no
@@ -130,7 +131,18 @@ mod card {
             return Ok(None);
         };
         let mut heaviest = heaviest.iter();
-        let steps = |rows| steps(network, values, heaviest.next().context("a batch for each size")?, rows, fit);
+        // Each try has a stream of its own, as the pages of one that computed more are too large for it: 1,300 rows took
+        // 85% of a card after 2,600 had been tried, and 76% by themselves. The last one's is the next to be lent, so the
+        // training goes on there, with pages of the right size.
+        let mut stream: Option<DeviceStream> = None;
+        let steps = |rows| {
+            let batch = heaviest.next().context("a batch for each size")?;
+            if let Some(larger) = stream.take() {
+                larger.retire();
+                gpu::recover(&fit.device)?;
+            }
+            stream.insert(DeviceStream::fresh()).run(|| steps(network, values, batch, rows, fit))
+        };
         descend(fit.batch_size, steps).map(Some)
     }
 

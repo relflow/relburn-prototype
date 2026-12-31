@@ -67,6 +67,13 @@ pub fn release(device: &Device) -> Result<()> {
     cube.client().memory_cleanup().map_err(read::failed)
 }
 
+/// [`release`] all that work held which ran out of memory. The card has to be done with it first: after a training step
+/// that failed, a release alone left 6 GB of it. What the card says of that work was said when it failed.
+pub fn recover(device: &Device) -> Result<()> {
+    let _ = device.sync();
+    release(device)
+}
+
 /// Have CubeCL keep the kernels it compiles, unless its configuration is someone else's to give.
 ///
 /// Where CubeCL finds no configuration file of its own from the working directory up ([`configured`]), it takes its
