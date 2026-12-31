@@ -54,7 +54,8 @@ scripts/wheels.sh                                            # the three wheels,
 ```
 
 Tests: `cargo test --release --features serve`, and `pytest` once `uv pip install duckdb pytest` has brought
-what it needs.
+what it needs. `uvx pre-commit install` checks the form of the code before every commit, and runs clippy before every
+push. CI (`.github/workflows/ci.yml`) runs all of it for every pull request.
 
 ### Try it
 
@@ -118,7 +119,7 @@ its `returned`. While it trains, `fit` shows one line in a terminal or a noteboo
 `--features cuda` builds in Burn's CUDA backend, and models then train and predict on the first card they find:
 
 ```bash
-. scripts/gpu-env.sh                                               # what a build and a run need: see below
+uv pip install pip && .venv/bin/python scripts/libdevice.py         # CUDA's math functions, once: see below
 .venv/bin/maturin develop --release --features python,serve,cuda
 ```
 
@@ -133,10 +134,11 @@ It was measured on one RTX 3090 with NVIDIA's driver 580, which speaks CUDA 13.0
   with, 320 MB, to `~/.local/share/tracel`. A wheel of this build is 62 MB.
 - **NVIDIA's driver to run with**, and nothing else for a wheel of `scripts/wheels.sh`. Without a driver it uses the
   CPU.
-- **CUDA's math functions, for a build of your own.** CubeCL compiles kernels with them, from
-  `nvvm/libdevice/libdevice.10.bc` under `CUDA_PATH`. A wheel of `scripts/wheels.sh` holds the file. A CUDA toolkit has
-  it, and so does the Triton wheel that PyTorch installs, where `scripts/gpu-env.sh` finds it. Without it the first
-  fit raises `ValueError`, whose last line says that libdevice.10.bc was not found and to set `CUDA_PATH`.
+- **CUDA's math functions, for a build of your own.** CubeCL compiles kernels with them. A wheel of `scripts/wheels.sh`
+  holds the file, and `scripts/libdevice.py` puts it into this checkout, at `python/relflow/cuda`, where relflow finds
+  it. A CUDA toolkit that `CUDA_PATH` names comes first, as `nvvm/libdevice/libdevice.10.bc`, and `cargo test` with the
+  `cuda` feature needs `CUDA_PATH` to name one of the two. Without the file the first fit raises `ValueError`, whose
+  last line says that libdevice.10.bc was not found and to set `CUDA_PATH`.
 - **Time to compile, once.** CubeCL compiles each kernel the first time a model runs it, and times a few ways of
   running some. A model's first fit spends two to four minutes on that; its later fits, in any process, spend
   seconds, because the kernels are kept: in `~/.cache/cubecl`, or under `target/` when the run starts inside a Cargo
@@ -144,7 +146,7 @@ It was measured on one RTX 3090 with NVIDIA's driver 580, which speaks CUDA 13.0
   second on a machine compiles for itself once.
 - **Its own `cubecl.toml`, if you want one.** CubeCL reads its settings from a `cubecl.toml` in the working
   directory or above it. Where there is one, relflow leaves every setting to it, kept kernels too, so the file
-  has to ask for them. The script writes this one, whose `minimal` level makes a first fit about a tenth shorter:
+  has to ask for them. The `minimal` level of this one makes a first fit about a tenth shorter:
 
   ```toml
   [autotune]
@@ -178,13 +180,13 @@ def after():                                                          # and then
 
 ### Where it runs
 
-`scripts/compat/check.py` fits, predicts, saves and loads a small model with every common kind of field, and holds a
+`scripts/check.py` fits, predicts, saves and loads a small model with every common kind of field, and holds a
 card's predictions against the CPU's. On 2026-12-24 it passed on the wheels of `scripts/wheels.sh`:
 
-- **Linux systems** (`scripts/compat/systems.sh`): RHEL 8 and 9, AlmaLinux 8, Amazon Linux 2023, Ubuntu 20.04 to 26.04,
+- **Linux systems**, each a clean container: RHEL 8 and 9, AlmaLinux 8, Amazon Linux 2023, Ubuntu 20.04 to 26.04,
   Debian 12 and 13, and Fedora 45, on Python 3.12 to 3.15. Alpine and free-threaded Python have no wheel.
 - **64-bit ARM**: a Neoverse V1 server.
-- **NVIDIA cards** (`scripts/compat/cards.py`, on Modal): the RTX 3090 here with driver 580, and with driver 620 a T4,
+- **NVIDIA cards**: the RTX 3090 here with driver 580, and with driver 620 a T4,
   L4, A10, L40S, A100, RTX PRO 6000 Blackwell, H100, H200, B200 and B300. The GPU tests pass on each generation. Newer
   cards multiply in TF32, so their predictions differ from the CPU's by about 0.0001, and a T4's do not. With
   `devices=2`, two T4s train 1.6 times as fast as one, and two L4s 1.2 to 1.4 times.

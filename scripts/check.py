@@ -4,8 +4,8 @@
 
 It trains a small model with every common kind of field, predicts, saves, loads and predicts again, and holds a card's
 predictions against the CPU's, also of customers without any orders. It says each part as it ends, and its last line is
-"RESULT " and JSON: where it ran, how far it came, and how long each part took. It needs nothing but the wheel. systems.sh runs it in clean Linux
-systems, and cards.py on Modal's cards.
+"RESULT " and JSON: where it ran, how far it came, and how long each part took. It needs nothing but the
+wheel. GitHub runs it on the wheels for macOS and Windows (.github/workflows/wheels.yml).
 
 Extras, for a card:
 
