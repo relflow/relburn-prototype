@@ -53,8 +53,8 @@ a column called `error`.
 ## Fit into memory
 
 A batch has 1,024 rows, which `batch_size` changes. Rows with very long lists can be too much for a
-graphics card at that size. The error says so, and a smaller batch solves it:
+graphics card at that size. relflow then halves the batch until it fits, and goes on with that many
+rows, so there is nothing to set.
 
-```python
-model.predict("requests/*.parquet", into="predictions.parquet", batch_size=128)
-```
+The job only stops if a single row doesn’t fit. A shorter
+[`length`](/concepts/branches/#choose-how-many-records-to-read) for its longest list takes less memory.
