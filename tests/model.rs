@@ -6,7 +6,9 @@ use arrow::array::{Array, ArrayRef, AsArray, RecordBatch};
 use arrow::compute::concat;
 use arrow::datatypes::{Float32Type, Float64Type};
 use burn::tensor::{Device, Tensor};
-use common::{customers, customers_without, declaration, dropped, source, stepped};
+#[cfg(feature = "cuda")]
+use common::numbers;
+use common::{alike, customers, customers_without, declaration, dropped, source, stepped};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use relflow::connect::Memory;
@@ -115,13 +117,6 @@ fn few_and_many() -> [RecordBatch; 4] {
     [customers(60, 8), without("items", 5), without("orders", 3), without("orders", 1)]
 }
 
-fn alike(want: &[f32], got: &[f32], rough: f32) {
-    assert_eq!(want.len(), got.len());
-    for (a, b) in want.iter().zip(got) {
-        assert!((a - b).abs() < rough * a.abs().max(1.0), "{b} for {a}");
-    }
-}
-
 #[test]
 fn predictions_are_the_same_where_gradients_are_recorded() {
     for model in networks() {
@@ -154,25 +149,6 @@ fn a_card_predicts_as_the_cpu_does_whichever_lists_are_empty() {
             asked.iter().zip(&want).for_each(|(rows, want)| alike(want, &said(&card, rows), 1e-2));
         }
     }
-}
-
-/// Every number of some predictions.
-#[cfg(feature = "cuda")]
-fn numbers(rows: &RecordBatch) -> Vec<f32> {
-    fn walk(value: &serde_json::Value, found: &mut Vec<f32>) {
-        match value {
-            serde_json::Value::Number(number) => found.push(number.as_f64().unwrap() as f32),
-            serde_json::Value::Array(items) => items.iter().for_each(|item| walk(item, found)),
-            serde_json::Value::Object(fields) => fields.values().for_each(|field| walk(field, found)),
-            _ => {}
-        }
-    }
-    let mut written = arrow::json::ArrayWriter::new(Vec::new());
-    written.write(rows).unwrap();
-    written.finish().unwrap();
-    let mut found = Vec::new();
-    walk(&serde_json::from_slice(&written.into_inner()).unwrap(), &mut found);
-    found
 }
 
 #[test]

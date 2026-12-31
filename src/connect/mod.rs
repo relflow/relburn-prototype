@@ -90,7 +90,7 @@ impl Connector for Memory {
 }
 
 /// A batch in slices of up to `rows` rows.
-pub(crate) fn slices(batch: RecordBatch, rows: usize) -> impl Iterator<Item = RecordBatch> {
+fn slices(batch: RecordBatch, rows: usize) -> impl Iterator<Item = RecordBatch> {
     (0..batch.num_rows()).step_by(rows).map(move |start| batch.slice(start, rows.min(batch.num_rows() - start)))
 }
 

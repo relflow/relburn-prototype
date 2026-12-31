@@ -96,7 +96,8 @@ computes, in `nn/mixer.rs` or `nn/reduction.rs`, where `build` picks it by that 
 gradient. Where one formula takes several of Burn's operations back together, it is a closure for `own_gradient` in
 `nn/gradient.rs`, as the norm's is. Where Burn is slow on the CPU, predictions take a loop from `nn/cpu.rs` instead,
 which needs no gradient. On a card, attention has kernels of its own: `nn/attention/card.rs` shows how Burn's backends
-take such an extension. Its tests need a card: `cargo test --release --features serve,cuda --lib`.
+take such an extension. Its tests need a card: `cargo test --release --features serve,cuda --lib`. `--test memory` fills
+one, to see that predictions still come where there is no room for a batch.
 
 **A setting** is one field in the struct that holds it, such as `Fit` in `model/fit.rs`, with its limits and its doc
 comment. Python reads its default, its checks and its help from there. A test in `tests/python/test_leaves.py` fails

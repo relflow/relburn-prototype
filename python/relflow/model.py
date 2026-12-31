@@ -609,7 +609,7 @@ class Model(JupyterMixin):
                 own there. A file that is there gets them after its own rows, and one of other columns is refused. A
                 call that fails leaves it as it was.
             retain: Columns to carry along, or a mapping from new names to columns.
-            batch_size: Most rows to predict at once.
+            batch_size: Most rows to predict at once. A card without room for so many predicts fewer at once.
             errors: What to do about a row with a value its field cannot read. ``raise`` fails.
                 ``column`` predicts it as if the value were unreadable, and says what was wrong in a
                 column called ``error``.
@@ -623,7 +623,7 @@ class Model(JupyterMixin):
             the task asked about the value. A model with ``embed=True`` adds ``embedding``.
 
         Raises:
-            MemoryError: The card ran out of memory. A smaller ``batch_size`` takes less.
+            MemoryError: The card has no room for a single row. A shorter ``length`` of a branch takes less.
         """
         check("pass", "predict", batch_size=batch_size, errors=errors)
         device = training.settle(device)
