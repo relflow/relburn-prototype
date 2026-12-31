@@ -51,21 +51,25 @@ export default defineConfig({
           label: 'Get started',
           items: [
             { label: 'What is relflow?', slug: '' },
-            { label: 'Featureless modeling', slug: 'featureless' },
-            { label: 'Modular modeling', slug: 'modular' },
-            { label: 'Model scaling', slug: 'scaling' },
             { label: 'Installation', slug: 'installation' },
+            { label: 'Your first model', slug: 'concepts/models' },
           ],
         },
         {
           label: 'Core concepts',
           items: [
-            { label: 'Model trees', slug: 'concepts/models' },
-            { label: 'Context branches', slug: 'concepts/branches' },
             { label: 'Leaf types', slug: 'concepts/data-types' },
-            { label: 'Data flow', slug: 'concepts/data-flow' },
-            { label: 'Targets & masking', slug: 'concepts/targets' },
-            { label: 'Runtime', slug: 'concepts/runtime' },
+            { label: 'Lists of records', slug: 'concepts/branches' },
+            { label: 'Targets', slug: 'concepts/targets' },
+            { label: 'Train, check & predict', slug: 'concepts/runtime' },
+          ],
+        },
+        {
+          label: 'Why relflow',
+          items: [
+            { label: 'Featureless modeling', slug: 'featureless' },
+            { label: 'Modular modeling', slug: 'modular' },
+            { label: 'Model scaling', slug: 'scaling' },
           ],
         },
         {
@@ -120,8 +124,9 @@ export default defineConfig({
             {
               label: 'Modeling',
               items: [
-                { label: 'Masking & pretraining', slug: 'advanced/masking-and-pretraining' },
                 { label: 'Chronological branches', slug: 'advanced/chronological-branches' },
+                { label: 'Masking', slug: 'advanced/masking' },
+                { label: 'Pretraining', slug: 'advanced/pretraining' },
                 { label: 'Regularization', slug: 'advanced/regularization' },
               ],
             },
@@ -137,15 +142,29 @@ export default defineConfig({
             {
               label: 'Production',
               items: [
-                { label: 'Inference & deployment', slug: 'advanced/inference-and-deployment' },
+                { label: 'Predict in bulk', slug: 'advanced/batch-prediction' },
+                { label: 'Serve a model', slug: 'advanced/serving' },
                 { label: 'Embeddings', slug: 'advanced/embeddings' },
                 { label: 'Command line', slug: 'advanced/command-line' },
+              ],
+            },
+            {
+              label: 'How it works',
+              items: [
+                { label: 'Data flow', slug: 'concepts/data-flow' },
+                { label: 'States & addresses', slug: 'advanced/states-and-addresses' },
               ],
             },
           ],
         },
         { label: 'API map', slug: 'api-map' },
-        { label: 'Benchmarks', slug: 'benchmarks' },
+        {
+          label: 'Benchmarks',
+          items: [
+            { label: 'Predictive accuracy', slug: 'benchmarks' },
+            { label: 'Inference speed', slug: 'benchmarks/inference' },
+          ],
+        },
         { label: 'Evidence', slug: 'evidence' },
         { label: 'License', slug: 'license' },
       ],

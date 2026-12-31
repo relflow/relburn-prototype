@@ -1,42 +1,19 @@
 ---
 title: Profiles
 description: Measure data before training, choose branch lengths, and tell how far new data has moved from what a model learned.
-tableOfContents:
-  maxHeadingLevel: 2
 ---
 
-Before it trains, a model reads its data once and measures it. The result is a
-profile: a fingerprint of every field and every list in the data. relflow uses it to
-scale numbers and to give each label its first vocabulary entry. You can use it to
-look at your data through the schema, and to notice when new data stops looking like
-the data a model was trained on.
-
-`fit` profiles its training data itself, so most models never need the steps
-below.
+Before it trains, a model reads its data once and measures every field and every list. The result is a
+profile. `fit` makes one by itself, so you only need this page to look at your data first, or to notice when
+new data stops looking like the data a model was trained on.
 
 ## Measure a source
 
+This uses the model from [Lists of records](/concepts/branches/):
+
 ```python
-import relflow as rf
-
-
-class Order(rf.Branch):
-    """One order known at the customer's prediction cutoff."""
-
-    amount = rf.Number
-    category = rf.Category
-
-
-class Customer(rf.Model):
-    """A customer history and its future-purchase target."""
-
-    days_since_signup = rf.Number
-    orders = Order(length=32)
-    returns_in_30d = rf.Boolean(predict=True)
-
-
 model = Customer(preset="small")
-profile: rf.Profile = model.profile(rf.Data("purchase/train/*.parquet", sample=0.1))
+profile = model.profile(rf.Data("train/*.parquet", sample=0.1))
 
 print(profile.table())
 print(profile.lists())
@@ -68,7 +45,7 @@ the first so many of them.
 ```python
 profile.learned("/orders/category")["labels"]         # in the order they came
 profile.learned("/orders/category")["counts"]         # how often each was read
-profile.learned("/days_since_signup")["raw"]["mean"]  # before standardization
+profile.learned("/orders/amount")["raw"]["mean"]      # in the units of your data
 ```
 
 | Leaf type | What its profile keeps |
@@ -90,10 +67,10 @@ Pass a profile to `fit` to bind the model to it, instead of measuring the traini
 data again:
 
 ```python
-model.fit("purchase/train/*.parquet", profile=profile)
+model.fit("train/*.parquet", profile=profile)
 
-profile.save("purchase.profile")
-rf.Profile.load("purchase.profile")
+profile.save("customer.profile")
+profile = rf.Profile.load("customer.profile")
 ```
 
 This suits several models of the same fields, or data whose first pass is slow.
@@ -108,10 +85,10 @@ holds the labels that training admitted, and is saved with the model.
 `drift` compares two profiles of the same fields:
 
 ```python
-trained: rf.Model = rf.load("customer.rf")
-today: rf.Profile = trained.profile("s3://shop/purchase-requests/2026-12-29/")
+model = rf.load("customer.rf")
+today = model.profile("requests/today.parquet")
 
-moved = today.drift(trained.profiled)
+moved = today.drift(model.profiled)
 print(moved.filter(moved["score"] > 0.1))
 ```
 

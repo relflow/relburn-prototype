@@ -1,24 +1,20 @@
 ---
 title: Data flow
-description: Follow one observation from loading and input preparation through the model to predictions or training updates.
+description: Follow one row from your data through the model to a prediction, step by step.
 ---
 
 import DataFlow from '../../../components/DataFlow.astro';
 
-Follow one observation from its source to the returned predictions. Choose a
-stage on the connected path, or use **Continue** to follow it step by step.
-Switch to **Train** to follow historical answers through loss, gradients, and
-parameter updates.
+You don’t need this page to use relflow. It shows what happens to one row, from your data to
+a prediction. Choose a stage, or use **Continue** to go step by step. Switch to **Train** to see how a
+model learns from past answers.
 
 <DataFlow />
 
-Preprocessing and postprocessing are optional; these examples use prepared
-records and pass through both stages. The records and predictions are shared
-illustrations. Intermediate views show data contracts and model structure.
+The records and the predictions are made up. Preprocessing and postprocessing are optional, and these
+examples do neither.
 
-## Explore the contracts
-
-- [Data](/advanced/data-modules/) supplies source records and model batches.
-- [Leaf types](/concepts/data-types/) define binding, representations, objectives, and outputs.
-- [Model trees](/concepts/models/) and [context branches](/concepts/branches/) organize related information.
-- [Runtime](/concepts/runtime/) covers fitting, evaluation, and reading the returned predictions.
+- [Data](/advanced/data-modules/): read rows from files, frames, or SQL, and change them on the way.
+- [Leaf types](/concepts/data-types/): choose how each field is read, and what it can predict.
+- [Lists of records](/concepts/branches/): give a model the history behind a row.
+- [Train, check, and predict](/concepts/runtime/): the same steps in a few lines of Python.

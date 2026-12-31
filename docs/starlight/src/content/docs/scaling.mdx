@@ -7,7 +7,7 @@ relflow models are built for scale. We scale across your data, during training a
 
 relflow models, internally, are fully backed by Arrow, with [parallel readers](/advanced/data-modules/) for ingestion. Additionally, relflow streams Parquet directly from cloud storage, a row group at a time and only in the columns a model needs, to avoid copying data to disk before training.
 
-relflow model training runtimes are incredibly parameter efficient as a result of dynamic and targeted model architecture. SOTA Relflow models on RelArena use approximately one million trainable parameters - [less than 1% of competing models](/benchmarks/#count-the-whole-model). Further, with [`fit(devices=2)`](/advanced/training/#train-on-several-devices), relflow models are able to maximize throughput across several GPUs in parallel during model training.
+relflow model training runtimes are incredibly parameter efficient as a result of dynamic and targeted model architecture. SOTA relflow models on RelArena use approximately one million trainable parameters - [less than 1% of competing models](/benchmarks/#count-the-whole-model). Further, with [`fit(devices=2)`](/advanced/training/#train-on-several-devices), relflow models are able to maximize throughput across several GPUs in parallel during model training.
 
 :::tip[Curious to see how relflow models perform against frontier labs?]
 
@@ -15,4 +15,4 @@ View our [benchmark scores here](/benchmarks/), as well as [our model size compa
 
 :::
 
-Finally, relflow models scale at inference in 3 key ways. Models scale horizontally with perfectly deterministic behavior at inference. Batch inference with, again, incredibly parameter-efficient models enables massive batch handling at lightning fast speeds. Stillmore, [real time inference](/advanced/inference-and-deployment/) needs no GPU: on eight CPU cores a model with a list of orders, and items within them, has answered 6,280 requests per second, and a single request in 0.37 milliseconds.
+Finally, relflow models scale at inference in 3 key ways. Models scale horizontally with perfectly deterministic behavior at inference. Batch inference with, again, incredibly parameter-efficient models enables massive batch handling at lightning fast speeds. Stillmore, [real time inference](/advanced/serving/) needs no GPU: on a desktop processor, a model that reads a customer’s last ten orders answers a request in less than a millisecond, and about 9,000 of them per second. See [inference speed](/benchmarks/inference/) for all the measurements.

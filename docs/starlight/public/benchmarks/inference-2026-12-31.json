@@ -1,0 +1,220 @@
+{
+  "measured": "2026-12-31",
+  "processor": "AMD Ryzen 9 7950X3D",
+  "card": "NVIDIA GeForce RTX 3090",
+  "relflow": "0.8.0rc2",
+  "system": "Linux-6.8.0-163-generic-x86_64-with-glibc2.35",
+  "cores": 32,
+  "results": [
+    {
+      "preset": "small",
+      "history": 10,
+      "parameters": 1838752,
+      "cold_start_seconds": 0.37,
+      "served_cpu": {
+        "request_kib": 1.2,
+        "one_client_ms": {
+          "p50": 0.86,
+          "p95": 0.98,
+          "p99": 1.08
+        },
+        "clients": 32,
+        "requests_per_second": 9077,
+        "clients_ms": {
+          "p50": 3.42,
+          "p95": 4.74,
+          "p99": 5.48
+        }
+      },
+      "batch": {
+        "cpu": {
+          "rows": 10000,
+          "batch_size": 1024,
+          "first_seconds": 1.09,
+          "rows_per_second": 9326
+        },
+        "cuda:0": {
+          "rows": 100000,
+          "batch_size": 1024,
+          "first_seconds": 1.41,
+          "rows_per_second": 94461
+        }
+      }
+    },
+    {
+      "preset": "small",
+      "history": 100,
+      "parameters": 1838752,
+      "cold_start_seconds": 0.38,
+      "served_cpu": {
+        "request_kib": 11.1,
+        "one_client_ms": {
+          "p50": 4.78,
+          "p95": 6.18,
+          "p99": 6.9
+        },
+        "clients": 32,
+        "requests_per_second": 737,
+        "clients_ms": {
+          "p50": 43.73,
+          "p95": 54.15,
+          "p99": 57.53
+        }
+      },
+      "batch": {
+        "cpu": {
+          "rows": 1000,
+          "batch_size": 1000,
+          "first_seconds": 2.1,
+          "rows_per_second": 461
+        },
+        "cuda:0": {
+          "rows": 10000,
+          "batch_size": 1000,
+          "first_seconds": 1.17,
+          "rows_per_second": 9527
+        }
+      }
+    },
+    {
+      "preset": "small",
+      "history": 1000,
+      "parameters": 1838752,
+      "cold_start_seconds": 0.56,
+      "served_cpu": {
+        "request_kib": 110.3,
+        "one_client_ms": {
+          "p50": 175.09,
+          "p95": 199.63,
+          "p99": 203.83
+        },
+        "clients": 32,
+        "requests_per_second": 15,
+        "clients_ms": {
+          "p50": 2918.26,
+          "p95": 3855.22,
+          "p99": 3992.16
+        }
+      },
+      "batch": {
+        "cpu": {
+          "rows": 100,
+          "batch_size": 100,
+          "first_seconds": 11.03,
+          "rows_per_second": 9
+        },
+        "cuda:0": {
+          "rows": 1000,
+          "batch_size": 100,
+          "first_seconds": 2.59,
+          "rows_per_second": 409
+        }
+      }
+    },
+    {
+      "preset": "medium",
+      "history": 10,
+      "parameters": 601464,
+      "cold_start_seconds": 0.35,
+      "served_cpu": {
+        "request_kib": 1.2,
+        "one_client_ms": {
+          "p50": 0.58,
+          "p95": 0.6,
+          "p99": 0.63
+        },
+        "clients": 32,
+        "requests_per_second": 19371,
+        "clients_ms": {
+          "p50": 1.64,
+          "p95": 1.94,
+          "p99": 2.12
+        }
+      },
+      "batch": {
+        "cpu": {
+          "rows": 10000,
+          "batch_size": 1024,
+          "first_seconds": 0.69,
+          "rows_per_second": 15697
+        },
+        "cuda:0": {
+          "rows": 100000,
+          "batch_size": 1024,
+          "first_seconds": 0.83,
+          "rows_per_second": 130066
+        }
+      }
+    },
+    {
+      "preset": "medium",
+      "history": 100,
+      "parameters": 601464,
+      "cold_start_seconds": 0.37,
+      "served_cpu": {
+        "request_kib": 11.1,
+        "one_client_ms": {
+          "p50": 5.31,
+          "p95": 7.96,
+          "p99": 9.13
+        },
+        "clients": 32,
+        "requests_per_second": 703,
+        "clients_ms": {
+          "p50": 44.93,
+          "p95": 61.1,
+          "p99": 66.72
+        }
+      },
+      "batch": {
+        "cpu": {
+          "rows": 1000,
+          "batch_size": 1000,
+          "first_seconds": 1.7,
+          "rows_per_second": 575
+        },
+        "cuda:0": {
+          "rows": 10000,
+          "batch_size": 1000,
+          "first_seconds": 0.94,
+          "rows_per_second": 11135
+        }
+      }
+    },
+    {
+      "preset": "medium",
+      "history": 1000,
+      "parameters": 601464,
+      "cold_start_seconds": 0.63,
+      "served_cpu": {
+        "request_kib": 110.3,
+        "one_client_ms": {
+          "p50": 283.45,
+          "p95": 305.45,
+          "p99": 318.23
+        },
+        "clients": 32,
+        "requests_per_second": 12,
+        "clients_ms": {
+          "p50": 4645.32,
+          "p95": 6015.02,
+          "p99": 6198.61
+        }
+      },
+      "batch": {
+        "cpu": {
+          "rows": 100,
+          "batch_size": 100,
+          "first_seconds": 18.15,
+          "rows_per_second": 6
+        },
+        "cuda:0": {
+          "rows": 1000,
+          "batch_size": 100,
+          "first_seconds": 7.24,
+          "rows_per_second": 358
+        }
+      }
+    }
+  ]
+}

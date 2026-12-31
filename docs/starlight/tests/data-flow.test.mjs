@@ -9,7 +9,7 @@ import { flatten, parseSchema } from '../src/lib/model-explainer/schema.ts';
 const sourceRecords = structuredClone(
   scenarios.map(({ id, inputs, answers }) => ({ id, inputs, answers })),
 );
-const sourcePredictions = structuredClone(predictions.examples);
+const sourcePredictions = structuredClone(predictions);
 const { flowCases } = await import('../src/data/concepts/data-flow.ts');
 
 const paths = {
@@ -110,7 +110,7 @@ test('compiling the flow leaves shared observations, answers, and prediction fix
     scenarios.map(({ id, inputs, answers }) => ({ id, inputs, answers })),
     sourceRecords,
   );
-  assert.deepEqual(predictions.examples, sourcePredictions);
+  assert.deepEqual(predictions, sourcePredictions);
 });
 
 test('training answers attach to their own records without leaking into prediction inputs', () => {
@@ -193,9 +193,7 @@ test('prepared and forward trees preserve canonical owners, field types, and tar
 
 test('output writers show the actual nested answers from the existing result fixtures', () => {
   for (const example of flowCases) {
-    const fixture = predictions.examples
-      .find(({ caseId }) => caseId === example.id)
-      .blocks.find((block) => block.kind === 'prediction');
+    const fixture = predictions[example.id];
     const view = stage(example, 'write').views.find(
       (view) => view.kind === 'tree' && view.label.startsWith('After'),
     );
@@ -206,7 +204,7 @@ test('output writers show the actual nested answers from the existing result fix
     assert.equal(actual.size, nodes.length, `${example.id}: output paths must be unique`);
     const lists = new Set();
     const expected = new Set();
-    for (const [target, fields] of readoutPaths(fixture.value, '', lists)) {
+    for (const [target, fields] of readoutPaths(fixture, '', lists)) {
       const parts = target.split('/').slice(1);
       for (let length = 1; length <= parts.length; length++)
         expected.add(`/${parts.slice(0, length).join('/')}`);
@@ -225,14 +223,12 @@ test('output writers show the actual nested answers from the existing result fix
 test('returned predictions reuse the canonical illustrative rows without invented outputs', () => {
   for (const example of flowCases) {
     const scenario = scenarios.find(({ id }) => id === example.id);
-    const fixture = predictions.examples
-      .find(({ caseId }) => caseId === example.id)
-      .blocks.find((block) => block.kind === 'prediction');
+    const fixture = predictions[example.id];
     const views = example.stages
       .flatMap((stage) => stage.views)
       .filter((view) => view.kind === 'prediction');
     assert.equal(views.length, 1, example.id);
-    assert.deepEqual(views[0].value, fixture.value, example.id);
+    assert.deepEqual(views[0].value, fixture, example.id);
     assert.deepEqual(views[0].inputs, scenario.inputs, example.id);
     const parsed = parseSchema(scenario.schema);
     for (const name of Object.keys(views[0].value))

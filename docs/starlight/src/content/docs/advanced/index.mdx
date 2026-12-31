@@ -3,7 +3,7 @@ title: Advanced usage
 description: Prepare data, choose learning tasks, and manage learned state as your data changes.
 ---
 
-Relflow promises to abstract away the most complex aspects of deep learning
+relflow promises to abstract away the most complex aspects of deep learning
 for enterprise data. However, we also know that it is sometimes necessary for
 practitioners to open the hood of models as advanced as relflow and to fully
 take advantage of the customizability offered.
@@ -18,81 +18,35 @@ or [reach out to our community on Discord](https://discord.gg/DVyZUkvTFA)!
 
 ### Data
 
-- **[Data modules](/advanced/data-modules/):** Read prepared sources, stream records, and preprocess them.
+- **[Data modules](/advanced/data-modules/):** Read files, cloud storage, frames, SQL, or a function of your own.
 - **[Profiles](/advanced/profiles/):** Measure data before training, and tell how far new data has moved.
 - **[Hurdle](/advanced/hurdle/):** Tell a value that piles up, such as zero, from the rest.
 
 ### Modeling
 
-- **[Masking and pretraining](/advanced/masking-and-pretraining/):** Learn from selected or partially hidden context.
-- **[Chronological branches](/advanced/chronological-branches/):** Model ordered histories such as time series, and forecast their next rows.
-- **[Regularization](/advanced/regularization/):** Vary training context and input representations.
+- **[Chronological branches](/advanced/chronological-branches/):** Model time series, and forecast their next records.
+- **[Masking](/advanced/masking/):** Train a model to cope when inputs are missing.
+- **[Pretraining](/advanced/pretraining/):** Learn from rows without answers first.
+- **[Regularization](/advanced/regularization/):** Keep a model from learning its training rows by heart.
 
 ### Model state
 
-- **[Training and learned state](/advanced/training/):** Inspect learning and fitted field state, or train across devices.
-- **[Online vocabulary](/advanced/online-vocabulary/):** Train with a changing population of labels.
-- **[Checkpoints and model state](/advanced/checkpoints-and-state/):** Continue a run or version a trained artifact.
-- **[Mutations](/advanced/mutations/):** Evolve an existing model schema.
+- **[Training and learned state](/advanced/training/):** Watch a run, use several cards, and see what was learned.
+- **[Online vocabulary](/advanced/online-vocabulary/):** Know what happens to labels that turn up later.
+- **[Checkpoints and model state](/advanced/checkpoints-and-state/):** Save a model, or carry on a run.
+- **[Mutations](/advanced/mutations/):** Add or remove fields of a trained model.
 
 ### Production
 
-- **[Inference and deployment](/advanced/inference-and-deployment/):** Batch or serve a fitted model.
-- **[Embeddings](/advanced/embeddings/):** Export learned context for another system.
-- **[Command-line workflows](/advanced/command-line/):** Inspect, predict, or serve from the shell.
+- **[Predict in bulk](/advanced/batch-prediction/):** Score files of any size.
+- **[Serve a model](/advanced/serving/):** Answer requests over HTTP.
+- **[Embeddings](/advanced/embeddings/):** Get the vector a model has learned for each row.
+- **[Command line](/advanced/command-line/):** Inspect, predict, or serve from a shell.
 
-## Keep the surrounding contract explicit
+### How it works
 
-A model fits into a larger workflow. Define the observation and its cutoff,
-the information available at prediction time, and the outputs your application
-expects. Preserve record boundaries and target alignment as data moves through
-the pipeline.
+- **[Data flow](/concepts/data-flow/):** Follow one row through a model, step by step.
+- **[States and addresses](/advanced/states-and-addresses/):** Tell missing values from hidden ones, and name any part of a model.
 
-| Change | Owning layer |
-| --- | --- |
-| Join, sort, or gather records into observations | Your source pipeline, in SQL or Polars |
-| Filter, rename, or derive source values | A function decorated with `rf.preprocess` |
-| Select values already present in the prepared observation | The `source` paths of the schema |
-| Deliver observations repeatedly for training and evaluation | `rf.Data` |
-| Choose a decision from a prediction | Application policy or a function decorated with `rf.postprocess` |
-
-For example, grouping transactions into customer histories belongs to data
-preparation. Choosing how a signal is encoded and embedded belongs to its
-leaf type. The [data flow guide](/concepts/data-flow/) explains how those
-operations meet at the model schema.
-
-## State is part of the model
-
-A deployed model has parameters and field-owned state. Vocabulary order,
-normalization statistics, and leaf type resources affect how source values are
-represented. Reusing a schema does not by itself establish that two model
-instances have the same learned state.
-
-The [online vocabulary guide](/advanced/online-vocabulary/) follows one concrete
-case: a new label can be admitted before the model has learned from it. The
-[checkpoint guide](/advanced/checkpoints-and-state/) connects those changes
-to model artifacts and full training resumption. The
-[mutation guide](/advanced/mutations/) covers intentional schema edits and
-the boundaries of compatible state retention.
-
-## Separate the learning task from its downstream use
-
-The [masking and pretraining guide](/advanced/masking-and-pretraining/) explains
-how visible context and reconstruction targets define a learning task.
-[Embeddings](/advanced/embeddings/) exposes learned context for a separate
-downstream use. Evaluate the target task and that downstream use independently.
-
-When you scale either workflow, coordinate the
-[training devices](/advanced/training/#train-on-several-devices), saved model state, and
-[inference contract](/advanced/inference-and-deployment/). Batch size and output
-identity belong to that plan as well as the model’s schema.
-
-## Follow the implementation boundary
-
-The [API map](/api-map/) links each public class to its source. The
-[Evidence library](/evidence/) provides separately recorded learning experiments,
-each with the code that ran it and the limits it was held to.
-
-Start with the guide for the behavior you rely on, then test it with nested
-records, missing values, repeated passes, and saved state appropriate to your
-integration.
+The [API map](/api-map/) has every class and method, and the [Evidence library](/evidence/) the
+experiments behind what these pages say.

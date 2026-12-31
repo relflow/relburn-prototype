@@ -3,37 +3,25 @@ title: Hurdle
 description: Name a value that many records hold exactly, such as zero, and predict whether a number clears it separately from its size.
 ---
 
-Many numbers hold one value far more often than any other: the refund that was
-not paid, the event nobody joined, the share of none or of all. To a model,
-those are ordinary values: they move the field's normalization statistics,
-and a target learns to predict something between them and the rest, which is
-seldom true of any record.
+Many numbers have one value far more often than any other: most orders have a refund of exactly
+zero, and the rest vary widely. A model that treats zero as just another number learns to predict something in
+between, which is right for almost no order.
 
-The `hurdle` option names those values on the field itself. relflow counts them
-as a state of their own, keeps them out of the field's statistics, and says how
-likely a prediction is to be none of them.
-
-## Declare a hurdle on the field
+`hurdle` names that value. The model then predicts two things: whether the number is something else, and how
+large it is if so.
 
 ```python
 import relflow as rf
 
 
 class Order(rf.Model):
-    """One delivered order and the refund paid on it."""
-
     order_total = rf.Number
-    discount = rf.Number(hurdle=0)
-    carrier = rf.Category
     refund = rf.Number(predict=True, hurdle=0)
-    share_returned = rf.Number(predict=True, hurdle=(0, 1))
-    complaint = rf.Ordinal(values=("none", "minor", "serious"), predict=True, hurdle="none")
-
-
-model = Order(preset="small")
 ```
 
-A hurdle is one value or a tuple of them. Two leaf types accept it:
+`hurdle=(0, 1)` names two values, which suits a share that is often none or all.
+
+Two leaf types accept it:
 
 | Leaf type | Values |
 | --- | --- |
@@ -41,7 +29,23 @@ A hurdle is one value or a tuple of them. Two leaf types accept it:
 | [Ordinal](/data-types/ordinal/) with `values` | One or several of the declared labels. |
 | [Ordinal](/data-types/ordinal/) without `values` | Integer ranks. |
 
-Other leaf types, such as `carrier` above, have no `hurdle` option.
+## Read the answer
+
+A target with a hurdle has one more answer, `cleared`:
+
+- `refund.cleared` is the predicted probability that the refund is not zero.
+- `refund.value` is the predicted refund in its source units. It is exactly zero
+  where that is at least as likely as not, and the size of a refund elsewhere.
+- `refund.present` is the predicted probability that the record has a refund
+  value at all. A zero refund and a missing refund stay different.
+
+```python
+risky = predictions.filter(pl.col("refund").struct.field("cleared") > 0.3)
+```
+
+Choose how your application uses them, such as a threshold on `cleared` before
+acting on `value`, and evaluate each on held-out orders. With `objective="mse"` or
+`"huber"`, `value` is a mean over every order, zeros included, and lies between.
 
 ## What becomes of its values
 
@@ -58,37 +62,13 @@ A value equal to one of the hurdle's is still a value, and not a missing one:
 Matching compares numbers, not their types: `-1` matches `-1.0` in a float
 column, and `0` matches both `0.0` and `-0.0`. Existing nulls stay null.
 
-## Predict whether a value clears it, then its size
-
-Every Number decoder predicts two things: whether there is a value, and what it
-is. A hurdle on a target adds a third, which is what statisticians call a hurdle
-model. Refunds are a typical case: most orders have none, and the rest vary
-widely in size.
-
-Without a hurdle, one regression has to cover both the many zero refunds and
-the spread of real ones. With `hurdle=0`, the questions separate:
-
-- `refund.cleared` is the predicted probability that the refund is not zero.
-- `refund.value` is the predicted refund in its source units. It is exactly zero
-  where that is at least as likely as not, and the size of a refund elsewhere.
-- `refund.present` is the predicted probability that the record has a refund
-  value at all. A zero refund and a missing refund stay different.
-
-```python
-risky = predictions.filter(pl.col("refund").struct.field("cleared") > 0.3)
-```
-
-Choose how your application uses them, such as a threshold on `cleared` before
-acting on `value`, and evaluate each on held-out orders. With `objective="mse"` or
-`"huber"`, `value` is a mean over every order, zeros included, and lies between.
-
 ## When a number stands for a missing one
 
 Enterprise tables rarely leave a missing measurement empty. A producer writes
 `-1` for a weight nobody took, `999` for a reading that never arrived, or
 `"n/a"` for a service level nobody recorded. A hurdle does not make those
 missing: a target would learn to predict `999` as though it were a real reading.
-Clear them in a [preprocessor](/concepts/data-flow/) instead:
+Clear them in a [preprocessor](/advanced/data-modules/#prepare-rows) instead:
 
 ```python
 import polars as pl

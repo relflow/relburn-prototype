@@ -10,15 +10,8 @@ test('all six cases switch among data ERDs, model ERDs, and copyable schemas', a
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/concepts/models/?case=tickets');
+  await page.goto('/featureless/?case=tickets');
   const main = page.locator('main');
-  await expect(
-    main.getByRole('heading', { name: 'Explore a use case', exact: true }),
-  ).toBeVisible();
-  await expect(main.locator('[data-model-explainer], [data-model-step]')).toHaveCount(0);
-  await expect(
-    main.getByRole('heading', { name: 'How it fits together', exact: true }),
-  ).toHaveCount(0);
   await expect(main.locator('[data-case-select]')).toHaveCount(6);
 
   for (const item of cases) {
@@ -80,10 +73,9 @@ test('all three views remain selectable without JavaScript', async ({ browser, b
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   try {
-    await page.goto(`${baseURL}/concepts/models/`);
+    await page.goto(`${baseURL}/featureless/`);
     await expect(page.locator('[data-case]:visible')).toHaveCount(6);
     await expect(page.locator('.erd-data:visible')).toHaveCount(6);
-    await expect(page.locator('[data-model-explainer]')).toHaveCount(0);
     for (const item of cases) {
       const example = page.locator(`[data-case="${item.id}"]`);
       await example.getByRole('radio', { name: 'Model', exact: true }).check();
@@ -104,20 +96,11 @@ test('all three views remain selectable without JavaScript', async ({ browser, b
   }
 });
 
-test('the shared viewer works across the homepage, concepts, pipeline, and advanced guides', async ({
-  page,
-}) => {
+test('the shared viewer works across every page that shows it', async ({ page }) => {
   for (const route of [
     '/?case=tickets',
     '/featureless/?case=tickets',
-    '/concepts/branches/?case=tickets',
-    '/concepts/runtime/?case=tickets',
     '/concepts/data-flow/?case=tickets',
-    '/advanced/training/?case=tickets',
-    '/advanced/data-modules/',
-    '/advanced/inference-and-deployment/',
-    '/advanced/online-vocabulary/',
-    '/advanced/masking-and-pretraining/',
   ]) {
     const response = await page.goto(route);
     expect(response?.status(), route).toBe(200);

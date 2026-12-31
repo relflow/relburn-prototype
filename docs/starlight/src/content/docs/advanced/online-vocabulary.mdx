@@ -1,45 +1,61 @@
 ---
 title: Online vocabulary
-description: Understand label admission, cold starts, vocabulary growth, and deployment boundaries.
-tableOfContents:
-  maxHeadingLevel: 2
+description: What happens when a label shows up that a model has not seen before.
 ---
 
-import DataViews from '../../../components/DataViews.astro';
-import { categoryExamples } from '../../../data/examples/category';
+A new product or a new city can appear at any time. relflow keeps a list of the labels that each
+[Category](/data-types/category/), [Set](/data-types/set/), and [Group](/data-types/group/)
+field has met: its vocabulary. Training adds new labels to it. Predicting never does, and reads a
+label it doesn’t know as unknown.
 
-For those leaf types which learn how to represent discrete data, we establish
-an online vocabulary which learns the embeddings of such data. In addressing
-this challenge, we observe a new product category can appear halfway through
-a training stream. Relflow can give it a vocabulary entry and grow the affected
-model storage during the same fit. Learning a useful representation still requires
-training examples. Serving a prediction does not perform that learning step.
+```python
+model.fit("january.parquet")   # books, home
+model.fit("february.parquet")  # books, home, garden
 
-The [Category](/data-types/category/), [Set](/data-types/set/), and
-[Group](/data-types/group/) references describe their individual contracts.
+model.profiled.learned("/next_category")["labels"]
+# ['books', 'home', 'garden']
+```
 
-## Follow one field through its lifecycle
+You don’t set a size, and nothing has to be encoded beforehand.
 
-An online vocabulary belongs to a **field address**, such as `/next_category`.
-It holds the labels that field has learned, in the order they came, and how often
-training read each one.
+## When labels are added
 
-| Phase | Vocabulary and field state | Parameters |
-| --- | --- | --- |
-| Profiling, before the first step | Admit and count every label that the profile reads. | Allocate a row for each. |
-| Training | Admit labels the profile did not read, as they come, and count every label again. | Grow to hold them. Gradients update representations and requested prediction heads. |
-| Validation, test, prediction | Look up existing labels. Nothing is admitted or counted. | Use the fitted parameters. |
-| Save and load | Restore labels, their order, and their counts alongside model state. | Restore the corresponding learned rows. Continuing the optimizer requires a training checkpoint. |
+| Step | What happens to labels |
+| --- | --- |
+| Before the first training step | Every label in the training rows is added and counted. |
+| While training | Labels that were not there before are added as they come. |
+| Validating, testing, predicting | Nothing is added. An unknown label is read as unknown. |
+| Saving and loading | The labels stay with the model. |
 
-A profile of a sample is therefore enough to start with. Measure one row in a hundred
-with `model.profile(rf.Data(..., sample=0.01))`, pass it to `fit(profile=...)`, and
-training admits the labels it missed.
+If you measure only a part of your data first, with
+[`rf.Data(..., sample=0.01)`](/advanced/profiles/), training adds the labels which that part missed.
 
-`model.encode(rows, strata="train")` also admits and counts the labels in its rows,
-without `fit` or a training step. Treat it as a mutation, rather than a dry-run
-inspection. The other strata change nothing.
+## A new label needs examples
 
-## One label, one representation
+A label that was just added means nothing to the model yet. The examples that follow teach it.
+relflow warns before a validation pass about labels that training has read fewer than ten
+times.
+
+When you train on new data, mix in older rows. A model that sees only the latest ones gets worse at
+the labels that stopped appearing; an [experiment](/evidence/P086/) shows how much.
+
+## How a model copes with unknown labels
+
+While training, one known label in a hundred is read as unknown, so the model learns to rely on the
+rest of the row. `unknown` on the field changes the rate.
+
+| Value | How the model reads it |
+| --- | --- |
+| A label it knows | With what it learned about that label. |
+| A label it doesn’t know | As an unknown label. The rest of the row still counts. |
+| Null | As missing, which is something else than unknown. |
+| An empty Set | As a set with nothing in it. |
+| A Set with some unknown labels | The known ones count, and that there were unknown ones. |
+
+A Category target can only answer with a label it knows. `validate` reports the share of answers that it
+could have named as `coverage.content`, beside `accuracy.content`. Look at both.
+
+## Fields share what they learn
 
 Equal labels share one representation across every Category and Set of a model. A
 city where a customer lives and a city they flew to are learned together, and a
@@ -65,137 +81,17 @@ def tidy_labels(frame: pl.DataFrame) -> pl.DataFrame:
     )
 ```
 
-## Continue fitting on a later cohort
+## Memory
 
-Consider the shopping example: use a customer's known region, preferred
-channel, and account age to predict their next shopping category. Both the
-context fields and the target can encounter new labels in a later cohort.
+A vocabulary grows with the number of labels. With very many of them, consider another type:
 
-<DataViews id="online-shopping-data" dataset={categoryExamples[0].dataset} schema={categoryExamples[0].schema} />
-
-Prepare these application-supplied files before running the example:
-
-| Path | Contents |
+| Type | What it keeps for each label |
 | --- | --- |
-| `cohorts/initial/train.parquet` | Initial historical observations with known `next_category` labels. |
-| `cohorts/initial/validation.parquet` | Separate initial evaluation observations and their known answers. |
-| `cohorts/update/train.parquet` | Later labeled observations, including examples from older categories you still need to support. |
-| `cohorts/update/validation.parquet` | Separate evaluation observations for the update. |
+| [Category](/data-types/category/), [Set](/data-types/set/) | A vector as wide as the model. |
+| [Group](/data-types/group/) | One number for each group, which is far less. |
+| [Hash](/data-types/hash/) | Nothing. It can tell that two IDs are the same, and learns nothing about either. |
+| [Enum](/data-types/enum/) | A vector, for the labels you list. Any other label is an error. |
 
-The files use the explorer's field names and string label types. Each row is
-a customer at a defined cutoff; context is available then, and the label
-describes the next observed shopping category. Keep a separate, fixed test
-cohort to compare the initial and updated models on the same decisions.
-
-```python
-import relflow as rf
-
-
-class ShoppingModel(rf.Model):
-    """A customer at a cutoff and their next shopping category."""
-
-    region = rf.Category
-    preferred_channel = rf.Category
-    account_age_days = rf.Number
-    next_category = rf.Category(predict=True, top=3)
-
-
-def fit_cohort(model: rf.Model, directory: str) -> None:
-    """Fit one prepared cohort, from what the model already learned."""
-    model.fit(
-        f"{directory}/train.parquet",
-        validate=f"{directory}/validation.parquet",
-        batch_size=128,
-        learning_rate=1e-4,
-        epochs=8,
-    )
-
-
-model = ShoppingModel(preset="small")
-fit_cohort(model, "cohorts/initial")
-before = model.profiled.learned("/next_category")
-
-fit_cohort(model, "cohorts/update")
-after = model.profiled.learned("/next_category")
-
-print(set(after["labels"]) - set(before["labels"]))
-print(dict(zip(after["labels"], after["counts"])))
-model.save("shopping-updated.rf")
-```
-
-The second fit keeps the model's existing vocabulary and learned state while
-starting a new optimizer run. It can learn new categories and revise older
-representations. Vocabulary retention alone does not preserve old-cohort
-quality: include representative older examples and evaluate those cohorts
-explicitly. [Checkpoints and state](/advanced/checkpoints-and-state/) explains
-how to carry on a run that was cut short instead.
-
-The inspection calls return snapshots. Editing them does not edit the model.
-Counts describe accumulated training exposure, including repeated epochs; they are
-not unique-customer counts or a confidence score. Hiding an input does not erase
-the original exposure.
-
-## A label admitted later starts untrained
-
-Merely finding a label in `learned(...)["labels"]` is insufficient evidence that its
-representation has learned anything. A label that training admits starts from a
-row that has seen no example, and leaves the rows of every other label as they
-were. The examples that follow teach it.
-
-Before a validation pass, relflow logs a warning for each field with labels that
-training has read fewer than ten times. Continue training, and evaluate low-exposure
-labels separately.
-
-## Separate unknown content from missing values
-
-| Value at evaluation | Meaning |
-| --- | --- |
-| A known Category label | A valued field with a vocabulary-specific content representation. |
-| A previously unseen Category label | A valued field with unavailable content; other known context can still inform the prediction. |
-| A null Category field | The field's separate null state. |
-| Floating-point NaN in Category | The `other` state, without vocabulary admission. |
-| An empty Set | A valued set containing no members. |
-| A Set containing unknown members | Known members remain usable; unknown-member presence uses a learned unavailable representation. Their unseen identities cannot be recovered from it. |
-
-`unknown` simulates unavailable known input content during training: by default, one
-known label in a hundred reads as an unknown one. It leaves the answers intact. This
-trains fallback behavior; it does not add a new identity to the output vocabulary
-during prediction.
-
-For a Category target, the model can only name labels it has learned.
-Evaluate answer coverage alongside performance on known labels: `validate` reports
-`coverage.content` beside `accuracy.content`. Set also returns learned labels, with
-independent probabilities. Its `threshold` filters returned members without changing
-the training objective; `threshold=None` keeps all of them. An empty filtered result
-does not establish that unseen memberships are impossible.
-
-## Budget for a growing vocabulary
-
-Storage grows as new labels arrive. There is no `size` or `capacity` option on these
-fields. Growth removes a fixed allocation ceiling; memory consumption still grows
-with the state you retain.
-
-| Type | Identity state and output support |
-| --- | --- |
-| [Category](/data-types/category/) | Learns label-specific representations and grows a target's named output support. |
-| [Set](/data-types/set/) | Learns memberships over a growing vocabulary; returned probabilities are independent. |
-| [Enum](/data-types/enum/) | Uses a fixed declared label set. An undeclared non-null value is an error, including during evaluation. |
-| [Group](/data-types/group/) | Keeps a fixed group count, and one number per group for each admitted label. Vocabulary memory still grows, far more slowly than a Category's. |
-| [Hash](/data-types/hash/) | Represents identifier matching without a persistent learned identity vocabulary; it does not learn a personal profile for every new ID. |
-
-Group's explicit `assign` and `override` helpers can admit labels outside training,
-as described in [Group's reference](/data-types/group/).
-
-## Diagnose coverage, exposure, and retention separately
-
-Use the learned labels to answer **can the model name this label?**
-Use their counts to answer **has this label been observed during training?**
-Use held-out cohorts to answer **does the current model predict it usefully?**
-None of those questions substitutes for the other two.
-
-The [Evidence library](/evidence/) keeps measurements tied to their
-recorded release and protocol. Start with the checks on
-[labels that are let in later](/evidence/P059/),
-[unknown target coverage](/evidence/P056/), and
-[retention when old examples stop arriving](/evidence/P086/).
-They do not establish the quality of a new deployment cohort.
+Experiments behind this page: [labels that are added later](/evidence/P059/),
+[targets with unknown labels](/evidence/P056/), and
+[labels that stop appearing](/evidence/P086/).

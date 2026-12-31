@@ -25,7 +25,6 @@ async function geometry(root: Locator) {
 
 for (const item of [
   { route: '/?case=claims', root: '[data-use-cases]', panel: 'case-claims' },
-  { route: '/concepts/models/?case=churn', root: '[data-use-cases]', panel: 'models-churn' },
   {
     route: '/featureless/?case=maintenance',
     root: '[data-use-cases]',
@@ -136,7 +135,7 @@ test('inactive cases have no per-trigger listeners or initialized diagrams', asy
       return original.call(this, type, callback, options);
     };
   });
-  await page.goto('/concepts/models/?case=churn');
+  await page.goto('/featureless/?case=churn');
   const diagram = page.locator('[data-case="churn"] .erd-data [data-erd]');
   await diagram.scrollIntoViewIfNeeded();
   await expect(diagram).toHaveAttribute('data-erd-ready', '');

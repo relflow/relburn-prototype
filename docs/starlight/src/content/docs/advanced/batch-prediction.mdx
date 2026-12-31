@@ -1,0 +1,60 @@
+---
+title: Predict in bulk
+description: Score files of any size, straight into another file.
+---
+
+`predict` returns a data frame, unless you name a file to write:
+
+```python
+import relflow as rf
+
+model = rf.load("customer.rf")
+model.predict(
+    "requests/*.parquet",
+    into="predictions.parquet",
+    retain=["customer_id"],
+)
+```
+
+relflow reads the rows in batches and writes each one as it is done, so neither the rows nor the
+predictions have to fit in memory. It uses a graphics card if there is one; `device="cpu"` says
+otherwise. [Inference speed](/benchmarks/inference/) has measured rates.
+
+The same job runs from a shell with [`relflow predict`](/advanced/command-line/).
+
+## Choose a format
+
+The end of the file name decides:
+
+| Name ends in | Format | Good to know |
+| --- | --- | --- |
+| `.parquet` | Parquet | The usual choice. |
+| `.arrow` | Arrow IPC | Needed for Vector and Coordinates targets inside a branch. |
+| `.jsonl` | JSON Lines | One prediction per line. |
+| `.csv` | CSV | Each part of an answer gets a column, such as `churned.probability`. Holds no lists. |
+
+## Run a job again
+
+The predictions appear under the name you gave once every row is done. A job that fails leaves a file
+that was there as it was.
+
+A file that exists keeps its rows, and the new ones follow them. So give each run a name of its
+own, or remove the old file first: running a job twice adds its rows twice. relflow refuses to
+add to a file with another format or other columns.
+
+Adding copies the rows that are there, so the disk needs room for both.
+
+## Handle bad rows
+
+One value that can’t be read stops the job, and the error names its row. With `errors="column"`, the
+job goes on: it predicts that row as if the value were unusable, and says what was wrong in
+a column called `error`.
+
+## Fit into memory
+
+A batch has 1,024 rows, which `batch_size` changes. Rows with very long lists can be too much for a
+graphics card at that size. The error says so, and a smaller batch solves it:
+
+```python
+model.predict("requests/*.parquet", into="predictions.parquet", batch_size=128)
+```

@@ -1,9 +1,31 @@
 ---
 title: Regularization
-description: Control training noise and context availability while preserving targets and useful structure.
+description: Keep a model from learning its training rows by heart.
 ---
 
-import ConceptPage from '../../../components/ConceptPage.astro';
-import { regularization } from '../../../data/advanced/regularization';
+If a model does well on its training rows and worse on others, vary what it sees while it
+trains. Options sit on the field or the branch they affect:
 
-<ConceptPage concept={regularization} />
+```python
+class MonthlyUsage(rf.Branch):
+    minutes = rf.Number(hide=0.05)
+
+
+class Subscriber(rf.Model):
+    monthly_usage = MonthlyUsage(length=12, overflow="random", dropout=0.1)
+    churned = rf.Boolean(predict=True)
+```
+
+| Option | What it varies |
+| --- | --- |
+| `hide=0.05` | Hides one value in twenty. See [Masking](/advanced/masking/). |
+| `ablate=0.1` | Takes a column or a list away from one row in ten. |
+| `overflow="random"` | Reads another stretch of a long list each time, rather than always the last records. |
+| `dropout=0.1` | Switches off a tenth of the connections inside the branch’s layers. |
+
+All of them apply while training only. `overflow="random"` changes nothing for lists that are
+no longer than `length`. Don’t use it on a branch that holds targets, as it would drop
+some of the answers.
+
+Change one option at a time, and compare each model with the unchanged one on the same validation rows.
+More training rows, or fewer epochs, often help as much.

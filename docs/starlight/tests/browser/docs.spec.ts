@@ -1,6 +1,5 @@
 import { test as base, expect } from '@playwright/test';
 import { scenarios } from '../../src/data/concepts/scenarios';
-import { predictions } from '../../src/data/concepts/predictions';
 
 const test = base.extend({
   page: async ({ page }, use) => {
@@ -19,11 +18,11 @@ test('a selected use case follows native links and explicit URLs take precedence
   await choice.click();
   await expect(choice).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/case=maintenance/);
-  await page.locator('.cases-next a[href^="/concepts/models/"]').click();
-  await expect(page).toHaveURL(/\/concepts\/models\/\?case=maintenance/);
+  await page.locator('.cases-next a[href^="/featureless/"]').click();
+  await expect(page).toHaveURL(/\/featureless\/\?case=maintenance/);
   await expect(page.locator('[data-case="maintenance"]')).toBeVisible();
 
-  await page.goto('/concepts/models/?case=churn');
+  await page.goto('/featureless/?case=churn');
   await expect(page.locator('[data-case-select="churn"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-case="maintenance"]')).toBeHidden();
   const first = page.locator('[data-case-select]').first();
@@ -74,7 +73,7 @@ test('use-case deep links select the matching schema and copying keeps exact sou
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto('/concepts/runtime/?case=tickets');
+  await page.goto('/featureless/?case=tickets');
   const choice = page.locator('[data-case-select="churn"]');
   await choice.click();
   const example = page.locator('[data-case="churn"]');
@@ -84,42 +83,10 @@ test('use-case deep links select the matching schema and copying keeps exact sou
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe(scenarios.find((scenario) => scenario.id === 'churn')!.schema);
-  await example.locator('[data-case-permalink]').click();
+  await expect(page).toHaveURL(/case=churn/);
   await page.reload();
   await expect(example).toBeVisible();
   await expect(choice).toHaveAttribute('aria-pressed', 'true');
-});
-
-test('tree controls include returned metadata, preserve other instances, and copy the full row', async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto('/concepts/runtime/?case=tickets');
-  const other = page.locator('[data-case="churn"] [data-value-tree]');
-  const initial = await other
-    .locator('details')
-    .evaluateAll((nodes) => nodes.map((node) => (node as HTMLDetailsElement).open));
-  const tree = page.locator('[data-case="tickets"] [data-value-tree]');
-  await tree.getByRole('button', { name: 'Collapse all', exact: true }).click();
-  await expect(tree.locator('details[open]')).toHaveCount(0);
-  const expand = tree.getByRole('button', { name: 'Expand all', exact: true });
-  await expand.focus();
-  await page.keyboard.press('Enter');
-  await expect(tree.locator('details:not([open])')).toHaveCount(0);
-  await expect(tree.locator('.vt-returned').first()).toBeVisible();
-  expect(
-    await other
-      .locator('details')
-      .evaluateAll((nodes) => nodes.map((node) => (node as HTMLDetailsElement).open)),
-  ).toEqual(initial);
-  await tree.getByRole('button', { name: 'Copy JSON', exact: true }).click();
-  const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
-  const block = predictions.examples
-    .find((example) => example.caseId === 'tickets')!
-    .blocks.find((block) => block.kind === 'prediction')!;
-  expect(copied).toEqual(block.value);
-  expect(copied).not.toHaveProperty('inputs');
 });
 
 test('opening a column note dismisses a sidebar note even while its link keeps focus', async ({
@@ -151,7 +118,7 @@ test('column and code notes coordinate hover, focus, tap, and Escape', async ({
   page,
   isMobile,
 }) => {
-  await page.goto('/concepts/runtime/?case=tickets');
+  await page.goto('/?case=tickets');
   const example = page.locator('[data-case="tickets"]');
   const column = example.locator('.erd-column').first();
   const datasetNote = example.locator('.erd-data [data-erd-tooltip]');
@@ -192,21 +159,8 @@ test('column and code notes coordinate hover, focus, tap, and Escape', async ({
   await expect(page.locator('[role="tooltip"]:visible')).toHaveCount(isMobile ? 0 : 1);
 });
 
-test('code explanations distinguish fit settings and JSON decoding from model construction', async ({
-  page,
-}) => {
-  await page.goto('/advanced/training/?case=churn');
-  const example = page.locator('[data-case="churn"]');
-  const fitLine = example.locator('.ec-line').filter({ hasText: /^\s+preset=/ });
-  await expect(fitLine.locator('.rf-code-note').filter({ hasText: 'preset' })).toHaveAttribute(
-    'data-note-text',
-    /training/i,
-  );
-  await expect(fitLine.locator('.rf-code-note').filter({ hasText: 'preset' })).not.toHaveAttribute(
-    'data-note-text',
-    /Construct a new/,
-  );
-  await page.goto('/advanced/inference-and-deployment/');
+test('code explanations leave JSON decoding alone', async ({ page }) => {
+  await page.goto('/advanced/serving/');
   const jsonLine = page.locator('.ec-line').filter({ hasText: 'json.load(response)' });
   await expect(jsonLine).toHaveCount(1);
   await expect(jsonLine.locator('.rf-code-note')).toHaveCount(0);

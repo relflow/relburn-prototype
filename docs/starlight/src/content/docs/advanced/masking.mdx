@@ -1,0 +1,60 @@
+---
+title: Masking
+description: Hide some inputs while training, so that a model copes when they are missing.
+---
+
+A model that always sees a value can come to depend on it. Hide it some of the time, and the
+model learns to manage without:
+
+```python
+class Reading(rf.Branch):
+    vibration = rf.Number
+    temperature = rf.Number(hide=0.1)
+```
+
+One temperature in ten is hidden while the model trains. Checking and predicting use every value.
+
+## Choose what to hide
+
+| Option | On | While training |
+| --- | --- | --- |
+| `hide=0.1` | A leaf or a branch | Hides one value in ten. The model still sees that something was there. |
+| `hide="sensor_offline"` | A leaf or a branch | Hides the values whose `sensor_offline` column is true. |
+| `hide=("sensor_offline", 0.05)` | A leaf or a branch | Hides those, and one in twenty of the others. |
+| `ablate=0.1` | A leaf or a child branch | Takes the column or the whole list away from one row in ten, as if the data never had it. |
+
+`hide` on a branch hides whole records of it, with every field. `ablate=1.0` shows how a
+model does without a column at all. A target needs neither: the model never sees its answers.
+
+Rates are choices to test, not recommendations. Compare a masked model with an unmasked one on
+the same validation rows. The [history experiment](/evidence/P053/) scores one fitted model with its
+history, and without it.
+
+## Remove what wasn’t known yet
+
+Masking is for training. It doesn’t remove a value that nobody could have known at the time of the
+prediction. Clear those in a preprocessor, which runs before training and predicting alike:
+
+```python
+import polars as pl
+import relflow as rf
+
+
+@rf.preprocess
+def clear_hidden_events(frame: pl.DataFrame) -> pl.DataFrame:
+    event = pl.element()
+    visible = pl.when(~event.struct.field("hidden")).then(event)
+    return frame.with_columns(pl.col("events").list.eval(visible))
+
+
+model = EventModel(preset="small", preprocess=clear_hidden_events)
+```
+
+This puts a null in the place of each hidden event, so the others keep their positions. The
+[event spacing experiment](/evidence/P127/) measures how that differs from dropping them.
+
+Vocabularies and statistics are measured before anything is masked, so they include the hidden
+values of the training data.
+
+To have the model learn from the values you hide, continue with
+[pretraining](/advanced/pretraining/).

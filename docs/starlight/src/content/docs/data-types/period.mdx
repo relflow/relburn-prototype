@@ -1,52 +1,56 @@
 ---
 title: Period
-description: Encode recurring calendar context such as weekday, month, and hour.
+description: The weekday, the month, the hour, and other parts of a date.
 ---
 
 import DataTypePage from '../../../components/DataTypePage.astro';
 import LeafEvidence from '../../../components/LeafEvidence.astro';
 
-Use `rf.Period` for recurring calendar patterns. Select the parts of a date or
-timestamp that could help the model: an hour within a day, a weekday within a
-week, or a month within a year.
+Use `rf.Period` for what comes back with the calendar: the hour of a day, the weekday, or the month.
+
+```python
+class Visit(rf.Model):
+    arrived = rf.Period("day_of_week", "hour_of_day")
+    minutes = rf.Number(predict=True)
+```
+
+The column `arrived` holds a timestamp. The model reads its weekday and its hour.
 
 <DataTypePage name="Period">
 
 ## Input values
 
-Pass one or more unique part names as positional arguments. An explicit
-selection is required.
+A date, a timestamp, or text such as `2026-01-31` or `2026-01-31T09:30:00+02:00`. Name the parts that could
+matter for your prediction:
 
-| Calendar cycle | Available parts |
+| Within | Parts |
 | --- | --- |
-| Year | `day_of_year`, `week_of_year`, `month_of_year` |
-| Month | `day_of_month`, `week_of_month` |
-| Week | `day_of_week` |
-| Day | `hour_of_day` |
-| Hour and minute | `minute_of_hour`, `second_of_minute` |
+| A year | `day_of_year`, `week_of_year`, `month_of_year` |
+| A month | `day_of_month`, `week_of_month` |
+| A week | `day_of_week` |
+| A day | `hour_of_day` |
+| An hour or a minute | `minute_of_hour`, `second_of_minute` |
 
-Inputs may be dates, timestamps, or ISO 8601 strings such as `2026-01-31` and
-`2026-01-31T09:30:00+02:00`. Parse other formats in your data preparation, for
-example with Polars:
+Convert text in another format in your data preparation, for example with Polars:
 
 ```python
 frame.with_columns(pl.col("received_at").str.to_date("%d/%m/%Y"))
 ```
 
-Nulls retain a separate state, and blank strings count as null. Invalid date
-values raise an error.
+- Nulls and blank text are missing values. Dates that don’t exist are errors.
+- A timestamp with a time zone is read by the clock of that zone. Text with an offset is read as UTC.
+- The model doesn’t learn the year, or how long ago something was. Use
+  [Duration](/data-types/duration/) for that.
 
-For Arrow timestamps with a time zone, calendar parts describe local wall-clock
-time in that zone. Strings containing an offset are normalized to UTC when
-parsed. Prepare timestamps in the intended zone before modeling local-hour
-patterns.
+### Predictions
 
-For elapsed time, age, or recency, use [Duration](/data-types/duration/) to derive
-the difference between two explicit timestamps. Use [Number](/data-types/number/)
-when your source already contains that elapsed value. Period does not encode an
-absolute year or the amount of time between two timestamps.
+A Period is an input, and can’t be a target. To predict when something will happen, predict the number of
+days until then with a [Number](/data-types/number/).
 
 ## Standardization and processor pipelines
+
+<details>
+<summary>How Period turns a value into a vector</summary>
 
 Each selected calendar part becomes a cyclical sine/cosine pair. This
 represents wraparound, such as the final hour of one day lying beside the
@@ -56,21 +60,17 @@ the field’s state embedding.
 Only the selected calendar information reaches this representation. The
 leaf does not fit an elapsed-time normalizer or infer an absolute year.
 
+</details>
+
 ## How is this leaf trained?
+
+<details>
+<summary>How Period learns</summary>
 
 Downstream targets teach the model what the calendar means for them. Period has
 no objective of its own.
 
-### Predictions
-
-Period supplies calendar context for predictions on other fields, and can’t be a
-target. An input timestamp is not copied into the results; name its column in
-`retain` when the application needs it alongside them; see
-[Runtime](/concepts/runtime/).
-
-For a prediction such as “days until the next visit,” use a numeric target. For
-dated forecasts, supply the dates to score and put the predicted value beside
-each date.
+</details>
 
 ## Leaf-specific parameters
 
@@ -89,24 +89,10 @@ each date.
 
 ### Footguns
 
-- **Expecting `day_of_year` to retain the weekday.** A day number falls on
-  another weekday in another year, so a model that reads the day alone names
-  the weekday little better than chance. Select `day_of_week` when that
-  distinction matters.
-  [P042: what each calendar part tells](/evidence/#P042)
-- **Extending non-leap results to leap-day boundaries.** P044's month task used
-  only non-leap years. February 29 and March 1 of other years share the same
-  day-of-year coordinate, where the day number alone gives 50% accuracy. Supply the
-  needed calendar parts and include leap boundaries in your evaluation.
-  [P044: non-leap scope](/evidence/#P044),
-  [P042: the sixtieth day](/evidence/#P042)
-- **Using recurring coordinates as elapsed time.** Dates weeks apart can have
-  identical weekday and hour coordinates. Use Duration with an explicit cutoff,
-  or an upstream Number, when age or recency matters.
-- **Assuming offset-bearing strings preserve their local hour.** Such strings
-  are parsed as UTC, while a typed Arrow timestamp with a zone supplies that
-  zone's wall clock. Prepare a consistent intended zone for training and
-  prediction before relying on local-hour patterns.
+- **Using it for age.** Two dates weeks apart can have the same weekday and hour. For the time between
+  them, use [Duration](/data-types/duration/).
+- **Losing the local hour.** A text such as `"2026-05-01T09:00:00+02:00"` is read as 07:00 UTC. Convert
+  times to the zone you mean, in training and in requests.
 
 ## Relevant evidence
 

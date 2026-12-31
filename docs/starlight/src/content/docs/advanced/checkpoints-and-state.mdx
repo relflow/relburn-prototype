@@ -1,160 +1,90 @@
 ---
-title: Checkpoints and model state
-description: Separate model artifacts from full training resumes, preserve learned encoding state, and keep processors and data provenance aligned.
-tableOfContents:
-  maxHeadingLevel: 2
+title: Checkpoints & model state
+description: Save a model, train it further, or carry on a run that was cut short.
 ---
 
-Saving a trained model, resuming an interrupted optimizer run, and reproducing
-an input stream are three different jobs. Choose the artifact for the job
-before continuing training or deploying a model.
-
-
-## Choose a model artifact or a training checkpoint
-
-| Operation | Restores | Use it for |
-| --- | --- | --- |
-| `model.save(path)` then `rf.load(path)` | The schema, the weights, the profile with every learned vocabulary and statistic, the processors, and the recorded relflow version. | Inference or a new training run starting from learned model state. |
-| `fit(..., checkpoint=rf.Checkpoint(path=..., resume=True))` | The same, and the optimizer's state and the run's place in its data. | Continuing the original training run. |
-| A versioned source manifest | Application data selection, ordering, and cutoffs you record. | Reconstructing the observations supplied to either run. |
-
-A model is one [safetensors](https://github.com/huggingface/safetensors) file.
-Loading one runs no code but the imports of the processors it names.
-
-Inspect an existing artifact from the shell:
-
-```bash
-relflow inspect artifacts/customer.rf
-```
-
-See [command-line workflows](/advanced/command-line/) for what it prints.
-
-## Save and load the current model
-
-Save an already fitted `model`. This example uses a customer model with a
-future-purchase target and an application-prepared request file:
+## Save and load a model
 
 ```python
-import polars as pl
 import relflow as rf
 
-model.save("artifacts/customer.rf")
+model.save("customer.rf")
 
-loaded: rf.Model = rf.load("artifacts/customer.rf")
-predictions: pl.DataFrame = loaded.predict(
-    "data/requests.parquet",
-    retain=["customer_id"],
-)
+model = rf.load("customer.rf")
+predictions = model.predict("requests.parquet", retain=["customer_id"])
 ```
 
-`model` here is the fitted customer model. The request file supplies matching
-known inputs without the future-purchase label. Retaining `customer_id` keeps
-results identifiable; the ID need not be a modeled input.
+The file holds everything a prediction needs: the fields, the weights, and what the model learned about
+your data. It is one [safetensors](https://github.com/huggingface/safetensors) file, and loading it
+runs no code but the imports of the [processors](/advanced/data-modules/#prepare-rows) it names.
 
-Loading reconstructs the model from the saved schema. Calling
-`SomeSchema.load(...)` does not merge newly edited class declarations into that
-saved model. Likewise, loading a model does not create a new supervised task
-merely because the surrounding Python file now declares another target.
+[`relflow inspect customer.rf`](/advanced/command-line/) shows what is inside. To keep a model as
+it is while another one trains on, use `copy.deepcopy(model)`.
 
-The artifact includes learned encoding state such as vocabularies and numeric
-normalizers. A label's place in its vocabulary is meaningful only beside the
-corresponding learned rows, which is why they travel in one file.
+A loaded model has the fields it was saved with. Editing the class in your code doesn’t change it;
+use [mutations](/advanced/mutations/) for that.
 
-To keep a model as it is while another one trains on, copy it: `copy.deepcopy(model)`
-shares no weights with the original. A model also pickles, so it can be sent to another
-process.
+## Train a model further
 
-## Start a new fit from learned state
-
-An ordinary second `fit` creates a fresh optimizer run over the current model
-parameters. It retains learned model state but does not recover the previous
-optimizer moments merely because the model was loaded from disk.
+Call `fit` on a loaded model to go on from what it knows:
 
 ```python
-continued: rf.Model = rf.load("artifacts/customer.rf")
-continued.fit(
-    "data/new-train.parquet",
-    validate="data/new-validation.parquet",
-    batch_size=128,
-    learning_rate=1e-4,
-    epochs=4,
-)
+model = rf.load("customer.rf")
+model.fit("new_customers.parquet", learning_rate=1e-4, epochs=4)
 ```
 
-This workflow is appropriate for a new fine-tuning run or a deliberate change of
-optimization policy; it is not a full interrupted-run resume. The model keeps the
-statistics it was first trained with. Pass `profile=model.profile(new_data)` to
-bind it to new data instead, which starts its weights over.
+The model keeps the statistics it was first trained with. If the new data is very
+different, `fit(..., profile=model.profile(new_data))` measures it afresh, which also starts the
+weights over.
 
-## Save a run, and carry it on
+## Carry on a run that was cut short
 
-Give `fit` a checkpoint with a path when starting the run. `Customer` here is the class of
-the [standalone Python example](/examples/repeat-purchase/repeat_purchase.py):
+Give a long run a folder to save itself in:
 
 ```python
 model = Customer(preset="small")
 model.fit(
-    "data/train.parquet",
-    validate="data/validation.parquet",
+    "train.parquet",
+    validate="validation.parquet",
     epochs=8,
-    checkpoint=rf.Checkpoint(path="checkpoints/customer", resume=True),
+    checkpoint=rf.Checkpoint(path="runs/customer", resume=True),
 )
 ```
 
-The run writes `last.rf` into that folder after every epoch, and `best.rf` at each
-epoch with a better validation loss. `every=500` also writes `last.rf` every 500 steps.
-Both open with `rf.load`, as the model the run would have predicted with.
+If the run is cut short, start the same program again. It goes on from the last epoch
+as if nothing had happened. The folder holds two models, and `rf.load` opens both:
 
-With `resume=True`, the same command starts the run and carries it on. If the
-folder holds a `last.rf`, the run goes on from there as if it had never stopped;
-otherwise it starts afresh. `epochs` is the run's total, not a number of additional
-epochs after the saved position, so raising it to 12 trains four more.
+| File | When it is written |
+| --- | --- |
+| `last.rf` | After every epoch, and with `every=500` also every 500 steps. |
+| `best.rf` | After an epoch with a better validation loss. |
 
-The data has to be read as it was: a resumed run refuses another `batch_size`,
-`shuffle`, `accumulate`, `devices`, `seed`, or `sample`.
+`epochs` counts from the start of the run, so raising it to 12 trains four more. The data has to be
+the same, and so do `batch_size`, `shuffle`, `accumulate`, `devices`, `seed`, and `sample`.
 
-## Choose the weights a run ends with
+## Keep the best weights
 
-By default a run takes every epoch and ends with its last weights. `rf.Checkpoint`
-changes both, with or without a path:
+A run normally ends with its last weights. `rf.Checkpoint` changes that, with or without a path:
 
 ```python
 model.fit(
-    "data/train.parquet",
-    validate="data/validation.parquet",
+    "train.parquet",
+    validate="validation.parquet",
     epochs=30,
     checkpoint=rf.Checkpoint(keep="best", patience=3),
 )
 ```
 
-This run stops after three epochs without a better one, and ends with its best. What
-makes an epoch better is the validation loss, unless `monitor` names the training
-`loss` or a metric that `validate` reports, such as `.churn/validate.auc.content`.
+This run stops after three epochs without a better one, and ends with its best. `monitor` decides
+what better means: the validation loss unless you name another metric that `validate` reports, such as
+`.churned/validate.auc.content`.
 
-`fit` averages the learned weights over its steps, and predictions, validation, and
-saved models use that average. `average` says how slowly it forgets. Normalizers,
-counters, and vocabularies are not averaged. A checkpoint also keeps the live weights
-for the optimizer to continue from.
+The weights that a model predicts with are an average over the latest steps, which is steadier than the
+weights of any one step. `average` on `fit` says how slowly it forgets.
 
-## Keep artifacts, data, and processors aligned
+## Keep what belongs together
 
-- **Source replay is separate.** A checkpoint remembers how far the run has
-  read, not the data itself. Record the source snapshot, and keep it as it was
-  until the run is done.
-- **Processors remain a dependency.** A saved model names its
-  [processors](/concepts/data-flow/) by their import path, with the arguments bound to
-  them. Keep them in a module of their own, and version that module beside the artifact.
-  One written in a script or a notebook is found again only by that same script or
-  notebook, and relflow warns of it when the model is saved.
-- **Schema changes are deliberate.** Loading uses the saved schema. Apply
-  [mutations](/advanced/mutations/) as a separate operation and start a new fit when
-  changing the task; a checkpoint from before the edit is not a resume for the
-  edited model.
-- **Recorded version is provenance.** `model.version` preserves the artifact's
-  relflow version, while `rf.__version__` identifies the installed package.
-  Validate the artifact in the intended runtime rather than treating version
-  metadata as a compatibility guarantee.
-
-Continue with [online vocabulary](/advanced/online-vocabulary/) for encoding
-state changes, [profiles](/advanced/profiles/) for what a saved model remembers of its
-data, and [mutations](/advanced/mutations/) for intentional schema edits.
+- Processors are saved by name, not as code. Keep their module beside the model, and version both.
+- A checkpoint remembers how far a run has read, and not the data. Keep the files unchanged until
+  the run is done.
+- `model.version` is the relflow version that saved the model.

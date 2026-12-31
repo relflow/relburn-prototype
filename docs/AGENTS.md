@@ -11,8 +11,8 @@ experiments, their protocol, and recorded results live in
   Explain the supplied observations, learned model, and prediction outputs before
   architecture details. Describe current open-source capabilities; keep Studio
   plans and proprietary promises out of the documentation.
-- Prefer class-based `rf.Model` and `rf.Branch` schemas with short record
-  docstrings. Keep declaration, model construction, and fitting distinct. Explain
+- Prefer class-based `rf.Model` and `rf.Branch` schemas. The schemas in `use-cases.json` need short record
+  docstrings; other examples leave them out. Keep declaration, model construction, and fitting distinct. Explain
   how typed fields and nested records shape model components; substantiate
   performance claims with their precise recorded task, baseline, and revision.
 - Pages live in `starlight/src/content/docs/`; components, logic, data, and

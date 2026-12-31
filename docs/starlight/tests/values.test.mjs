@@ -1,29 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { predictions } from '../src/data/concepts/predictions.ts';
+import { outputs } from '../src/data/data-types/predictions.ts';
 import { formatValue, magnitudes, percent, predictionView, tree } from '../src/lib/values/tree.ts';
 
-const types = [
-  'boolean',
-  'category',
-  'duration',
-  'enum',
-  'group',
-  'hash',
-  'number',
-  'ordinal',
-  'period',
-  'set',
-  'text',
-  'vector',
+const rows = [
+  ...Object.entries(predictions).map(([id, output]) => ({ id, output })),
+  ...Object.entries(outputs).map(([id, { value }]) => ({ id, output: value })),
 ];
-const examples = (
-  await Promise.all(
-    types.map(async (type) => {
-      const module = await import(`../src/data/examples/${type}.ts`);
-      return module[`${type}Examples`].map((example) => ({ ...example, type }));
-    }),
-  )
-).flat();
 
 function nodes(node) {
   return [node, ...node.children.flatMap(nodes), ...(node.returned || []).flatMap(nodes)];
@@ -49,53 +33,24 @@ function prediction(content, extra = {}) {
 }
 
 test('every authored output row retains its predictions and every returned field', () => {
-  assert.equal(examples.length, 36);
-  const kinds = {};
-  for (const example of examples) {
-    const before = JSON.stringify(example.output);
-    const inputsBefore = JSON.stringify(example.inputs);
-    const root = tree(example.output, {
-      id: `${example.type}-${example.id}`,
-      predictions: true,
-      inputs: example.inputs,
-    });
-    assert.deepEqual(
-      restore(root),
-      example.output,
-      `${example.type}/${example.id}: display must retain the complete output row`,
-    );
+  assert.equal(rows.length, 15);
+  for (const { id, output } of rows) {
+    const before = JSON.stringify(output);
+    const root = tree(output, { id, predictions: true });
+    assert.deepEqual(restore(root), output, `${id}: display must retain the complete output row`);
     const flattened = nodes(root);
     assert.equal(
       new Set(flattened.map((node) => node.id)).size,
       flattened.length,
       'Display nodes and returned-value inspectors need distinct IDs.',
     );
-    for (const node of flattened.filter((node) => node.kind === 'prediction')) {
+    for (const node of flattened.filter((node) => node.kind === 'prediction'))
       assert.deepEqual(
         node.returned.map((child) => child.name),
         Object.keys(node.value),
       );
-      kinds[node.view.kind] = (kinds[node.view.kind] || 0) + 1;
-    }
-    assert.equal(
-      JSON.stringify(example.output),
-      before,
-      'Visualization must not mutate recorded example outputs.',
-    );
-    assert.equal(
-      JSON.stringify(example.inputs),
-      inputsBefore,
-      'Input-context annotations must not mutate the supplied record.',
-    );
+    assert.equal(JSON.stringify(output), before, 'A view must not change the row it shows.');
   }
-  assert.deepEqual(kinds, {
-    probability: 20,
-    category: 8,
-    scalar: 20,
-    memberships: 3,
-    empty: 1,
-    vector: 3,
-  });
 });
 
 test('numeric and string ordinal labels remain scalar values without invented confidence', () => {

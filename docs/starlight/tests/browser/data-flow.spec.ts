@@ -17,7 +17,7 @@ const test = base.extend({
   },
 });
 
-const caseIds = predictions.examples.map((example) => example.caseId);
+const caseIds = Object.keys(predictions);
 
 function stage(root: Locator, caseId: string, id: FlowStageId) {
   return root.locator(`details#flow-${caseId}-${id}[data-flow-stage]`);
@@ -170,15 +170,10 @@ test('nested disclosures stay inside their phase and prediction controls retain 
   expect(await tree.locator('details').count()).toBeGreaterThan(0);
   await expect(tree.locator('details:not([open])')).toHaveCount(0);
   await phase(root, 'claims', 'predict', 'result');
-  const result = predictions.examples
-    .find((example) => example.caseId === 'claims')!
-    .blocks.find((block) => block.kind === 'prediction');
-  if (!result || result.kind !== 'prediction')
-    throw new Error('Claims needs its canonical illustrative prediction row.');
   await tree.locator('[data-tree-copy]').click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toBe(JSON.stringify(result.value, null, 2));
+    .toBe(JSON.stringify(predictions.claims, null, 2));
   await phase(root, 'claims', 'predict', 'result');
 });
 

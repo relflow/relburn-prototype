@@ -52,8 +52,8 @@ history into a hand-crafted table of counts and averages.
 - **Deployable.** Use the trained model for batch prediction and real-time serving,
   with its learned vocabularies, normalizers, and processors included.
 - **State of the art.** On the nine published RelArena tasks with more than one
-  million training observations, relflow beats TabPFN-3 on **9 of 9** and
-  TabPFN-3.5 on **6 of 9**. [Inspect the scores and comparison records](https://www.relflow.ai/latest/benchmarks/).
+  million training observations, relflow beats TabPFN-3.5 on **9 of 9** and
+  TabPFN-4 on **8 of 9** in our own runs. [Inspect the scores and comparison records](https://www.relflow.ai/latest/benchmarks/).
 
 ## Philosophy
 
@@ -180,7 +180,7 @@ print(result.select("customer_id", "churn_90d"))
 The result is an eager Polars DataFrame, with a column per target.
 `churn_90d.probability` holds the estimated probability of cancellation. For larger
 prediction jobs, stream output to files with
-[batch inference](https://www.relflow.ai/latest/advanced/inference-and-deployment/#stream-a-prediction-job-to-files).
+[batch inference](https://www.relflow.ai/latest/advanced/batch-prediction/).
 
 ## What can you build with relflow?
 
@@ -203,8 +203,9 @@ and [learn about leaf types](https://www.relflow.ai/latest/concepts/data-types/)
 ## Results you can inspect
 
 **On the nine published RelArena tasks with more than one million training
-observations, relflow beats TabPFN-3 on 9 of 9 and TabPFN-3.5 on 6 of 9.**
-This is the recorded comparison checked November 10, 2026; the
+observations, relflow beats TabPFN-3.5 on 9 of 9 and TabPFN-4 on 8 of 9.**
+relflow's scores are our own runs of the December submission's settings, which RelArena
+has yet to score, against its results as of December 31, 2026; the
 [benchmark page](https://www.relflow.ai/latest/benchmarks/) includes individual
 scores, task sizes, comparison rules, and source records.
 
@@ -242,7 +243,7 @@ Each linked page explains the setup, limitations, and retained results.
 - [Runtime](https://www.relflow.ai/latest/concepts/runtime/): fit, validate, test, and predict with presets.
 - [Data modules](https://www.relflow.ai/latest/advanced/data-modules/): streaming files, queries, and records of your own making.
 - [Profiles](https://www.relflow.ai/latest/advanced/profiles/): measure data, and notice when it moves.
-- [Inference and deployment](https://www.relflow.ai/latest/advanced/inference-and-deployment/): batch output and HTTP serving.
+- [Predict in bulk](https://www.relflow.ai/latest/advanced/batch-prediction/) and [serve a model](https://www.relflow.ai/latest/advanced/serving/): files of any size, and HTTP.
 - [API map](https://www.relflow.ai/latest/api-map/): find public classes and methods with links to their source.
 
 Join the [Discord community](https://discord.gg/DVyZUkvTFA), contribute through

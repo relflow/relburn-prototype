@@ -17,9 +17,9 @@
     },
     {
       "route": "/concepts/models/",
-      "htmlKiB": 560,
-      "htmlGzipKiB": 78,
-      "elements": 4900
+      "htmlKiB": 110,
+      "htmlGzipKiB": 20,
+      "elements": 1300
     },
     {
       "route": "/concepts/data-flow/",
@@ -29,21 +29,21 @@
     },
     {
       "route": "/concepts/runtime/",
-      "htmlKiB": 560,
-      "htmlGzipKiB": 66,
-      "elements": 6400
+      "htmlKiB": 110,
+      "htmlGzipKiB": 20,
+      "elements": 1300
     },
     {
       "route": "/advanced/embeddings/",
-      "htmlKiB": 550,
-      "htmlGzipKiB": 64,
-      "elements": 6200
+      "htmlKiB": 110,
+      "htmlGzipKiB": 20,
+      "elements": 1300
     },
     {
       "route": "/data-types/group/",
-      "htmlKiB": 225,
-      "htmlGzipKiB": 34,
-      "elements": 2500
+      "htmlKiB": 115,
+      "htmlGzipKiB": 22,
+      "elements": 1300
     },
     {
       "route": "/evidence/P047/",

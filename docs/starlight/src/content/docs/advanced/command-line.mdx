@@ -1,25 +1,10 @@
 ---
-title: Command-line workflows
-description: Inspect saved models, stream prediction jobs, and serve a model from the shell.
-tableOfContents:
-  maxHeadingLevel: 2
+title: Command line
+description: Look inside a saved model, predict into a file, or serve a model from a shell.
 ---
 
-Use the `relflow` command to inspect a saved model, run a file-backed prediction
-job, or start the HTTP server. The model artifact and source preparation are the
-same ones used by the Python API. Train the model through Python, then save it for
-prediction or serving.
-
-These examples assume a trained model saved as `customer.rf` and
-application-prepared request files matching its schema. Examples that retain
-`customer_id` require that column in the source. Substitute your own artifact,
-paths, and application key as needed.
-The package also exposes the commands through `python -m relflow`.
-
-```bash
-relflow --help
-relflow --version
-```
+Train a model in Python and save it. The `relflow` command can then look inside it, predict into a file,
+or serve it. `python -m relflow` does the same.
 
 ## Inspect a saved model
 
@@ -31,11 +16,11 @@ Inspection prints the schema as a tree, and then the model's
 [profile](/advanced/profiles/): how many values of each field training read, how many
 were missing, and what each leaf type learned of them. It does not run a prediction.
 
-## Stream a prediction job
+## Predict into a file
 
 ```bash
-relflow predict customer.rf purchase-requests/*.parquet \
-  --into purchase-predictions.parquet \
+relflow predict customer.rf requests/*.parquet \
+  --into predictions.parquet \
   --batch-size 128 \
   --device cpu \
   --retain customer_id
@@ -45,10 +30,9 @@ The job reads its files in batches and writes each batch as it is made, so it do
 not collect the complete output in memory. Paths, globs, and URLs all work. The
 suffix of `--into` chooses the format, and a file that is there gets the new rows after
 its own, as with `into` in
-[Python](/advanced/inference-and-deployment/#stream-a-prediction-job-to-files).
+[Python](/advanced/batch-prediction/).
 
-Name several columns after `--retain` to keep each of them. Retained identifiers help
-join results back to the supplied observations; they need not be modeled inputs.
+`--retain` copies columns into the result, such as an ID. Name several to keep each of them.
 
 One bad value ends the job. `--errors column` predicts the rows it can, and says what
 was wrong with the others in a column called `error`.
@@ -60,7 +44,7 @@ relflow serve customer.rf --host 127.0.0.1 --port 8000 --retain customer_id
 ```
 
 The command starts the same server described in
-[inference and deployment](/advanced/inference-and-deployment/#serve-the-trained-artifact),
+[Serve a model](/advanced/serving/),
 and answers until a signal ends it. `--threads` bounds the requests answered at once,
 `--queue` the requests that may wait, and `--strict` refuses names that are no
 columns.
@@ -70,7 +54,7 @@ columns.
 A command exits with 0 when it is done. After an error it exits with 1 and says what
 went wrong in one line on standard error, and arguments it does not know exit with 2.
 
-A saved model names its [processors](/concepts/data-flow/) by import path. The commands
+A saved model names its [processors](/advanced/data-modules/#prepare-rows) by import path. The commands
 look for them from the current directory, as `python -m` does, so run them where that
 module can be imported.
 
@@ -81,5 +65,5 @@ model's preprocessors on them, and names a column that is missing or of the
 wrong type:
 
 ```python
-print(model.profile(rf.Data("purchase/train/*.parquet", sample=128)).table())
+print(model.profile(rf.Data("train/*.parquet", sample=128)).table())
 ```

@@ -1,9 +1,58 @@
 ---
 title: Mutations
-description: Evolve a schema while understanding which learned state survives and what needs further training.
+description: Add, change, or remove the fields of a trained model, and keep what it has learned.
 ---
 
-import ConceptPage from '../../../components/ConceptPage.astro';
-import { mutations } from '../../../data/advanced/mutations';
+relflow empowers enterprise teams to create centralized, pretrained models and then for
+individual teams to create versions which are suited for their own data and prediction tasks. The
+key mechanism for this, mutations, allows each team to add data or targets, or even to remove
+the reliance on previously trained-to data entirely; all of this is possible while relflow
+models retain all compatible learned states.
 
-<ConceptPage concept={mutations} />
+```python
+import relflow as rf
+
+model = rf.load("customer.rf")
+model.extend(rf.get("/"), upgraded=rf.Boolean(predict=True))
+model.fit("customers_with_upgrades.parquet")
+```
+
+This adds a second target to a trained model. The rest of the model keeps what it knows. The new target
+knows nothing until `fit` has taught it.
+
+## Choose the edit
+
+| Method | What it does |
+| --- | --- |
+| `model.extend(rf.get("/"), city=rf.Category)` | Adds a field. |
+| `model.update(rf.get("/orders"), length=64)` | Changes a setting. |
+| `model.update(rf.get("/plan"), active=False)` | Pauses a leaf, so that the model does without it. |
+| `model.delete(rf.get("/orders"))` | Removes a field, or a branch and all below it. |
+| `model.reset(rf.get("/churned"))` | Forgets what a field has learned. |
+| `model.select(rf.get("predict"))` | Changes nothing. Lists the nodes that an edit would reach. |
+
+`rf.get` finds nodes by [address](/advanced/states-and-addresses/#addresses): `/` is the model, and
+`/orders/amount` a field of its orders. `rf.get("predict")` finds the targets. Combine them
+with `&`, `|`, and `~`.
+
+## Try an edit for a moment
+
+`override` undoes the change at the end of the block:
+
+```python
+with model.override(rf.get("/orders"), length=8):
+    shorter = model.predict(rows)
+
+usual = model.predict(rows)
+```
+
+This compares predictions from the last 8 orders with the usual ones. It puts the settings
+back, and not what a model learned in between: save the model first if you
+train inside the block.
+
+## Check the model again
+
+An edit can change predictions at once, also for the targets you didn’t touch. Test the
+model before you use it, and save it again. A model refuses edits while it trains or predicts.
+
+The [mutation experiments](/evidence/?q=mutation) measure what survives an edit.

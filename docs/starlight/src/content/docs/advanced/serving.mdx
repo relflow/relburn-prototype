@@ -1,0 +1,107 @@
+---
+title: Serve a model
+description: Answer prediction requests over HTTP, with the server that comes with relflow.
+---
+
+```sh
+relflow serve customer.rf --port 8000 --retain customer_id
+```
+
+This starts a server for a saved model. Send it a row as JSON, and it answers with the prediction:
+
+```sh
+curl http://127.0.0.1:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{"customer_id": "c-17", "plan": "pro", "orders": [{"amount": 64.0, "category": "home"}]}'
+```
+
+The server is part of relflow and written in Rust. It needs nothing extra to install, and runs the
+model on the CPU. [Inference speed](/benchmarks/inference/) has measured response times.
+
+Python can start it as well:
+
+```python
+import relflow as rf
+
+server = rf.load("customer.rf").serve(port=8000, retain=["customer_id"])
+server.wait()
+```
+
+:::caution[Who can reach it]
+The server listens on `127.0.0.1`, so it only takes requests from its own machine. Pass
+`host="0.0.0.0"` to listen on every network interface, behind a proxy that limits the size of
+requests and says who may send them.
+:::
+
+A server keeps the model it started with. Restart it to use a newer one. In a test,
+`with model.serve(port=0) as server:` takes any free port, tells it as `server.url`, and stops
+at the end of the block.
+
+## Routes
+
+| Route | Answer |
+| --- | --- |
+| `POST /predict` | Predictions, in the format of the request. |
+| `GET /health` | Whether the server is up, and how many requests wait. |
+| `GET /schema` | The columns that go in and come out. |
+| `GET /docs` | The model's fields and targets, and a page to try requests on. |
+| `GET /openapi.json` | All of the above in OpenAPI 3.1, typed by the model's own columns. |
+
+## Send JSON or Arrow
+
+The `Content-Type` of a request decides the format, and the answer uses the same one.
+
+| Request | Answer |
+| --- | --- |
+| A JSON object | One object: `{"predictions": {...}, "error": null}`. |
+| A JSON array of objects | An array of the same, in the order of the rows. |
+| An Arrow IPC stream, as `application/vnd.apache.arrow.stream` | An Arrow IPC stream with the predictions and a column called `error`. |
+
+From Python, without any other package:
+
+```python
+import json
+from urllib.request import Request, urlopen
+
+row = {"plan": "pro", "orders": [{"amount": 64.0, "category": "home"}]}
+request = Request(
+    "http://127.0.0.1:8000/predict",
+    data=json.dumps(row).encode(),
+    headers={"Content-Type": "application/json"},
+)
+with urlopen(request, timeout=10) as response:
+    answer = json.load(response)
+print(answer["predictions"]["churned"]["probability"])
+```
+
+JSON values are read with the types of the training data, so dates and whole numbers arrive as they
+did then. A column that a request leaves out reads as null. Names that are no columns are ignored;
+`strict=True` refuses them.
+
+## Handle errors
+
+| Answer | Meaning |
+| --- | --- |
+| 200, with an `error` beside a row | That row of an array could not be read. The others have their predictions. |
+| 422 | The single row, or a [preprocessor](/advanced/data-modules/#prepare-rows), refused the request. The message says why. |
+| 400 | The body is not valid JSON or Arrow. |
+| 415 | The `Content-Type` is none of the two. |
+| 503, with `Retry-After` | Too many requests are waiting. |
+| 500 | The server’s own fault, such as an error in a postprocessor. The `relflow` logger has the details. |
+
+The client sees the message of an error that a preprocessor raises, so keep out of it what clients
+must not see.
+
+## Tune it
+
+| Setting | What it changes |
+| --- | --- |
+| `threads` | How many requests are answered at once. One per core by default. |
+| `queue` | How many requests may wait before new ones get a 503. |
+| A branch’s `length` | How many records of a list the model reads, and so how long a large request takes. |
+
+Each request is answered by itself, as soon as a thread is free. Give every branch a `length`:
+without one, a request decides how much work it makes, so relflow warns of it.
+
+Answers carry the relflow version that trained the model, as `X-RelFlow-Model-Version`. It doesn’t
+tell two models of the same version apart, so keep a name or a hash of your own for that.

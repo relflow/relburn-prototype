@@ -1,6 +1,6 @@
 ---
 title: Number
-description: Represent numeric measurements and predict values in their original units.
+description: An amount, a count, or a measurement.
 ---
 
 import TypeChoice from '../../../components/TypeChoice.astro';
@@ -9,9 +9,14 @@ import LeafEvidence from '../../../components/LeafEvidence.astro';
 import ValueTree from '../../../components/ValueTree.astro';
 import { outputs } from '../../../data/data-types/predictions';
 
-Use `rf.Number` for a measurement whose magnitude matters: an amount, count,
-distance, or elapsed time. It learns from the supplied numbers and manages its
-own numeric normalization.
+Use `rf.Number` where size matters: an amount, a count, or a distance. Give the numbers as they are; relflow
+scales them for you.
+
+```python
+class Delivery(rf.Model):
+    order_total = rf.Number
+    delivery_days = rf.Number(predict=True)
+```
 
 <TypeChoice group="numeric" />
 
@@ -19,21 +24,33 @@ own numeric normalization.
 
 ## Input values
 
-The `Number` leaf accepts integer or floating-point typed data.
-Supply numeric scalars such as `29.95`, `4`, or `-2.5`. Zero is a value;
-`None` has a special [`state`](/concepts/data-types/#state-vs-content)
-representation, and is never regressed against. Keep units consistent
-within a field.
+Whole numbers and decimals, such as `29.95`, `4`, or `-2.5`. Use the same unit throughout a column.
 
-Source values, statistics, and numeric readouts retain float64 precision.
-Special cases are handled as follows:
+- `None` is a missing value, and something else than zero. It has a
+  [state](/advanced/states-and-addresses/#state-vs-content) of its own, and is left out of the
+  training loss.
+- `NaN` is unusable, and is left out too.
+- An infinite value can be an input. As an answer, it is left out.
+- Whole numbers beyond ±2^53 are an error, as they can’t be kept exactly. They are usually IDs:
+  use [Hash](/data-types/hash/).
 
-- None takes the `null` state, so it is not embedded or penalized as a valued number.
-- A floating-point NaN takes the `other` state, so it is not embedded or penalized as a valued number.
-- Infinite values remain `valued`; the numeric embedding bounds their representation, and numeric reconstruction excludes them.
-- Integers beyond ±2^53 are rejected because float64 cannot preserve every integer there. Use [Hash](/data-types/hash/) for large identifiers.
+### Predictions
+
+A prediction has the units of the answers you trained on: `delivery_days.value` is a number of days.
+`delivery_days.present` is the probability that there is a number at all.
+
+<ValueTree
+  id="number-predictions"
+  {...outputs.number}
+  predictions
+  heading="Illustrative prediction output"
+  label="Number prediction output"
+/>
 
 ## Standardization and processor pipelines
+
+<details>
+<summary>How Number turns a value into a vector</summary>
 
 Numbers are encoded through two channels:
 
@@ -51,7 +68,12 @@ features. A learned projection combines them with the field’s state embedding,
 while scalar channels retain access to magnitude. Unsafe Fourier inputs are
 clamped to keep the embedding finite.
 
+</details>
+
 ## How is this leaf trained?
+
+<details>
+<summary>How Number learns</summary>
 
 Content loss uses only finite, valued reconstruction targets. By default,
 `objective="mae"` combines absolute error in standardized signed-log units
@@ -60,20 +82,7 @@ training spread. `objective="mse"` and `"huber"` instead penalize errors in
 the original value space, standardized by its training scale. All error metrics
 are given in the original source units, as provided to the model.
 
-### Predictions
-
-A numeric prediction returns in the same units as its training labels. For a numeric
-field named `delivery_days`, `delivery_days.value` contains the predicted number
-of days. Beside it, `delivery_days.present` is the probability that there is a
-number at all. A representation of this JSON structure is given below.
-
-<ValueTree
-  id="number-predictions"
-  {...outputs.number}
-  predictions
-  heading="Illustrative prediction output"
-  label="Number prediction output"
-/>
+</details>
 
 ## Leaf-specific parameters
 
@@ -106,22 +115,11 @@ editing it does not change the model.
 
 ### Footguns
 
-- **Using a learned sum as exact bookkeeping.** The list-of-numbers
-  experiment learned an approximation with nonzero error; it did not establish
-  exact addition. Compute balances and other exact arithmetic in preprocessing.
-  [P001: adding a list](/evidence/#P001)
-- **Replacing missing measurements with zero.** This merges two distinct inputs.
-  In the controlled null-versus-zero task, filling nulls removed the only useful
-  signal. Preserve nulls when absence carries meaning.
-  [P038: null-versus-zero controls](/evidence/#P038)
-- **Sending integers beyond ±2^53.** Number rejects these values because its
-  float64 representation cannot preserve every integer there. Use Hash for
-  identifiers; keep exact large-integer arithmetic in your data preparation.
-- **Judging a numeric target by one average score.** Values that spread over
-  orders of magnitude can hide a poor tail behind a good average. Check your
-  important value ranges separately, using errors in their original units.
-  [P079: products and shifted sums](/evidence/#P079) holds each of its tasks
-  against the best that their noise allows.
+- **Filling in missing values with zero.** The model can then no longer tell “nothing” from “not
+  known”. Leave them empty. In [P038](/evidence/#P038), filling them in removed the only useful
+  signal.
+- **Judging by one average.** If your values range from cents to millions, a good average can hide bad
+  predictions for the large ones. Check those by themselves.
 
 ## Relevant evidence
 

@@ -1,6 +1,6 @@
 ---
 title: Enum
-description: Declare the complete set of allowed scalar labels in your schema.
+description: One label from a list that you know and that doesn’t change.
 ---
 
 import TypeChoice from '../../../components/TypeChoice.astro';
@@ -9,9 +9,15 @@ import LeafEvidence from '../../../components/LeafEvidence.astro';
 import ValueTree from '../../../components/ValueTree.astro';
 import { outputs } from '../../../data/data-types/predictions';
 
-Use `rf.Enum` when the allowed labels are part of the data contract:
-workflow states, priority levels, or a fixed set of outcomes. Declare those
-labels positionally.
+Use `rf.Enum` for one label from a list that you know and that doesn’t change, such as the states of an order.
+
+```python
+class Ticket(rf.Model):
+    priority = rf.Enum("low", "normal", "high")
+    queue = rf.Enum("billing", "technical", "account", predict=True)
+```
+
+Any other label than those listed is an error.
 
 <TypeChoice group="labels" />
 
@@ -19,39 +25,17 @@ labels positionally.
 
 ## Input values
 
-Every non-null value must match a declared label. Unknown labels raise an
-error during training, validation, test, and prediction. Nulls retain their
-separate state; do not put `None` in the label declaration.
+List every label when you declare the field. They can be text, whole numbers, decimals, Booleans, or bytes, of
+one type. Any other label is an error, in training and in prediction. A null is a missing value; don’t list
+`None`.
 
-Declare a nonempty collection of unique labels of one scalar type: string,
-integer, finite float, Boolean, or bytes. Declaration order fixes the class
-IDs. `Enum` is a classifier: names such as `"low"`, `"medium"`, and `"high"`
-do not automatically give it an ordinal distance.
-
-## Standardization and processor pipelines
-
-The declaration fixes the label-to-class mapping before training.
-Each declared class has a learned embedding, combined with the
-field’s state embedding; the class list never grows online.
-
-As with Category, `unknown` can hide known input content during training
-without replacing its answer.
-
-## How is this leaf trained?
-
-Enum trains with multiclass cross-entropy over the fixed declaration. Unlike Category, every declared label is an eligible
-class from the start. Declaring a class does not supply training examples
-for it.
-
-Softmax probabilities and optional ranked candidates describe competing
-classes, rather than distances between their names or declaration positions.
+The order you list them in means nothing to the model. If your labels have an order, use
+[Ordinal](/data-types/ordinal/).
 
 ### Predictions
 
-A target returns `value`, `probability`, and optional ranked candidates in
-`top`. Labels keep the type they are declared with. Every declared
-class is eligible for output, including classes absent from the training data;
-eligibility alone does not establish useful predictions for those classes.
+`value` is the likeliest label, and `probability` how likely it is. With `top=3`, the answer also ranks the
+three likeliest. The model can answer with any label you listed.
 
 <ValueTree
   id="enum-predictions"
@@ -60,6 +44,34 @@ eligibility alone does not establish useful predictions for those classes.
   heading="Illustrative prediction output"
   label="Enum prediction output"
 />
+
+## Standardization and processor pipelines
+
+<details>
+<summary>How Enum turns a value into a vector</summary>
+
+The declaration fixes the label-to-class mapping before training.
+Each declared class has a learned embedding, combined with the
+field’s state embedding; the class list never grows online.
+
+As with Category, `unknown` can hide known input content during training
+without replacing its answer.
+
+</details>
+
+## How is this leaf trained?
+
+<details>
+<summary>How Enum learns</summary>
+
+Enum trains with multiclass cross-entropy over the fixed declaration. Unlike Category, every declared label is an eligible
+class from the start. Declaring a class does not supply training examples
+for it.
+
+Softmax probabilities and optional ranked candidates describe competing
+classes, rather than distances between their names or declaration positions.
+
+</details>
 
 ## Leaf-specific parameters
 
@@ -96,19 +108,10 @@ prediction confidence.
 
 ### Footguns
 
-- **Counting a declared class as a trained class.** Inspect exposure counts
-  and evaluate every class you need to predict. [P069](/evidence/#P069)
-  keeps a withheld class eligible for output, but useful predictions for that
-  class require its later training examples.
-- **Using a closed declaration for labels that arrive unannounced.** An
-  undeclared non-null label raises an error, and fails its own row when serving.
-  Validate source contracts before fitting or serving; choose Category for a
-  growing vocabulary.
-- **Expecting priority names to impose rank distances.** Enum trains a
-  classifier, so declaring `"low"`, `"normal"`, and `"high"` does not make
-  a two-level error cost twice a one-level error. Choose
-  [Ordinal](/data-types/ordinal/) when numeric rank distance is your intended
-  learning objective.
+- **Listing labels that can still change.** A label that isn’t listed is an error, also in a request to a
+  server. Use [Category](/data-types/category/) if new ones can turn up.
+- **Expecting good answers for a label without examples.** A listed label can be predicted before the
+  model has seen it, but only examples teach it. [P069](/evidence/#P069) shows the difference.
 
 ## Relevant evidence
 

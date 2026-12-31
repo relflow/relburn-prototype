@@ -1,6 +1,6 @@
 ---
 title: Set
-description: Represent several unordered labels on one record and learn their membership probabilities.
+description: Several labels at once, or none.
 ---
 
 import DataTypePage from '../../../components/DataTypePage.astro';
@@ -8,29 +8,46 @@ import LeafEvidence from '../../../components/LeafEvidence.astro';
 import ValueTree from '../../../components/ValueTree.astro';
 import { outputs } from '../../../data/data-types/predictions';
 
-Use `rf.Set` for unordered membership: interests, product tags, permissions,
-or several reasons a record needs attention. A record can contain none, one,
-or many labels.
+Use `rf.Set` where a row can have several labels at once, or none: tags, interests, or permissions.
+
+```python
+class Article(rf.Model):
+    keywords = rf.Set
+    topics = rf.Set(predict=True)
+```
 
 <DataTypePage name="Set">
 
 ## Input values
 
-Supply a list of scalar labels, or a single label for a set of one. The supported label types are strings,
-integers, floats, Booleans, and bytes; use one compatible scalar type per
-field. Order and duplicates do not change membership.
+A list of labels, such as `["sale", "home"]`. The labels can be text, numbers, Booleans, or bytes, of one
+type. Their order doesn’t matter, and repeating one changes nothing.
 
-An empty list is a known empty set. A null collection has a separate state.
-Null members and floating-point NaN members are dropped. The vocabulary is learned
-from the training data and is reused for validation, test, and prediction. Unknown
-members share an unavailable representation, so their individual identities
-cannot be recovered from it.
+- An empty list means there are none. A null means nobody knows. The model tells the two apart.
+- A label it hasn’t seen in training is read as unknown.
+- Nulls and `NaN`s inside the list are dropped.
 
-Use a branch when each member has its own fields, such as a purchase with an
-amount and timestamp. A set of product labels does not preserve those
-per-purchase relationships. See [Context branches](/concepts/branches/).
+If each item has fields of its own, such as an amount, use a [list of records](/concepts/branches/) instead.
+
+### Predictions
+
+`members` holds each label the model knows, with the probability that it belongs to the set. Each
+probability stands for itself, so they don’t sum to one.
+
+`threshold=0.5` leaves out labels below that probability. It changes only what `predict` returns.
+
+<ValueTree
+  id="set-predictions"
+  {...outputs.set}
+  predictions
+  heading="Illustrative prediction output"
+  label="Set prediction output"
+/>
 
 ## Standardization and processor pipelines
+
+<details>
+<summary>How Set turns a value into a vector</summary>
 
 The encoder deduplicates membership labels and maps known members to learned embedding
 rows. It averages their content embeddings and adds a shared unavailable
@@ -42,7 +59,12 @@ An empty valued set and a null collection remain distinct. During training,
 A label that several Set and [Category](/data-types/category/) fields hold is
 learned once, from all of them, while each field keeps its own vocabulary.
 
+</details>
+
 ## How is this leaf trained?
+
+<details>
+<summary>How Set learns</summary>
 
 Sets train with binary cross-entropy independently for each
 populated vocabulary label: present members are positives and absent
@@ -52,24 +74,7 @@ selected known memberships.
 Unseen target members have no named output class. The writer’s `threshold`
 filters results after prediction and does not change this objective.
 
-### Predictions
-
-For a target, `members` contains label/probability pairs for populated
-vocabulary labels. Labels keep the type of their column. Each probability describes
-membership independently; the probabilities do not need to sum to one.
-
-`threshold=0.5` keeps pairs whose probability is at least `0.5`. The default,
-`threshold=None`, includes every populated label. This is an output filter;
-it leaves the training loss and metrics unchanged. An empty filtered result
-means no known label met the selected threshold.
-
-<ValueTree
-  id="set-predictions"
-  {...outputs.set}
-  predictions
-  heading="Illustrative prediction output"
-  label="Set prediction output"
-/>
+</details>
 
 ## Leaf-specific parameters
 
@@ -106,24 +111,10 @@ more labels; call the method again for a fresh one.
 
 ### Footguns
 
-- **Dropping unfamiliar members and calling the result empty.** Preserve
-  the distinction between an empty set, a null, and members outside the learned
-  vocabulary. Test disjoint-label inputs: in
-  [P058](/evidence/#P058), telling a set of new members from an empty one depends on
-  training the unavailable-member fallback.
-- **Scoring only members the vocabulary can name.** Report member coverage
-  and complete-set coverage alongside quality, and count unseen target members
-  in external evaluation. `validate` measures both, as `coverage.content` and
-  `coverage.set`.
-- **Renormalizing membership probabilities to sum to one.** Several labels
-  can be likely together; renormalization changes what their scores mean.
-  Evaluate membership decisions separately.
-  [P063](/evidence/#P063) learns two overlapping prevalence rates rather
-  than a single competing-class distribution.
-- **Reading a filtered empty result as a known empty answer.** No vocabulary
-  label may have reached your output threshold. Inspect unfiltered scores with
-  `threshold=None` and check vocabulary coverage before interpreting the empty
-  list.
+- **Making the probabilities sum to one.** Each label has a probability of its own, and several can be
+  likely at once. [P063](/evidence/#P063) shows two that overlap.
+- **Reading an empty answer as “none”.** With `threshold`, it can also mean that no label reached it. Leave
+  `threshold` out to see them all.
 
 ## Relevant evidence
 

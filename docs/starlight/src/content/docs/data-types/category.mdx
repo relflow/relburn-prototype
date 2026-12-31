@@ -1,6 +1,6 @@
 ---
 title: Category
-description: Learn a vocabulary of scalar labels from training data.
+description: One label out of many, learned from your data.
 ---
 
 import TypeChoice from '../../../components/TypeChoice.astro';
@@ -9,10 +9,14 @@ import LeafEvidence from '../../../components/LeafEvidence.astro';
 import ValueTree from '../../../components/ValueTree.astro';
 import { outputs } from '../../../data/data-types/predictions';
 
-Use `rf.Category` for one label whose vocabulary comes from your data:
-a product category, a region, or a support queue. relflow maintains the
-vocabulary for you, so you do not need to build an integer encoding
-or one-hot columns first.
+Use `rf.Category` for one label: a product category, a region, or a support queue. relflow learns the labels
+from your data, so you don’t need to list or encode them.
+
+```python
+class Customer(rf.Model):
+    city = rf.Category
+    next_category = rf.Category(predict=True)
+```
 
 <TypeChoice group="labels" />
 
@@ -20,19 +24,32 @@ or one-hot columns first.
 
 ## Input values
 
-Labels may be strings, integers, floating-point values, Booleans, or
-bytes. Use one compatible scalar type within a field. Numeric labels are
-identities: their numerical distance has no meaning to `Category`. Use
-[Number](/data-types/number/) when magnitude matters.
+A label can be text, a number, a Boolean, or bytes, as long as the column has one type. A number is
+only a name here: 10 is no larger than 2. Where size matters, use [Number](/data-types/number/).
 
-relflow learns the labels when it measures the training data, and training can
-admit new ones. Validation, test, and prediction reuse the learned vocabulary. An unfamiliar input label remains a valued input with
-unavailable label content; it is distinct from a null. A newly admitted label
-still needs training before the model learns what that label means.
+relflow collects the labels from your training data. A label it hasn’t seen is read as unknown, which is
+something else than missing. [Online vocabulary](/advanced/online-vocabulary/) describes how new labels get
+added.
 
-Floating-point NaN uses the `other` state rather than becoming a label.
+`NaN` in a column of decimals counts as unusable, and not as a label.
+
+### Predictions
+
+`value` is the likeliest label, and `probability` how likely it is. The model can only answer with a
+label from its training data.
+
+<ValueTree
+  id="category-predictions"
+  {...outputs.category}
+  predictions
+  heading="Illustrative prediction output"
+  label="Category prediction output"
+/>
 
 ## Standardization and processor pipelines
+
+<details>
+<summary>How Category turns a value into a vector</summary>
 
 The vocabulary maps each admitted scalar label to a learned embedding row;
 the content embedding is combined with the field’s state embedding. A model
@@ -47,7 +64,12 @@ Only training data admits labels. Unknown input content contributes no known
 label embedding, while its state stays `valued`. `unknown` hides known input
 content during training, so that the model learns what an unfamiliar label means.
 
+</details>
+
 ## How is this leaf trained?
+
+<details>
+<summary>How Category learns</summary>
 
 Content reconstruction uses multiclass cross-entropy over populated vocabulary
 labels. Unknown target identities supply no label-classification loss; they are
@@ -56,19 +78,7 @@ still counted when reporting target vocabulary coverage.
 A softmax supplies the returned class probabilities over the labels this field
 has learned.
 
-### Predictions
-
-A target returns the selected label in `value` and its probability in
-`probability`. Labels keep the type of their column. Predictions select labels from the populated vocabulary; target labels outside
-that vocabulary cannot be returned.
-
-<ValueTree
-  id="category-predictions"
-  {...outputs.category}
-  predictions
-  heading="Illustrative prediction output"
-  label="Category prediction output"
-/>
+</details>
 
 ## Leaf-specific parameters
 
@@ -82,21 +92,13 @@ that vocabulary cannot be returned.
 
 ### Inspect what it learned
 
-A trained model’s profile holds what it learned of every field, by its address.
-For a Category field at `/next_category`:
-
 ```python
 learned = model.profiled.learned("/next_category")
 counts = dict(zip(learned["labels"], learned["counts"]))
 ```
 
-`labels` are in the order they were first seen, which is the order of the
-vocabulary, and `counts` say how often each was read, by the profile and by
-training. They are snapshots, so changing them does not modify the model.
-A populated label may still have a small count; admission alone does not
-establish training exposure or a useful learned representation. Repeated
-training exposure can increase counts, so they are not counts of unique
-observations.
+`labels` are in the order they were first seen. `counts` say how often each was read, over all epochs, so they
+are no counts of rows.
 
 ## Errors raised
 
@@ -108,26 +110,11 @@ observations.
 
 ### Footguns
 
-- **Reporting known-label accuracy as accuracy on every answer.** Check target
-  vocabulary coverage and score all held-out rows. [P056](/evidence/#P056)
-  reports known-label and all-row accuracy separately; unfamiliar target labels
-  cannot be returned.
-- **Giving one label two meanings.** Fields share what they learn of a label, so
+- **Looking only at the accuracy on known labels.** The model can’t answer with a label it has never
+  seen. Read `coverage.content` beside it, as [P056](/evidence/#P056) does.
+- **Giving one label two meanings.** Fields share what they learn about a label, so
   a store numbered `1` and a status of `1` would be learned as the same thing.
-  Name them apart in a preprocessor. [P915](/evidence/#P915) shows what sharing
-  gains where a label does mean the same.
-- **Expecting a new identifier's spelling to supply its meaning.** Unknown
-  categorical content shares a fallback, so retain useful context and evaluate
-  new-identity cohorts explicitly. [P055](/evidence/#P055)
-  checks that renaming unfamiliar labels does not change predictions.
-- **Calling vocabulary admission “learning.”** After admitting labels,
-  continue fitting with examples of new and existing labels, then check both
-  cohorts. [P059](/evidence/#P059) separates admission from
-  the subsequent fitting that learns its new labels.
-- **Forcing every new identity to a uniform prediction.** Other visible
-  fields can still carry decisive information. Evaluate confidence with that
-  context intact: [P061](/evidence/#P061) scores the chances it gives
-  people it has never seen.
+  Rename them apart in a [preprocessor](/advanced/data-modules/#prepare-rows).
 
 ## Relevant evidence
 
@@ -137,7 +124,6 @@ observations.
 
 - [Group](/data-types/group/) lets repeated identities share learned representations through a prediction task.
 - [Ordinal](/data-types/ordinal/) preserves an explicit label ordering.
-
 - [Enum](/data-types/enum/) declares every allowed label in advance and rejects other labels.
 - [Set](/data-types/set/) represents several labels on the same record.
 - [Hash](/data-types/hash/) preserves identifier matching without a learned identity vocabulary.

@@ -1,6 +1,6 @@
 ---
 title: Coordinates
-description: Represent latitude and longitude and measure error along the Earth's surface.
+description: A latitude and a longitude, with errors measured along the globe.
 ---
 
 import DataTypePage from '../../../components/DataTypePage.astro';
@@ -8,15 +8,22 @@ import LeafEvidence from '../../../components/LeafEvidence.astro';
 import ValueTree from '../../../components/ValueTree.astro';
 import { outputs } from '../../../data/data-types/predictions';
 
-Use `rf.Coordinates` to represent a position on Earth and predict positions
-using a distance that accounts for the shape of the globe.
+Use `rf.Coordinates` for a place on Earth. The model measures its errors along the globe.
+
+```python
+class Trip(rf.Model):
+    pickup = rf.Coordinates
+    dropoff = rf.Coordinates(predict=True)
+```
+
+The column holds a latitude and a longitude, in degrees.
 
 <DataTypePage name="Coordinates">
 
 ## Input values
 
-Supply a `[latitude, longitude]` pair in degrees, or select two scalar
-source fields in that order:
+A pair such as `[52.37, 4.89]`: the latitude from -90 to 90, then the longitude from -180 to 180. If they are in
+two columns, name both:
 
 ```python
 class Stop(rf.Model):
@@ -24,12 +31,28 @@ class Stop(rf.Model):
     destination = rf.Coordinates(source=("destination_lat", "destination_lon"), predict=True)
 ```
 
-Latitude must be within `[-90, 90]` and longitude within `[-180, 180]`.
-The two paths can refer to an ancestor with `../` or an absolute path.
-A whole pair or an individual coordinate may be null; either makes the
-position null. NaN and infinity make the position `other`.
+A position without a latitude or a longitude is missing. One with `NaN` or infinity is unusable.
+
+### Predictions
+
+`value` is a latitude and a longitude in degrees. `present` is the probability that there is a position at
+all.
+
+Predictions of positions inside a branch can’t go into a Parquet file. Write them to a file whose
+name ends in `.arrow`.
+
+<ValueTree
+  id="coordinates-predictions"
+  {...outputs.coordinates}
+  predictions
+  heading="Illustrative prediction output"
+  label="Coordinates prediction output"
+/>
 
 ## Standardization and processor pipelines
+
+<details>
+<summary>How Coordinates turns a value into a vector</summary>
 
 Coordinates uses the latitude and longitude to locate a point on a unit
 sphere. This representation makes the two sides of the date line adjacent
@@ -40,31 +63,21 @@ the date line.
 Source coordinates and the geographic readout use float64. The model's learned representations still use its configured
 computation precision, so this does not guarantee sub-meter prediction accuracy.
 
+</details>
+
 ## How is this leaf trained?
+
+<details>
+<summary>How Coordinates learns</summary>
 
 The content objective minimizes the great-circle angle between predicted and
 observed positions, scaled by the training-target spread; MAE and RMSE report
-distances in meters. Distances use a [mean Earth radius of 6,371,009 meters]
-(https://www.emc.ncep.noaa.gov/HWRF/scripts/namespacehwrf_1_1constants.html).
+distances in meters. Distances use a
+[mean Earth radius of 6,371,009 meters](https://www.emc.ncep.noaa.gov/HWRF/scripts/namespacehwrf_1_1constants.html).
 This spherical surface distance does not include roads, obstacles, terrain,
 or elevation and is not a pedestrian route length.
 
-### Predictions
-
-With `predict=True`, historical answers supply the target coordinates and
-prediction requests can omit them. The result's `value` contains a
-latitude and longitude in degrees, together with `present`, the probability that
-there is a position at all. Write the predictions of a position inside a branch to
-Arrow IPC, with a name that ends in `.arrow`: Parquet cannot hold them below
-missing records.
-
-<ValueTree
-  id="coordinates-predictions"
-  {...outputs.coordinates}
-  predictions
-  heading="Illustrative prediction output"
-  label="Coordinates prediction output"
-/>
+</details>
 
 ## Leaf-specific parameters
 
@@ -81,12 +94,8 @@ missing records.
 
 ### Footguns
 
-- **Interchanging latitude and longitude.** Inputs and outputs use latitude
-  first. Check source column order in the [API reference](/api/rf-coordinates/).
-- **Reading distance as a road route.** The metric follows the shortest path
-  on a sphere. Compare with a routing service when walkable distance matters.
-- **Ignoring `present`.** `value` is an estimate even where a position is unlikely;
-  read `present` before interpreting the coordinate pair.
+- **Swapping latitude and longitude.** Latitude comes first, going in and coming out.
+- **Reading an error as a road distance.** It is the shortest way along the globe. Roads are longer.
 
 ## Relevant evidence
 

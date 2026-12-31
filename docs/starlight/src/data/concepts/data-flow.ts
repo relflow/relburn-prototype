@@ -65,10 +65,6 @@ function readouts(nodes: readonly ModelNode[]): TreeNode[] {
 
 export const flowCases: FlowCase[] = scenarios.map((scenario) => {
   const parsed = parseSchema(scenario.schema);
-  const example = predictions.examples.find((item) => item.caseId === scenario.id);
-  const result = example?.blocks.find((block) => block.kind === 'prediction');
-  if (!result || result.kind !== 'prediction')
-    throw new Error(`${scenario.id}: Data Flow needs its canonical illustrative prediction row.`);
   const training = labeled(scenario.inputs, scenario.answers);
   const targets: TreeNode[] = scenario.targets.map((target) => ({
     label: target.path,
@@ -175,10 +171,10 @@ export const flowCases: FlowCase[] = scenarios.map((scenario) => {
         id: 'result', title: 'Returned predictions', mode: 'predict',
         summary: 'Read the selected observation’s typed and nested answers.',
         description: 'The standard prediction call returns an eager Polars DataFrame with one row per processed observation. This tree shows the existing illustrative result row for the selected record.',
-        views: [{ kind: 'prediction', label: 'One illustrative prediction row', value: result.value, inputs: scenario.inputs }],
+        views: [{ kind: 'prediction', label: 'One illustrative prediction row', value: predictions[scenario.id], inputs: scenario.inputs }],
         code: [{ label: 'Inspect a returned row', source:
           'import polars as pl\n\nresults: pl.DataFrame = model.predict(requests, batch_size=128)\nrow = results.row(0, named=True)' }],
-        note: 'This is the same illustrative result row used in the Predictions examples.',
+        note: 'The values are made up, to show the shape of a result.',
       },
       {
         id: 'loss', title: 'Compute loss', mode: 'train',

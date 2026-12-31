@@ -1,6 +1,6 @@
 ---
 title: Vector
-description: Use fixed-width numeric coordinates as inputs or prediction targets.
+description: A list of numbers that always has the same length.
 ---
 
 import DataTypePage from '../../../components/DataTypePage.astro';
@@ -8,62 +8,33 @@ import LeafEvidence from '../../../components/LeafEvidence.astro';
 import ValueTree from '../../../components/ValueTree.astro';
 import { outputs } from '../../../data/data-types/predictions';
 
-Use `rf.Vector` when a field already contains a fixed-width numeric vector:
-a precomputed embedding, a sensor signature, or a set of coordinates with a
-consistent meaning and order.
+Use `rf.Vector` for a list of numbers that always has the same length, such as the embedding of a photo or
+the readings of a fixed set of sensors.
+
+```python
+class Product(rf.Model):
+    photo = rf.Vector(size=384)
+    sells_well = rf.Boolean(predict=True)
+```
+
+The column holds 384 numbers for each row, such as an embedding you made beforehand.
 
 <DataTypePage name="Vector">
 
 ## Input values
 
-`size` is required and must be positive. Every valued vector has that width;
-the meaning of coordinate positions should remain consistent across records.
+A list of exactly `size` numbers, which mean the same in every row. The model takes them as they
+are, so give them similar scales.
 
-Values are stored as float32. Vector does not fit a normalizer, so prepare
-coordinate scales appropriate for your source representation. A whole vector
-may be null, but its individual elements must be non-null numbers. Wrong
-lengths and null elements raise errors. A vector containing NaN or infinity
-takes the `other` state.
-
-## Standardization and processor pipelines
-
-Vector stores the supplied coordinates as float32 without fitting a
-normalizer. A learned linear projection and GELU map the full coordinate
-vector into model space, where it is combined with the field’s state
-embedding.
-
-Coordinate order and scale remain part of the data contract.
-
-## How is this leaf trained?
-
-Valued target vectors use mean squared coordinate error with `objective="l2"`,
-or mean absolute coordinate error with `objective="l1"`.
-
-The loss averages across coordinates without learning a coordinate
-normalizer. Coordinate scales therefore affect their contribution to the
-objective. The decoder predicts exactly `size` coordinates.
+- The whole list can be null. A null inside of it, or another length, is an error.
+- A list with `NaN` or infinity in it is unusable.
 
 ### Predictions
 
-A Vector can be an input or a supervised target. With `predict=True`, supply known
-target vectors during training and omit them from prediction requests. Its
-result contains `value`, an array of exactly `size` coordinates, and `present`,
-the probability that there is a vector at all. For a field named
-`next_position_m`, `next_position_m.value` contains x, y, and z in metres. It is
-one result, rather than a separate one for each coordinate.
+`value` is a list of `size` numbers. `present` is the probability that there is one at all.
 
-A vector target inside a branch gets one fixed-width array per retained
-record. A variable list of products can carry a three-coordinate sales vector and a
-separate Boolean target per product. These fields
-retain their own output contracts. See [Runtime](/concepts/runtime/).
-
-`value` is the model’s estimate even where a vector is unlikely. Read it together
-with `present`.
-
-Prediction returns a Polars DataFrame; vector coordinates remain fixed-width
-arrays inside its nested results. Parquet cannot hold such arrays below missing
-records, so write the predictions of a vector inside a branch to Arrow IPC, with
-a name that ends in `.arrow`.
+Predictions of a Vector inside a branch can’t go into a Parquet file. Write them to a file whose name ends in
+`.arrow`.
 
 <ValueTree
   id="vector-predictions"
@@ -72,6 +43,34 @@ a name that ends in `.arrow`.
   heading="Illustrative prediction output"
   label="Vector prediction output"
 />
+
+## Standardization and processor pipelines
+
+<details>
+<summary>How Vector turns a value into a vector</summary>
+
+Vector stores the supplied coordinates as float32 without fitting a
+normalizer. A learned linear projection and GELU map the full coordinate
+vector into model space, where it is combined with the field’s state
+embedding.
+
+Coordinate order and scale remain part of the data contract.
+
+</details>
+
+## How is this leaf trained?
+
+<details>
+<summary>How Vector learns</summary>
+
+Valued target vectors use mean squared coordinate error with `objective="l2"`,
+or mean absolute coordinate error with `objective="l1"`.
+
+The loss averages across coordinates without learning a coordinate
+normalizer. Coordinate scales therefore affect their contribution to the
+objective. The decoder predicts exactly `size` coordinates.
+
+</details>
 
 ## Leaf-specific parameters
 
@@ -92,19 +91,10 @@ Neither objective normalizes the coordinates or changes their units.
 
 ### Footguns
 
-These limits follow the input, output, and storage contracts.
-
-- **Passing a variable-width or partially missing vector.** Wrong widths and
-  null coordinates raise errors. A NaN or infinite coordinate makes the whole
-  vector `other`. Validate width and finiteness; use a branch for collections
-  whose length varies.
-- **Expecting automatic coordinate normalization.** Vector uses supplied scales
-  and averages coordinate errors; large errors in one coordinate can dominate
-  the objective. Prepare suitable scales, or use named Number fields when each
-  measurement needs its own normalization.
-- **Choosing Parquet for a vector inside a branch.** Fixed-width arrays below missing
-  records cannot be written to Parquet, and the write fails. Use Arrow IPC for that
-  output.
+- **Mixing very different scales.** Vector takes the numbers as they are, so a large one can
+  drown out the rest. Scale them first, or use a [Number](/data-types/number/) for each.
+- **Writing vectors inside a branch to Parquet.** Parquet can’t hold them there. Write to a file
+  whose name ends in `.arrow`.
 
 ## Relevant evidence
 

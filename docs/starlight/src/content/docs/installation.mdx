@@ -1,7 +1,10 @@
 ---
 title: Installation
-description: Install relflow with uv or pip, see where it runs, and check your Python environment.
+description: Install relflow with uv or pip, see where it runs, and train a first model.
 ---
+
+import { Code } from '@astrojs/starlight/components';
+import firstModel from '../../data/first_model.py?raw';
 
 relflow requires Python 3.12 or newer. One package holds everything: model training, batch prediction, HTTP serving, and support for NVIDIA GPUs.
 
@@ -22,7 +25,7 @@ Install relflow in your Python environment:
 python -m pip install relflow
 ```
 
-For the version check below, run `relflow --version` in the environment where you installed relflow.
+For the commands below, leave out `uv run`.
 
 </details>
 
@@ -50,4 +53,13 @@ DuckDB is the one optional dependency. Install `duckdb` to read data with [`rf.D
 uv run relflow --version
 ```
 
-This prints the installed package version. Continue with [Model trees](/concepts/models/) to see how typed declarations define a model.
+This prints the version. Now save this as `first_model.py`:
+
+<Code code={firstModel} lang="python" title="first_model.py" />
+
+```sh
+uv run python first_model.py
+```
+
+It trains a small model and prints a prediction for each of two customers. Continue with
+[Your first model](/concepts/models/), which explains every line.

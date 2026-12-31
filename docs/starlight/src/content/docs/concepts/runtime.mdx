@@ -1,49 +1,72 @@
 ---
-title: Runtime
-description: Use presets to fit a model, evaluate validation and test splits, and predict new records.
+title: Train, check, and predict
+description: Train a model on your data, see how good it is, save it, and use it.
 ---
 
-import ConceptPage from '../../../components/ConceptPage.astro';
-import { runtime } from '../../../data/concepts/runtime';
+A relflow project has the same few steps, whatever it predicts:
 
-Once you have defined a model, its runtime follows four methods: `fit`,
-`validate`, `test`, and `predict`. We recommend new users start with a
-preset for both model architecture as well as training regimes, so
-you can focus on your data and prediction targets rather than configuring
-the training loop.
+```python
+import relflow as rf
+
+model = Customer(preset="small")
+model.fit("train.parquet", validate="validation.parquet")
+
+print(model.test("test.parquet"))
+model.save("customer.rf")
+```
+
+Here `Customer` is the class from [your first model](/concepts/models/), and each file holds one
+customer per row.
+
+| Method | What it does | What it returns |
+| --- | --- | --- |
+| `model.fit(data)` | Learns from past rows and their answers. | A [profile](/advanced/profiles/) of the data. |
+| `model.validate(data)` | Measures the model, while you are still choosing between models. | A dictionary of metrics. |
+| `model.test(data)` | Measures the one you chose, on rows you have not looked at before. | A dictionary of metrics. |
+| `model.predict(data)` | Answers for new rows. | A Polars data frame. |
+
+All four take a path, a data frame, a list of dictionaries, or
+[anything else that relflow reads](/advanced/data-modules/).
 
 ## Start with a preset
 
-The bundled presets are `small` and `medium`. Select a preset when constructing
-the model to choose its architecture defaults, and select it again on `fit` to
-choose its training defaults. These are independent choices.
+We recommend new users start with a preset, so you can focus on your data and
+prediction targets rather than configuring the training loop. There are two, `small` and `medium`.
+Neither is simply the larger one, so try both.
 
-The examples below use `small` for both. The preset given to `fit` supplies the batch size,
-optimizer settings, training budget, and parameter averaging. You do not need to
-set those options individually to get started.
+`Customer(preset="small")` chooses the network and how `fit` trains it: the batch size, the
+learning rate, and the number of epochs. Anything you name yourself wins over the preset, as in
+`model.fit(data, epochs=3)`.
 
-## Fit, validate, test, predict
+## Keep some rows aside
 
-| Method | Purpose | Returns |
-| --- | --- | --- |
-| `model.fit(data, preset="small")` | Train on historical examples with preset defaults. | The [profile](/advanced/profiles/) of the training data. |
-| `model.validate(data)` | Evaluate the validation split while choosing a model. | A dictionary of metrics. |
-| `model.test(data)` | Evaluate the held-out test split after making model choices. | A dictionary of metrics. |
-| `model.predict(data)` | Predict the answers for new request records. | An eager Polars DataFrame. |
+A model does best on rows it has seen. Judge it on others:
 
-Pass paths, frames, or an [`rf.Data`](/advanced/data-modules/) to stream prepared files from disk or cloud storage. Training,
-validation, and test records include the historical target answers; prediction
-requests supply the known inputs. In all cases, the same model schema applies.
+- **Training rows** are what it learns from. Use most of what you have.
+- **Validation rows** are for comparing models with each other.
+- **Test rows** are for the end. Look at them once.
 
-## Keep the fitted model
+If you predict the future, split by time: train on the earlier rows, and test on the later ones.
 
-Use `model.save(...)` and `rf.load(...)` to keep the schema, learned
-parameters, and field state for later predictions. See
-[checkpoints and model state](/advanced/checkpoints-and-state/) for persistence
-and continuing a training run.
+## Use the model
 
-For custom sources or preprocessing, continue with
-[data](/advanced/data-modules/). Training policy overrides and learned
-state are covered in [Advanced Usage](/advanced/training/).
+Load the saved model and give it new rows. `retain` copies columns into the
+result that the model itself doesn’t read, such as an ID:
 
-<ConceptPage concept={runtime} />
+```python
+import relflow as rf
+
+model = rf.load("customer.rf")
+predictions = model.predict("new_customers.parquet", retain=["customer_id"])
+print(predictions.select("customer_id", "churned"))
+```
+
+The saved file holds the network and all it learned about your data, so new rows need no
+preparation that the training rows didn’t get.
+
+## Where to go from here
+
+- [Read your own data](/advanced/data-modules/) from files, cloud storage, frames, or SQL.
+- [Predict in bulk](/advanced/batch-prediction/), from files into files.
+- [Serve a model](/advanced/serving/) over HTTP.
+- [Follow one row through a model](/concepts/data-flow/), step by step.

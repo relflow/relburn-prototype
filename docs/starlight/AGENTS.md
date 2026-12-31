@@ -62,8 +62,7 @@ protocol, revisions, controls, seeds, budgets, and provenance.
 - Keep the page table of contents disabled globally. Do not add an "On this
   page" sidebar or mobile menu on individual pages.
   Advanced Usage is collapsed by default in the sidebar. The former Use your
-  data pages are removed; link to Core Concepts and the Featureless Modeling
-  ERD examples instead. Keep the individual leaf type reference pages.
+  data pages are removed; link to Core concepts and Data modules instead. Keep the individual leaf type reference pages.
 - Sidebar summaries use every page's frontmatter description. The Sidebar
   override wraps the native Starlight component, preserving navigation, group
   state, scroll restoration, and the mobile footer. Hover and focus reveal a
@@ -101,7 +100,7 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   source fields, not fabricated derived-number inputs. Exact records remain
   inspectable and copyable as YAML; prediction results use the shared value tree.
   `src/data/datasets.ts` owns the six source-table ERDs; `src/data/observations.ts`
-  reuses their field descriptions for the nested Core Concepts records.
+  reuses their field descriptions for the nested records of Data flow.
   Mark source-only keys separately from modeled inputs. Only source-table views
   add illustrative joins; nested examples do not need extra PK/FK fields.
   Source descriptions explain field meaning, units, timing, and relationships,
@@ -123,29 +122,24 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   Keep the Data / Model / Schema controls usable with the keyboard and without JavaScript.
   Source-only join keys stay on the data side; model ERDs show the declared
   fields, types, branches, and targets. Preserve the page's existing copy.
-- Core Concepts contains exactly Model trees, Context branches, Leaf types,
-  Data flow, Targets and masking, and Runtime. Runtime owns the basic
-  `fit`/`validate`/`test`/`predict` workflow and prediction outputs. Start its
-  examples with named constructor and fit presets rather than individual
-  optimizer, architecture, batch-size, or training-budget settings. Architecture
-  and fit presets are independent; `small` and `medium` are alternative recipes,
-  not an ascending model-size ladder.
-  Model trees, Context branches, Data flow, and Runtime support all six original
-  homepage use cases. Targets and masking uses authored prose with one focused
-  class schema instead of a use-case explorer. The
-  shared scenario records live in `src/data/concepts/scenarios.ts` and reuse the
-  canonical homepage schemas. Each concept owns six focused examples in
-  `src/data/concepts/<topic>.ts`. Keep shared field names, labels, nesting, and
-  target alignment consistent. The shared selector preserves the use case across
-  concepts and the homepage, with explicit `?case=` links taking precedence over
-  saved preferences. Keep keyboard selection, code notes, natural panel heights,
-  native navigation, and readable examples without JavaScript.
-- Refer to relflow field representations as leaf types in reader-facing prose.
-  The Leaf Types reference follows the shared document's Continuous data,
-  Discrete data, Calendar data, and Text data groups. List implemented leaf types and
-  retain their actual API names.
-  The Core Concepts Leaf Types page keeps its contracts, states, addresses, and
-  `ConceptSummary` explanation without a per-type catalog or use-case explorer.
+- The pages serve someone who is new to relflow. Get started and Core concepts take them from
+  installing it to a saved model: Your first model, Leaf types, Lists of records, Targets, and Train, check &
+  predict. Use the example of a customer and their orders on all of them, and add one idea a page. Reference and
+  background go to Advanced usage. Why relflow holds the positioning: Featureless, Modular, Scaling.
+- The first model lives in `src/data/first_model.py` and is imported with `?raw`. Keep it short, runnable
+  as it is, and free of files the reader doesn't have.
+- Write simply. Say row, field, list, and label. Say a caveat once, where it matters. One idea a
+  sentence, one question a page, the shortest code that answers it first, and options in a table at the end.
+  An example has no field, class, or setting that its text doesn't need.
+- Start examples with a named preset rather than individual optimizer, architecture, batch-size, or
+  training-budget settings. `small` and `medium` are alternative recipes, not an ascending ladder.
+- The six use cases stay on Home, Featureless modeling, and Data flow. Their records live in
+  `src/data/concepts/scenarios.ts` and reuse the canonical schemas. The shared selector keeps the choice
+  across pages, with explicit `?case=` links taking precedence. Keep keyboard selection, code notes, natural
+  panel heights, and readable examples without JavaScript.
+- Refer to relflow field representations as leaf types in reader-facing prose. The reference follows the
+  groups Continuous data, Discrete data, Calendar data, and Text data. List implemented leaf types and
+  retain their actual API names. `/concepts/data-types/` is a table for choosing one.
 - `DataFlow.astro` follows the six canonical observations in one workspace with
   a connected vertical stage rail. The rail selects a stage; Back/Continue move
   through the same path, and arrow keys, Home, and End navigate the rail.
@@ -160,36 +154,18 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   Preserve native stage disclosures as the no-JavaScript fallback,
   stage deep links, case/mode navigation, exact code copying, and both paths
   without JavaScript. Keep fixture data out of client bundles.
-- The Model trees page keeps its short tree definition, linked
-  Branches/Leaves bullets, and Model Presets section with its benchmark callout.
-  Keep **Explore a use case** visible and reuse `FeaturelessExamples.astro` with
-  `id="models"` for all six canonical cases. Its existing `ErdToggle`
-  switches among Data, Model, and Schema everywhere. Diagram views use
-  `DataExplorer` column notes; Schema uses the shared `Code` renderer
-  with contextual tooltips and exact copying. The schema slot uses the same native radio/CSS controls without JavaScript. Do not substitute the three-step `ModelExplainer`
-  inspector or add another concept summary. The same comparison remains on the
-  Featureless Modeling page, using its default `featureless` ID prefix.
 - Keep content review incremental and preserve each page's content, emphasis,
   and boundaries. Apply light copy edits and normal web formatting; do not
   replace the message with new positioning unless the user requests it.
-  Do not fill unwritten sections with new tutorials; the purchase quickstart was
-  deliberately removed. Explain inputs,
-  learning, and outputs before architecture details.
-- Advanced Usage owns data modules and preprocessing, profiles, hurdles,
-  training and learned state, regularization, online vocabulary, mutations,
-  embeddings, checkpoints and state, masking/pretraining, chronological branches,
-  inference/deployment, and the command line. Leaf type pages list `hurdle`
-  in their options tables only; its behavior lives on the Hurdle page. Keep basic predictions in Core Concepts. Mutations and
-  embeddings retain the six-case selector through `ConceptPage.astro`, with
-  lesson data in `src/data/advanced/`. Other advanced pages may use a focused
-  example. Verify lifecycle claims against the package in the checkout; distinguish
-  static example checks from executed
-  training, serving, accelerator, or learning validation. Do not run those
-  workloads while authoring or building the site.
+  Explain inputs, learning, and outputs before architecture details.
+- Advanced usage owns data modules, profiles, hurdles, chronological branches, masking, pretraining,
+  regularization, training and learned state, online vocabulary, checkpoints, mutations, predicting in bulk,
+  serving, embeddings, the command line, data flow, and states and addresses. Leaf type pages list
+  `hurdle` in their options tables only; its behavior lives on the Hurdle page. Verify lifecycle claims
+  against the package in the checkout. Do not run training or serving while building the site.
 - Contextual code notes apply automatically to ordinary code fences and `Code`.
   Edit shared explanations in `src/data/reference.mjs`; keep matching, lexical
-  context, ranges, and field binding in `src/lib/code/config-notes.mjs`. The central
-  reference also owns fixed model-inspector representation definitions. Keep
+  context, ranges, and field binding in `src/lib/code/config-notes.mjs`. Keep
   page summaries in frontmatter and dataset-specific meanings with their data.
   Review matched ranges. The lexical context distinguishes model constructors and fit settings;
   unrelated Python calls, comments, and strings must not receive model notes.
@@ -204,7 +180,8 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   a short introduction followed by `Input values`,
   `Standardization and processor pipelines`, `How is this leaf trained?`,
   `Leaf-specific parameters`, `Errors raised`, and `Relevant evidence`, in that
-  exact order. Keep `Predictions` under training, `Request methods` under
+  exact order. A short declaration that runs stands before the first of them. The bodies of the second and the
+  third are folded in `<details>`, with their headings left visible. Keep `Predictions` last under inputs, `Request methods` under
   parameters, `Footguns` under errors, and `Related types` under evidence as
   level-three subsections. Options tables use
   `Option`, `Default`, and `Purpose` columns.
@@ -228,46 +205,16 @@ protocol, revisions, controls, seeds, budgets, and provenance.
   hypothesis, and release-status table. The selected publication owns every
   status; do not copy measured outcomes or versions into these tables. A missing
   run remains missing and a declaration is not a measurement.
-- Footguns use concise bullets: a bold, specific mistake, its consequence, an
-  actionable check or remedy, and an inline supporting link. Prefer three or
-  four useful pitfalls over generic warnings. Draw empirical lessons from the
-  retained results and their controls, preserving task and revision scope;
-  a passing limitation check is not proof that the model overcame it. Keep
-  documented API constraints distinct from measured learning results, and never
+- Footguns names the two mistakes people make most with a type: the mistake in bold, what comes of it, and
+  what to do instead, in a sentence or two. Link the experiment that shows it, if there is one. Never
   present unmeasured declarations or historical implementations as current proof.
-- Leaf reference pages do not embed type-example showcases. The existing scenarios
-  in `src/data/examples/<type>.ts` remain available for focused guides; preserve
-  their authored records. The shared example contract and rich-result helper
-  live in `src/data/type-example.ts`. Generic nested values and display notes
-  are typed in `src/lib/values/types.ts`, independent of example records.
-  Keep all choices visible and panel heights natural.
-  Schema, known inputs, hidden training answers, and results switch together.
-  Six-case views use the shared `CasePicker` and `ExampleSelection` primitives;
-  preserve six-case persistence.
-  Each `TypeExample` owns a required `dataset` matching its input and answer
-  source fields. Show `DataViews` first, exact source records in a disclosure, and complete
-  prediction output below. The schema lives in its Schema view.
-  Show output as a complete prediction row through `ValueTree.astro` with
-  `predictions` enabled. Keep actual field names, branch lists, and source-record
-  alignment. Visualize Boolean event probabilities, category candidates, independent
-  Set memberships, scalar values, and vector coordinates. Do not invent scalar
-  ranges, uncertainty intervals, confidence for Ordinal labels, or normalized Set
-  distributions. Every field of an answer stays inspectable in Returned fields; `present`
-  is not answer confidence.
-  Preserve nulls, empty lists, original scalar types, and exact full-row JSON
-  copying. Generic nested values use the same component without `predictions`;
-  they must not be reinterpreted as rich outputs based on field names alone.
-  Source inputs, training answers, and complete training records remain YAML.
-  These presentations do not change the model's prediction-table return type.
-  Illustrative outputs are not executed predictions or evidence. Nested answers
-  and outputs align with the supplied records; Set probabilities are independent.
-  Preserve code notes, linked field highlighting, copying, keyboard/touch use,
-  deep links, and readable content without JavaScript.
+- Generic nested values and display notes are typed in `src/lib/values/types.ts`. Show a prediction as a
+  complete row through `ValueTree.astro` with `predictions` enabled. Do not invent scalar ranges, uncertainty
+  intervals, confidence for Ordinal labels, or normalized Set distributions. Every field of an answer stays
+  inspectable in Returned fields; `present` is not answer confidence. Preserve nulls, empty lists, original
+  scalar types, and exact full-row JSON copying. Illustrative outputs are not executed predictions or evidence.
 - Input-only types demonstrate useful predictions on other fields. Do not
   invent string, identifier, or datetime generation for Text, Hash, or Period.
-  Group examples use visible identity inputs and downstream targets. Duration examples
-  may supply timestamp sources from which target values are derived; explain
-  that transformation in `answerNote` rather than inventing numeric source data.
   Ordinal uses keyword `values=(...)` and writes native labels or integer ranks.
 - Keep the leaf reference, schemas, and workflow contracts aligned with the
   public SDK in the checkout. Declare supervised targets with `predict=True`,

@@ -1,238 +1,150 @@
 ---
 title: Chronological branches
-description: Model ordered rows as time series with one token per row, convolution or attention mixing, causal rows, irregular time, forecasting, and contrastive pretraining.
-tableOfContents:
-  maxHeadingLevel: 2
+description: Forecast a time series, handle records at uneven times, and choose how a branch reads its records.
 ---
 
-A time series is a [Branch](/concepts/branches/) whose rows have an order.
-`rf.Branch.series(...)` builds a plain `Branch` with options that suit
-that order. Every option also works on a plain `Branch`, and a saved model
-stores an ordinary `Branch`. Each record supplies a list of rows, oldest first;
-relflow does not sort, resample, or join them.
+A time series is a [branch](/concepts/branches/) whose records have an order: hourly readings, daily
+sales, or a customer’s payments. Give the records from oldest to newest; relflow doesn’t sort them.
+
+## Forecast the next records
+
+This model reads two weeks of hourly readings and forecasts the load of the next 24 hours:
 
 ```python
 import relflow as rf
 
-class Load(rf.Branch):
-    """One hourly station reading."""
 
-    HUFL = rf.Number
-    OT = rf.Number
-
-
-class Station(rf.Model):
-    """One station with its recent loads."""
-
-    ett = Load.series(length=336)
-
-
-model = Station(preset="small")
-```
-
-A branch class declares its children once. Calling `Load.series(...)`
-configures the branch only; the children come from the class.
-
-## What the defaults change
-
-| Option | `Branch(...)` | `Branch.series(...)` |
-| --- | --- | --- |
-| `fieldwise` | `True` | `False` |
-| `mixer` | `"transformer"` | `"convolution"` |
-| `causal` | `False` | `True` |
-
-An explicit argument replaces its default. `length` caps rows, not parameters;
-like every bounded branch, it keeps the most recent rows unless `overflow` says
-otherwise. With `length=None` the branch keeps every row; bound untrusted input
-separately.
-
-## Fieldwise, mixer, and causal
-
-`fieldwise` decides what one token of the branch sequence stands for. `mixer`
-decides how the tokens mix. `causal` decides which rows a token may see.
-
-| Option | Value | Effect |
-| --- | --- | --- |
-| `fieldwise` | `True` | One token per leaf of every row. |
-| `fieldwise` | `False` | One token per row. A learned query pools the leaves of the row. |
-| `mixer` | `"transformer"` | Rotary self-attention over the whole branch: `layers` of it, one by default. |
-| `mixer` | `"convolution"` | Dilated convolutions over neighboring rows, whose cost grows with the length and not its square. Unset, `layers` is the fewest that see the whole branch. |
-| `layers` | `0` | No mixing: each token keeps only its own row. |
-| `causal` | `False` | Every token sees every row. |
-| `causal` | `True` | A row token sees the rows at or before its own. Rows are then one token each. |
-
-```python
-class Station(rf.Model):
-    """The options of `series`, written out on a plain branch."""
-
-    ett = Load(
-        length=336,
-        overflow="tail",
-        fieldwise=False,
-        mixer="convolution",
-        causal=True,
-    )
-```
-
-For 336 rows and 7 channels, a fieldwise branch gives the sequence mixer 2352
-tokens and a row-wise branch gives 336. Attention cost grows with the square of that width.
-
-- `mixer="convolution"`, `causal=True` and `rf.contrast()` imply `fieldwise=False`
-  when `fieldwise` is unset, and reject an explicit `fieldwise=True`.
-- A convolution pads only the past when the branch is causal.
-- With `causal=True`, a target in a child branch below the causal branch is
-  rejected, because its decoder reads every row; put the target on the causal
-  branch or set `causal=False`.
-- A leaf decoder under a row-wise branch reads only the token of its own row.
-- `causal` applies to child branches; a model's own record has no such option.
-- Children named `fieldwise`, `mixer`, or `causal` go in `fields`.
-
-:::caution[Whole-series targets need `causal=False`]
-A causal branch lets no row token see a later row. That suits forecasting and
-per-row representations. A classifier that reads the whole series should use
-`Load.series(..., causal=False)`.
-:::
-
-## Irregular time
-
-Rows are positioned by their order. To position them by time, add an
-[`rf.Index`](/concepts/branches/#position-records-by-their-index) child:
-
-```python
 class Reading(rf.Branch):
-    """One hourly reading, positioned by its timestamp."""
-
-    date = rf.Index(granularity="hours")
-    OT = rf.Number
-
-
-class Station(rf.Model):
-    ett = Reading.series(length=336, mixer="transformer")
-```
-
-On a row-wise branch the index rotates each row token. Only attention reads the
-index: the Transformer mixer, and the attention that reduces the branch. A
-convolution reads row order instead, so pair an `Index` with
-`mixer="transformer"` when spacing is uneven.
-
-## Forecast
-
-`task=rf.forecast(horizon=, targets=, known=())` predicts the most recent rows
-of a branch from the rows before them.
-
-```python
-class Reading(rf.Branch):
-    """One hourly reading with a scheduled promotion."""
-
-    date = rf.Index(granularity="hours")
-    promotion = rf.Boolean
-    HUFL = rf.Number
-    OT = rf.Number
+    holiday = rf.Boolean
+    temperature = rf.Number
+    load = rf.Number
 
 
 class Station(rf.Model):
-    """One station with its recent loads."""
-
-    ett = Reading.series(
+    readings = Reading.series(
         length=336,
-        mixer="transformer",
-        task=rf.forecast(horizon=24, targets="OT", known="promotion"),
+        task=rf.forecast(horizon=24, targets="load", known="holiday"),
     )
 
 
 model = Station(preset="small")
+model.fit("stations.parquet")
 ```
 
-The Transformer mixer lets the hourly `date` index place each row; the default
-convolution would read only the row order.
+`Reading.series(...)` makes a branch with settings that suit a time series. The task hides the last 24
+records of each list while training, and learns the load there from the records before them. `known` names
+what you will know about the future, such as holidays.
 
-- The branch needs a finite `length` and `overflow="tail"` or `"random"`.
-- `targets` and `known` name direct leaf children, each in one role only.
-  `targets` is required.
-- Training, validation, and test read up to `length + horizon` rows. Every leaf
-  of the last `horizon` rows is hidden except the `known` children. Only
-  `targets` become answers; other hidden leaves have no loss.
-- A collection keeps at least one context row, so a short collection forecasts
-  fewer than `horizon` rows.
-- Use `known` for covariates available in advance, such as a schedule.
-- A branch declares one forecast. A reconstruction task on one of its targets
-  conflicts with it.
-
-At prediction, the future rows are the trailing rows in which every target is
-null. Supply the `known` values and any `Index` values in those rows:
+To forecast, add the coming records with an empty target:
 
 ```yaml
-ett:
-  - {date: "2026-05-28T10:00:00Z", promotion: false, HUFL: 4.2, OT: 7.0}
-  - {date: "2026-05-28T11:00:00Z", promotion: true, HUFL: null, OT: null}
-  - {date: "2026-05-28T12:00:00Z", promotion: false, HUFL: null, OT: null}
+readings:
+  - { holiday: false, temperature: 4.2, load: 7.0 }
+  - { holiday: true, temperature: null, load: null }
+  - { holiday: true, temperature: null, load: null }
 ```
 
-The first row is history. The last two are future rows: `promotion` stays
-visible and `OT` is predicted. At most `length` context rows precede them.
-A record with no observed target counts every row as a future row. A record
-with no future row, or an empty collection, forecasts nothing. Prediction raises
-when a record has more than `horizon` future rows or a null `known` value in one.
-Predicted rows carry `inferred: true`; rows of the history come back too, with
-`inferred: false`.
+The first record is history. The other two get a forecast, marked `inferred: true` in the answer.
 
-## Contrast
+- Training needs lists of more than 24 records here. A shorter list forecasts fewer.
+- Fill in every `known` value of a coming record. Predicting stops at a null there.
+- A list can have up to `horizon` coming records, 24 here.
 
-`task=rf.contrast(width=None, overlap=0.5, mask=0.5)` adds an
-objective that needs no labels and implies `fieldwise=False`. An unset `width`
-takes the widest two crops that fit in the branch, at most 128 rows.
+## Predict something about the whole series
+
+To say something about a series as a whole, such as whether a machine is failing, use an ordinary target
+and let every record see all the others:
+
+```python
+class Machine(rf.Model):
+    readings = Reading.series(length=336, causal=False)
+    failing = rf.Boolean(predict=True)
+```
+
+## Records at uneven times
+
+A branch counts records: the third is two steps from the first, whether an hour or a month
+lies between them. Add an `rf.Index` to go by time instead:
+
+```python
+class Reading(rf.Branch):
+    taken_at = rf.Index(granularity="hours")
+    temperature = rf.Number
+
+
+class Station(rf.Model):
+    readings = Reading.series(length=336, mixer="transformer")
+```
+
+An index reads one date, timestamp, or whole number from each record. Only the differences count.
+
+- The index places a record and is no input itself. To learn from the same time as well, add a field
+  that reads it: `weekday = rf.Period("day_of_week", source="taken_at")`.
+- A branch has at most one index, and every record needs a value for it.
+- Only attention uses it, so set `mixer="transformer"` on a series. An ordinary branch has it already.
+- `length` still counts records, in the order you gave them.
+
+An [experiment](/evidence/P126/) compares an index with plain positions when only the hours between
+two records matter.
+
+## Learn from series without answers
+
+`rf.contrast` learns from the series alone. It cuts two overlapping pieces from each, and teaches the model
+to recognize the records that they share:
 
 ```python
 class Station(rf.Model):
-    ett = Load.series(length=336, task=rf.contrast(width=128, overlap=0.5, mask=0.5))
+    readings = Reading.series(length=336, causal=False, task=rf.contrast(width=128))
+
+
+model = Station(preset="small")
+model.fit("unlabeled.parquet")
+
+model.update(rf.get("/readings"), task=None)
+model.extend(rf.get("/"), failing=rf.Boolean(predict=True))
+model.fit("labeled.parquet")
 ```
 
-Each batch cuts two crops of `width` rows from each record. They share at least
-`ceil(overlap * width)` rows. Training draws new crops in every epoch, and
-validation scores the same crops every time. The loss pulls the same row of both
-crops together and pushes other rows and other records apart, at every time scale.
-`mask` is the probability that a step is hidden in a crop, drawn per crop, so
-matching rows cannot be found by comparing raw inputs.
+`width` is the length of a piece, `overlap=0.5` the least share they have in common, and `mask=0.5` how
+often a record is hidden in one. It reads each series twice more, so it needs more memory. See
+[pretraining](/advanced/pretraining/) for the steps after it.
 
-- Training, validation, and test score it; prediction does not. The decoders
-  and the parent still see the full record.
-- It encodes two extra crops, which adds compute and memory.
-- A record shorter than `width` is masked, not padded with data.
-- Records are compared within the batch of each device.
-- A branch declares one `contrast`.
-- It has a validation loss like any other objective, so `rf.Checkpoint` can watch
-  a contrast-only fit.
+## How a branch reads its records
 
-Pretrain on unlabeled histories, then drop the task and add the target. The
-`fault` target describes the whole series, so the branch is built with
-`causal=False` from the start; the pretrained weights then fit the classifier.
+`series` changes three settings of an ordinary branch. You can set each yourself on either.
 
-```python
-class Pretraining(rf.Model):
-    """Unlabeled station histories."""
+| Setting | Ordinary | `series` | What it decides |
+| --- | --- | --- | --- |
+| `fieldwise` | `True` | `False` | `True` compares every field of every record with all others. `False` first sums up each record, which is far cheaper for long lists. |
+| `mixer` | `"transformer"` | `"convolution"` | `"transformer"` compares all records with each other. `"convolution"` looks at neighbors, and its cost grows only with the length. |
+| `causal` | `False` | `True` | `True` lets a record see only those before it. |
 
-    ett = Load.series(
-        length=336,
-        causal=False,
-        task=rf.contrast(width=128),
-    )
+For 336 records of 7 fields, `fieldwise=True` compares 2,352 things with one another, and
+`fieldwise=False` 336.
 
+`layers` sets how many rounds of this there are, and `layers=0` leaves them out.
 
-pretrain = Pretraining(preset="small")
-pretrain.fit(
-    "ett/unlabeled/train.parquet",
-    validate="ett/unlabeled/validation.parquet",
-)
-pretrain.save("ett-context.rf")
+## How a branch sums up its records
 
-model = rf.load("ett-context.rf")
-model.update(rf.get("/ett"), task=None)
-model.extend(rf.get("/"), fault=rf.Boolean(predict=True))
-model.fit(
-    "ett/labeled/train.parquet",
-    validate="ett/labeled/validation.parquet",
-)
-```
+In order to condense information as it flows vertically up the tree, from a leaf to the root,
+reductions are applied to the information contained within a branch. The result functions as the
+learned representation of all data contained under that branch.
 
-See [Masking and pretraining](/advanced/masking-and-pretraining/) and
-[Mutations](/advanced/mutations/) for the edit and the retained state.
+| Setting | What the branch hands on |
+| --- | --- |
+| `outputs=4` | Four vectors, each made with attention: the model learns what to look for. |
+| `reducer="mean"` | The average of its records, and how many there were. |
+
+:::tip[Interested in contributing new reductions?]
+
+Join our [Discord here](https://discord.gg/DVyZUkvTFA) and view our [contributing guide](https://github.com/relflow/relflow/blob/main/CONTRIBUTING.md).
+
+:::
+
+## Combinations that don’t work
+
+- `causal=True`, `mixer="convolution"`, and `rf.contrast` need `fieldwise=False`.
+- `rf.forecast` needs a `length`, and `overflow="tail"` or `"random"`.
+- A branch has at most one forecast and one contrast, and can’t also reconstruct a field that it forecasts.
+- Below a causal branch, a further branch can’t hold targets.
+- A field named `fieldwise`, `mixer`, or `causal` goes in `fields`, as those names are settings.

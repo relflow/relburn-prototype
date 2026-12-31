@@ -1,40 +1,51 @@
 ---
 title: Leaf types
-description: Understand how typed leaves bind to source data, represent values, and define prediction and learning behavior.
+description: Choose how relflow reads each column of your data.
 ---
 
-import ConceptSummary from '../../../components/ConceptSummary.astro';
-import StateToken from '../../../components/StateToken.astro';
-import { dataTypes } from '../../../data/concepts/data-types';
+Every column that a model reads gets a leaf type. The type says what a value means: `4` can be
+an amount, a rank, or the number of a store, and a model should treat each differently.
 
-All input data for relflow models is represented as the leaf of a model tree. Every leaf type fulfills a contract in which:
+## Choose a type for each column
 
-- Raw data, in its nominal state, is passed to the leaf
-- A vector of standard dimensionality (as determined by the model’s initialization) is emitted by the leaf and passed along the leaf’s heritage path.
+| Your column holds | Use | Example |
+| --- | --- | --- |
+| An amount, a count, or a measurement | [Number](/data-types/number/) | `amount = rf.Number` |
+| True or false | [Boolean](/data-types/boolean/) | `returned = rf.Boolean` |
+| One label, from a list that can grow | [Category](/data-types/category/) | `city = rf.Category` |
+| One label, from a list you know | [Enum](/data-types/enum/) | `priority = rf.Enum("low", "high")` |
+| A rank, or labels with an order | [Ordinal](/data-types/ordinal/) | `stars = rf.Ordinal` |
+| Several labels at once | [Set](/data-types/set/) | `tags = rf.Set` |
+| Sentences | [Text](/data-types/text/) | `message = rf.Text` |
+| A date whose weekday, month, or hour matters | [Period](/data-types/period/) | `ordered = rf.Period("day_of_week")` |
+| Two times, where the time between them matters | [Duration](/data-types/duration/) | `age = rf.Duration(source=("opened", "closed"))` |
+| An ID that you want to match elsewhere in the row | [Hash](/data-types/hash/) | `device = rf.Hash` |
+| Very many IDs that behave like a few kinds | [Group](/data-types/group/) | `seller = rf.Group(8)` |
+| A latitude and a longitude | [Coordinates](/data-types/coordinates/) | `place = rf.Coordinates` |
+| A list of numbers of one length, such as an embedding | [Vector](/data-types/vector/) | `photo = rf.Vector(size=384)` |
+| A list of records | [A branch](/concepts/branches/) | `orders = Order(length=32)` |
 
-## State vs content
+When in doubt, start with Number for quantities and Category for labels. Leave out
+columns that the model shouldn’t see; it reads only those you name.
 
-Every leaf promises to emit one vector per observation, an embedding which is learned to best represent the ingressed data. The standard relflow data leaves draw a distinction between two aspects of the observed data: state, and content.
+## Set an option
 
-The state of a data observation must be one of five distinct values, given in the below table:
+A type without options is written as it is. Options go in parentheses:
 
-| State | Meaning |
-| --- | --- |
-| <StateToken state="valued" /> | The data observed does exist, and is available for modeling purposes |
-| <StateToken state="null" /> | The observation has no value for this field (`None`/null). |
-| <StateToken state="padded" /> | No collection item exists at this position. The model never sees padding, as it reads collections at their own size; a [profile](/advanced/profiles/) counts it. |
-| <StateToken state="masked" /> | The data observed does exist, but is intentionally hidden for model training / reconstruction |
-| <StateToken state="other" /> | The data observed is not `None`, but it also is not of a usable value for modeling (this may be a `NaN` value for numerical representation, or a Vector with infinite values) |
+```python
+class Customer(rf.Model):
+    plan = rf.Category
+    total = rf.Number(source="billing.total")
+    churned = rf.Boolean(predict=True)
+```
 
-This state value is incorporated into the same embedding which a relflow leaf emits as the data observation’s representation. The decoder of each leaf, unless otherwise stated, will decode the learned embedding into
+`predict=True` makes a column [the answer to learn](/concepts/targets/). `source` reads a
+column with another name, or one inside a record: here, `total` from `billing`.
 
-1. A discrete `state` value, penalized by cross-entropy
-2. A representation of the original content, penalized with unique loss functions for each leaf.
+## Leave missing values missing
 
-## Leaf addresses
+An empty value needs no filling in. relflow learns what a missing value means for your
+prediction, and keeps it apart from zero, from `false`, and from an empty list.
 
-The heritage path of a data leaf describes where each leaf exists in relation to all, if any, parent branches. This heritage path is represented in a 1:1 manner with standard file-path addresses, where the root directory of a file-path represents a model object.
-
-Critically, the default heritage path for a leaf is the assumed path under which the leaf’s data exists, relative to the record in which data is passed from a data source (and optional pre-processor) into the model. Use `source=` when the data has another name or place: `source="billing.total"` enters a struct, and `source="../signup"` reads from the parent record.
-
-<ConceptSummary concept={dataTypes} />
+[States and addresses](/advanced/states-and-addresses/) describes how a leaf represents its
+values. Next: [lists of records](/concepts/branches/).

@@ -1,26 +1,44 @@
 ---
 title: Hash
-description: Preserve identifier matching without learning a vocabulary for every identifier.
+description: An ID to match with others, without learning about each one.
 ---
 
 import DataTypePage from '../../../components/DataTypePage.astro';
 import LeafEvidence from '../../../components/LeafEvidence.astro';
 
-Use `rf.Hash` for identifier relationships: whether an event refers to the
-same user, product, or account as another field. It represents identifiers
-without maintaining a learned vocabulary for every distinct value.
+Use `rf.Hash` to tell whether two IDs are the same: whether an event has the same user, product, or account
+as another. It learns nothing about any one ID, so it takes no memory for them.
+
+```python
+class Login(rf.Branch):
+    device = rf.Hash
+
+
+class Payment(rf.Model):
+    device = rf.Hash
+    logins = Login(length=32)
+    fraud = rf.Boolean(predict=True)
+```
+
+The model can tell whether the device of a payment appears among the earlier logins.
 
 <DataTypePage name="Hash">
 
 ## Input values
 
-Supply integer, string, or bytes identifiers, or nulls. An integer matches the
-text that spells it, so `42` and `"42"` are the same identifier.
-There is no vocabulary admission step for a new identifier.
+Whole numbers, text, or bytes. `42` and `"42"` count as the same ID.
 
-Hashing gives a finite fingerprint, so distinct identifiers can collide.
+relflow turns each ID into a short code. Now and then, two IDs get the same one.
+
+### Predictions
+
+A Hash is an input, and can’t be a target: the code doesn’t lead back to the ID. To predict one of a set of
+names, use [Category](/data-types/category/).
 
 ## Standardization and processor pipelines
+
+<details>
+<summary>How Hash turns a value into a vector</summary>
 
 Each identifier becomes four integer hashes. Training changes their salt for
 every batch, so that no identifier can be learned by heart; validation, test,
@@ -32,17 +50,17 @@ into model space. There is no learned identity vocabulary or content projection.
 field-local state embedding. Hash fingerprints have finite capacity and
 can collide.
 
+</details>
+
 ## How is this leaf trained?
+
+<details>
+<summary>How Hash learns</summary>
 
 Hash learns nothing about any one identifier. Downstream targets teach the model
 what it means that two fingerprints match, or don’t.
 
-### Predictions
-
-Hash supplies context and can’t be a target: a fingerprint doesn’t lead back to
-the user or product ID it was made from. Use an appropriate label target when
-your application needs to predict named identities, and declare Boolean or Number
-targets for other answers.
+</details>
 
 ## Leaf-specific parameters
 
@@ -58,9 +76,10 @@ Hash has no options of its own.
 
 ### Footguns
 
-- **Expecting a learned profile for every ID.** Hash uses batch-salted fingerprints, with no persistent identity vocabulary. Use Category or Group when an identity should carry learned state. The [P021 check](/evidence/#P021) measures matching unseen IDs, rather than learning a profile for each one.
-- **Assuming fingerprints are collision-free keys.** A finite hash representation can map distinct IDs together. Check matching quality on held-out IDs, including nonmatching pairs. A fingerprint is a model input, not a uniqueness constraint.
-- **Treating model matching as an exact lookup.** A list reaches the record that holds it as a summary, which may lose the one match that matters. Evaluate the resulting predictions; perform required exact joins in your preprocessor rather than relying on a predicted lookup.
+- **Expecting it to learn about an ID.** Hash can tell that two IDs are the same, and nothing else about
+  them. Use [Category](/data-types/category/) or [Group](/data-types/group/) to learn how each behaves.
+- **Using it as an exact lookup.** A model can miss a match in a long list. If one match decides the
+  answer, look it up in a [preprocessor](/advanced/data-modules/#prepare-rows).
 
 ## Relevant evidence
 

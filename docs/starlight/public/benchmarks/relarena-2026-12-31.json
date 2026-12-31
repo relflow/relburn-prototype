@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "kind": "unpublished_internal_results",
+  "recorded_on": "2026-12-31",
+  "entry": "relflow-2026-12-31",
+  "engine": "relflow 0.8 development builds",
+  "scope": "relflow scores are our own runs of the December submission's settings for large tasks, one run each at seed 1 on RelArena's test split. RelArena has not run or published them. The submission trains for up to 8 passes; `passes` says how many each score comes from. The settings were developed on these tasks, with their test scores in view.",
+  "baselines_source": {
+    "url": "https://github.com/PriorLabs/relarena/blob/d01f3e626abb9c0551e2d09a3f84977351c662a0/baseline_results/results.csv",
+    "sha256": "cd54bc8a852e4f57be70f687a3763b4d6a9b044bce5bdc90cd3e132d8e9e5047",
+    "selection": "selected=True; seed=0"
+  },
+  "win_definition": "Strictly greater selected held-out ROC AUC, or strictly lower selected held-out MAE.",
+  "tasks": 9,
+  "wins": {
+    "tabpfn-rel-client-2026-08-15": 9,
+    "tabpfn-rel-local-2026-08-15": 9,
+    "tabpfn-rel-client-2026-09-28": 9,
+    "tabpfn-rel-local-2026-09-28": 9,
+    "tabpfn-rel-client-2026-12-01": 8
+  },
+  "rows": [
+    {
+      "dataset": "rel-amazon",
+      "task": "item-churn",
+      "metric": "roc_auc",
+      "training_observations": 2536014,
+      "relflow_score": 0.8325218210630727,
+      "passes": 8,
+      "baselines": {
+        "tabpfn-rel-client-2026-08-15": {
+          "test_score": 0.8279955929355153,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-08-15": {
+          "test_score": 0.8278570732636555,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-09-28": {
+          "test_score": 0.8286527397830145,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-09-28": {
+          "test_score": 0.8276848113436708,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-12-01": {
+          "test_score": 0.8325032219396657,
+          "relflow_wins": true
+        }
+      }
+    },
+    {
+      "dataset": "rel-amazon",
+      "task": "item-ltv",
+      "metric": "mae",
+      "training_observations": 2707679,
+      "relflow_score": 38.399450479397466,
+      "passes": 8,
+      "baselines": {
+        "tabpfn-rel-client-2026-08-15": {
+          "test_score": 46.76818119562782,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-08-15": {
+          "test_score": 47.768328364959885,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-09-28": {
+          "test_score": 45.27051479241541,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-09-28": {
+          "test_score": 45.349611919727955,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-12-01": {
+          "test_score": 38.80272051987904,
+          "relflow_wins": true
+        }
+      }
+    },
+    {
+      "dataset": "rel-amazon",
+      "task": "user-churn",
+      "metric": "roc_auc",
+      "training_observations": 4708383,
+      "relflow_score": 0.715732566643067,
+      "passes": 5,
+      "baselines": {
+        "tabpfn-rel-client-2026-08-15": {
+          "test_score": 0.7086491891485106,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-08-15": {
+          "test_score": 0.7024030187395066,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-09-28": {
+          "test_score": 0.7116975645100978,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-09-28": {
+          "test_score": 0.7066695514511213,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-12-01": {
+          "test_score": 0.7150921444095513,
+          "relflow_wins": true
+        }
+      }
+    },
+    {
+      "dataset": "rel-amazon",
+      "task": "user-ltv",
+      "metric": "mae",
+      "training_observations": 4708383,
+      "relflow_score": 13.590972067174203,
+      "passes": 8,
+      "baselines": {
+        "tabpfn-rel-client-2026-08-15": {
+          "test_score": 14.35821180025244,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-08-15": {
+          "test_score": 14.400940148306976,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-09-28": {
+          "test_score": 13.877122272542712,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-09-28": {
+          "test_score": 13.88577099426453,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-12-01": {
+          "test_score": 13.767460548705156,
+          "relflow_wins": true
+        }
+      }
+    },
+    {
+      "dataset": "rel-hm",
+      "task": "item-sales",
+      "metric": "mae",
+      "training_observations": 5488184,
+      "relflow_score": 0.02990181062130655,
+      "passes": 8,
+      "baselines": {
+        "tabpfn-rel-client-2026-08-15": {
+          "test_score": 0.06050739108093068,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-08-15": {
+          "test_score": 0.0613622229990495,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-09-28": {
+          "test_score": 0.0364787779830473,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-09-28": {
+          "test_score": 0.0365385235837179,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-12-01": {
+          "test_score": 0.03288790530367699,
+          "relflow_wins": true
+        }
+      }
+    },
+    {
+      "dataset": "rel-hm",
+      "task": "user-churn",
+      "metric": "roc_auc",
+      "training_observations": 3832692,
+      "relflow_score": 0.7164143355768686,
+      "passes": 5,
+      "baselines": {
+        "tabpfn-rel-client-2026-08-15": {
+          "test_score": 0.7052152396487823,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-08-15": {
+          "test_score": 0.7056902013553468,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-09-28": {
+          "test_score": 0.7060214083108701,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-09-28": {
+          "test_score": 0.705416000194907,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-12-01": {
+          "test_score": 0.7092454482748825,
+          "relflow_wins": true
+        }
+      }
+    },
+    {
+      "dataset": "rel-stack",
+      "task": "post-votes",
+      "metric": "mae",
+      "training_observations": 2453921,
+      "relflow_score": 0.062005593948786075,
+      "passes": 5,
+      "baselines": {
+        "tabpfn-rel-client-2026-08-15": {
+          "test_score": 0.06788175450819699,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-08-15": {
+          "test_score": 0.0679574267388494,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-09-28": {
+          "test_score": 0.0627329871405511,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-09-28": {
+          "test_score": 0.0628415549809546,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-12-01": {
+          "test_score": 0.06220734574709503,
+          "relflow_wins": true
+        }
+      }
+    },
+    {
+      "dataset": "rel-stack",
+      "task": "user-badge",
+      "metric": "roc_auc",
+      "training_observations": 3386276,
+      "relflow_score": 0.8938341056956544,
+      "passes": 8,
+      "baselines": {
+        "tabpfn-rel-client-2026-08-15": {
+          "test_score": 0.8803863055267221,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-08-15": {
+          "test_score": 0.8634698165821446,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-09-28": {
+          "test_score": 0.8834433132787123,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-09-28": {
+          "test_score": 0.8846334560946378,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-12-01": {
+          "test_score": 0.887843073952022,
+          "relflow_wins": true
+        }
+      }
+    },
+    {
+      "dataset": "rel-stack",
+      "task": "user-engagement",
+      "metric": "roc_auc",
+      "training_observations": 1360743,
+      "relflow_score": 0.9092698745522335,
+      "passes": 5,
+      "baselines": {
+        "tabpfn-rel-client-2026-08-15": {
+          "test_score": 0.9059940164322988,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-08-15": {
+          "test_score": 0.905834237356288,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-09-28": {
+          "test_score": 0.9076619476134612,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-local-2026-09-28": {
+          "test_score": 0.9077414258983942,
+          "relflow_wins": true
+        },
+        "tabpfn-rel-client-2026-12-01": {
+          "test_score": 0.909456181870546,
+          "relflow_wins": false
+        }
+      }
+    }
+  ],
+  "standings_source": {
+    "url": "https://github.com/PriorLabs/relarena/blob/d01f3e626abb9c0551e2d09a3f84977351c662a0/README.md#-leaderboards",
+    "entry": "relflow-2026-11-30",
+    "models": {
+      "rank": 2,
+      "entries": 16,
+      "elo": 1995.1
+    },
+    "models_and_systems": {
+      "rank": 2,
+      "entries": 20,
+      "elo": 1989.6
+    }
+  }
+}

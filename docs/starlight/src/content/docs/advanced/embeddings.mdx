@@ -1,46 +1,42 @@
 ---
 title: Embeddings
-description: Export learned context, keep it with its observation, and preserve model identity in downstream vector workflows.
-tableOfContents:
-  maxHeadingLevel: 2
+description: Get the vector that a model has learned for each row, for search, clustering, or another model.
 ---
 
-import ConceptPage from '../../../components/ConceptPage.astro';
-import { embeddings } from '../../../data/advanced/embeddings';
-
-<ConceptPage concept={embeddings} />
-
-## Read the output
-
-`embed=True` adds one column to a prediction table, `embedding`, beside the
-targets and the retained columns.
-
-| Setting | What each row of `embedding` holds |
-| --- | --- |
-| `outputs=1`, the default | One vector, as wide as the model: an `Array` of `width` numbers. |
-| `outputs=4` on the model | Four vectors, one for each output: an `Array` of 4 by `width`. |
-
-An embedding represents a whole observation. Single branches and fields have
-none of their own; to represent a customer's orders alone, train a model whose
-observation is those orders.
-
-A model without targets can still be asked for embeddings. Give it something to
-learn first, such as a [reconstruction task](/advanced/masking-and-pretraining/).
-
-## Keep vectors and observations together
-
-Retain the application's observation identifier in the same call. Do not treat
-record order as a stable join key.
+A trained model sums up each row in one vector before it answers. Ask for it with `embed=True`:
 
 ```python
-import numpy as np
+import relflow as rf
 
-vectors = model.predict(requests, retain=["customer_id"])
-matrix: np.ndarray = vectors["embedding"].to_numpy()  # one row per customer
+model = Customer(preset="small", embed=True)
+model.fit("customers.parquet")
 
-model.predict("customers/*.parquet", into="embeddings.parquet", retain=["customer_id"])
+rows = model.predict("customers.parquet", retain=["customer_id"])
+vectors = rows["embedding"].to_numpy()  # one row per customer
 ```
 
-`into` writes the same columns to a file as they are made, without collecting the
-job's output. See [inference and deployment](/advanced/inference-and-deployment/)
-for its formats.
+`embedding` is a column beside the predictions. Keep an ID with `retain`, so that each vector
+stays with its row.
+
+## Ask a model you already have
+
+An embedding needs no training of its own:
+
+```python
+model = rf.load("customer.rf")
+with model.override(rf.get("/"), embed=True):
+    rows = model.predict("customers.parquet", retain=["customer_id"])
+```
+
+## Good to know
+
+- **The targets shape the vectors.** Two customers are close if they look alike for what the model
+  predicts. Check that this suits your use.
+- **A vector is for a whole row.** Branches and fields have none of their own.
+- **Vectors of two models don’t mix.** Make them all again when you retrain the model.
+- **`outputs=4` on the model gives four vectors for each row**, always in the same order.
+- **Without a target, a model learns nothing to put in a vector.** Give it
+  [something to reconstruct](/advanced/pretraining/).
+
+To write vectors straight to a file, name one with `into`; see
+[Predict in bulk](/advanced/batch-prediction/).

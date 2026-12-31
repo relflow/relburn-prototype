@@ -1,29 +1,37 @@
 ---
 title: Text
-description: Use the meaning of prose as context for a predictive model.
+description: Messages, descriptions, and other prose.
 ---
 
 import DataTypePage from '../../../components/DataTypePage.astro';
 import LeafEvidence from '../../../components/LeafEvidence.astro';
 
-Use `rf.Text` for messages, descriptions, and other prose whose meaning should
-help a prediction. relflow learns what the words of a text mean for your targets,
-alongside the rest of the record.
+Use `rf.Text` for messages, descriptions, and other prose. The model learns what the words mean for your
+targets.
+
+```python
+class Ticket(rf.Model):
+    message = rf.Text
+    escalated = rf.Boolean(predict=True)
+```
 
 <DataTypePage name="Text">
 
 ## Input values
 
-Pass the text itself in the matching field, such as
-`"I was charged twice for the same order."`. You do not need to prepare token IDs
-or embeddings yourself.
+The text as it is, of any length. relflow splits it into words by itself, and downloads nothing for it.
 
-A null string has a separate state. An empty string, or one of only spaces, counts
-as null.
+A null, an empty text, and one of only spaces all count as missing.
 
-Text needs no optional dependency and downloads nothing.
+### Predictions
+
+A Text is an input, and can’t be a target. The model uses it to predict other fields, and writes no text of
+its own.
 
 ## Standardization and processor pipelines
+
+<details>
+<summary>How Text turns a value into a vector</summary>
 
 A text is split into the 30,522 word pieces of
 [bert-base-uncased](https://huggingface.co/google-bert/bert-base-uncased): in lower
@@ -40,18 +48,18 @@ Every Text field of a model reads the same table of vectors, so a word learned i
 one field helps the others. A text is read in full, however long it is, and the
 order of its words is not.
 
+</details>
+
 ## How is this leaf trained?
+
+<details>
+<summary>How Text learns</summary>
 
 Downstream targets train the shared vectors and the field’s projection together.
 The vectors start untrained: a model learns its words from your data. Pieces that no
 training text of the field held are left out.
 
-### Predictions
-
-A text input can support [Boolean](/data-types/boolean/),
-[categorical](/data-types/category/), or [numeric](/data-types/number/) answers
-elsewhere in the schema. Text can’t be a target, and generates no replies or
-completions.
+</details>
 
 ### Use a pretrained encoder
 
@@ -95,9 +103,6 @@ Text has no options of its own.
 - **Relying on the order of words.** “Paid, not shipped” and “shipped, not paid” read
   the same. Where order decides the answer, add a field that says it, or use a
   pretrained encoder as above.
-- **Expecting meaning from little text.** The vectors start untrained, so a rare word
-  means little until training has seen it beside answers. Compare against the same
-  model without the field, on held-out data.
 - **Embedding in a preprocessor.** A preprocessor runs again in every epoch. Embed
   texts once, and store the vectors with your data.
 

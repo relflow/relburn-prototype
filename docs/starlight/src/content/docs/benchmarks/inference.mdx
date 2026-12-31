@@ -1,0 +1,75 @@
+---
+title: Inference speed
+description: How fast relflow answers one request, many at once, and whole files.
+---
+
+Without a graphics card, a relflow model that reads ten orders per customer answers a request in less than a
+millisecond. Longer lists take longer, so this page has measurements for 10, 100, and 1,000 orders per
+customer. A branch’s [`length`](/concepts/branches/#choose-how-many-records-to-read) sets how many a model reads
+at most.
+
+## One request
+
+The time from sending a customer as JSON to having the answer. Half of all requests took less.
+
+| Orders per customer | Size of the request | `small` | `medium` |
+| ---: | ---: | ---: | ---: |
+| 10 | 1.2 KiB | 0.86 ms | 0.58 ms |
+| 100 | 11.1 KiB | 4.8 ms | 5.3 ms |
+| 1,000 | 110.3 KiB | 180 ms | 280 ms |
+
+## Many requests at once
+
+32 clients on the same machine, each sending its next request as soon as it has an answer.
+
+| Orders per customer | `small`, requests per second | wait | `medium`, requests per second | wait |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 9,100 | 3.4 ms | 19,000 | 1.6 ms |
+| 100 | 740 | 44 ms | 700 | 45 ms |
+| 1,000 | 15 | 2.9 s | 12 | 4.6 s |
+
+## Whole files
+
+Rows per second, from a Parquet file into another one.
+
+| Orders per customer | `small`, processor | `small`, graphics card | `medium`, processor | `medium`, graphics card |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 9,300 | 94,000 | 16,000 | 130,000 |
+| 100 | 460 | 9,500 | 580 | 11,000 |
+| 1,000 | 9 | 410 | 6 | 360 |
+
+The first job of a new model on a graphics card took about ten seconds longer, while relflow compiled
+its kernels.
+
+## From nothing to an answer
+
+A new Python process that imports relflow, loads the model, and predicts one row takes
+**about 0.4 seconds**, and about 0.6 with 1,000 orders. That matters where a service starts on demand.
+
+## How it was measured
+
+- **Machine:** an AMD Ryzen 9 7950X3D with 16 cores, and an NVIDIA GeForce RTX 3090 with 24 GB. Both are sold for
+  desktop computers. One request and many requests used the processor alone.
+- **Models:** the presets as they are, with 1,838,752 parameters (`small`) and 601,464
+  (`medium`). Each customer has four fields, and each order six.
+- **Data:** made-up customers. Speed doesn’t depend on what a model has learned.
+- **Requests** went through relflow’s own server over HTTP, for five seconds each time. The clients ran on the
+  same processor as the server.
+- **Files** had a million orders in all for the graphics card, and a tenth of that for the processor. The rates
+  are the median of three runs, after a first one that isn’t counted.
+- **Batches** had 1,024 rows, or fewer where customers have many orders: 1,000 rows for 100 orders, and 100 rows for
+  1,000. At 1,024 rows, 1,000 orders each don’t fit into 24 GB with `small`. See
+  [Fit into memory](/advanced/batch-prediction/#fit-into-memory).
+- **Version:** relflow 0.8.0rc2, on December 31, 2026.
+
+The [record](/benchmarks/inference-2026-12-31.json) has every number, with the slowest 5% and 1% of requests.
+
+## Measure your own machine
+
+[`inference.py`](/benchmarks/inference.py) is the program behind this page. It needs relflow alone:
+
+```sh
+python inference.py --preset small --history 10
+```
+
+Leave out the options to measure everything, and add `--device cuda:0` for a graphics card.

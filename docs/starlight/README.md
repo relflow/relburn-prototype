@@ -118,12 +118,16 @@ layout, using the shared tooltip styles. Descriptions also provide native title 
 | `/featureless/` | How does relflow learn from records without a separate feature engineering pipeline? |
 | `/modular/` | How do leaf types, data sources, and model components fit together? |
 | `/installation/` | How do I install relflow, and where does it run? |
-| `/concepts/models/` | How do the core ideas fit my use case? |
-| `/concepts/data-flow/` | How do source records become predictions or training updates? |
-| `/concepts/runtime/` | How do I fit, validate, test, and predict using presets? |
-| `/advanced/` | How do I extend, scale, adapt, and deploy the modeling workflow? |
+| `/concepts/models/` | How do I make my first model? |
+| `/concepts/data-types/` | Which leaf type suits my column? |
+| `/concepts/branches/` | How do I use lists of records, such as past orders? |
+| `/concepts/targets/` | How do I say what to predict? |
+| `/concepts/runtime/` | How do I train a model, check it, save it, and use it? |
+| `/advanced/` | How do I do more with data, training, and production? |
+| `/concepts/data-flow/` | What happens inside, step by step? |
 | `/api-map/` | Which class, method, or leaf type contract handles this job? |
 | `/benchmarks/` | How does it compare on published tasks? |
+| `/benchmarks/inference/` | How fast does it predict, served and in batches? |
 | `/evidence/` | What capabilities have controlled experiments tested? |
 
 ## Author
@@ -146,8 +150,6 @@ the repeated teaching patterns; their typed inputs own the relevant contracts.
 | Learn one leaf type | `DataTypePage` | The leaf name and six Number-style reference sections as Markdown. |
 | Inspect a leaf's learning checks | `LeafEvidence` | The leaf name; shared primary-type tags select proofs, and statuses come from the selected publication. |
 | Recognize a field state | `StateToken` | One of `valued`, `null`, `padded`, `masked`, or `other`. |
-| Follow a concept across use cases | `ConceptPage` | A `Concept` with six focused examples, principles, and related guides. |
-| Explain how a concept fits together | `ConceptSummary` | Its ID, principles, takeaway, and related links, without a use-case explorer. |
 | Follow records through the pipeline | `DataFlow` | One workspace and a connected vertical stage rail; six canonical cases and prediction/training paths. Views live in `src/data/concepts/data-flow.ts`; stage order and representation handoffs live in `src/lib/data-flow/types.ts`. |
 | Understand data and its model | `DataViews` | A page-unique ID, an authored `Dataset`, and its matching class schema. |
 | Compare source records with model structure | `FeaturelessExamples` | The six canonical source datasets and shared class schemas; an optional page-specific ID prefix. |
@@ -169,7 +171,7 @@ shapes in `src/data/data-types/predictions.ts`. Tree notes explain returned fiel
 without adding them to copied JSON. Values are labeled illustrative. Hash, Group, Period,
 and Text predict nothing, so their pages say so and show no output.
 
-`UseCases`, `ConceptPage`, and `FeaturelessExamples` share `CasePicker` and one
+`UseCases`, `DataFlow`, and `FeaturelessExamples` share `CasePicker` and one
 choice shape: `{ id, panel, label, summary }`. `ExampleSelection` serializes only
 the IDs and panel bindings needed before first paint. These primitives retain
 the six-case URL/storage controller. Compose the domain components above
@@ -194,65 +196,29 @@ descriptions retain hover, keyboard, touch, and no-JavaScript access.
 Examples show the range of data structures and prediction targets. Benchmark
 records provide the measured predictive comparisons.
 
-### Core Concepts
+### The first steps
 
-Core Concepts contains Model trees, Context branches, Leaf types, Data flow,
-Targets and masking, and Runtime. Model trees, Context branches, Data flow, and
-Runtime include all six homepage use cases. Targets and masking uses a focused
-class schema and authored explanations of supervised targets, hidden answers,
-nested outputs, and input masking, without the use-case explorer.
-Leaf Types retains its contract explanations and
-`ConceptSummary`, without repeating the leaf reference catalog or use-case explorer.
-Runtime introduces `fit`, `validate`, `test`, and `predict` through presets and
-incorporates the prediction output examples. Data modules, Training and learned
-state, and Regularization live in Advanced Usage, alongside mutations and
-embeddings, and retain the six-case selector. The selector remembers the
-choice and carries it through concept and advanced links; an explicit
-`?case=claims` URL or example anchor can select a different case. It also
-connects to the homepage.
+Get started and Core concepts are what a new reader goes through: a first model, leaf types, lists of
+records, targets, and training. They share one example, a customer and their orders, which grows by one
+idea a page. The first model lives in `src/data/first_model.py`. Home, Installation, and
+Your first model import it, so it is written once, and it runs as it is: it makes its own data.
+
+The six use cases stay on Home, on `/featureless/`, and in Data flow, which is linked as background reading.
+`src/data/concepts/scenarios.ts` owns their records and reuses the schemas in `src/data/use-cases.json`.
+`src/data/concepts/predictions.ts` holds an illustrative prediction for each.
 
 `ExampleSelection.astro` prepares the initial case inline before panels parse,
 using the same hash/query/saved-choice precedence as the interactive selector.
 The picker reserves its natural grid space while its controls wait for handlers,
 so initialization does not insert a new row. Without JavaScript, all cases
-remain readable. Example panels retain their natural heights.
+remain readable. `src/lib/concepts/selection.ts` owns keyboard behavior, URL selection, and
+the saved preference.
 
-`src/data/concepts/scenarios.ts` owns the shared illustrative records and reuses
-the canonical class schemas in `src/data/use-cases.json`. Each topic in `src/data/concepts/` owns six focused
-examples and its explanation. `ConceptPage.astro` renders them using the same
-contextual code notes as the rest of the site. Examples are static illustrations,
-not executions or measured results. All six remain readable without JavaScript.
-`src/lib/concepts/selection.ts` owns keyboard behavior, URL selection, saved preference,
-and native concept-link updates.
+### Advanced usage
 
-`/concepts/models/` keeps a short tree definition,
-Branches/Leaves bullets, and Model Presets section. **Explore a use case** stays
-visible and renders `<FeaturelessExamples id="models" />`, reusing the same
-Data / Model / Schema viewer as `/featureless/`, with all three views. This shows the canonical class schema through the shared `Code` renderer,
-including contextual tooltips and exact source copying. The schema
-slot uses the same native radio/CSS controls, including without JavaScript.
-The ID prefix keeps anchors and
-radio groups page-specific. `ModelDiagram` derives its view from the canonical
-class schemas; Data uses the original source datasets. Both diagrams use
-`DataExplorer` and its column tooltips. The three-step model inspector and the
-extra concept summary are not rendered here. Builds execute no model or
-training code, and these diagrams establish no measured performance result.
-
-### Advanced Usage
-
-`/advanced/` organizes data modules, profiles, hurdles, training and learned state,
-regularization, online vocabulary, mutations, embeddings, checkpoints and model state,
-masking and pretraining, chronological branches, inference and deployment, and the command
-line. Keep Core Concepts focused on the basic modeling contract; these guides own
-operational lifecycle details.
-
-Mutations and embeddings reuse `ConceptPage.astro` and all six original cases,
-with their examples in `src/data/advanced/`. Other advanced guides use focused
-source-backed examples and the shared dataset explorer when describing records.
-All code uses the standard contextual notes. Verify examples against the
-package in the checkout, keep resource and application-data preconditions
-explicit, and separate static API verification from runtime or learning evidence.
-Site builds never run the examples, launch servers, or import the Python runtime.
+A page answers one question, opens with the shortest code that answers it, and keeps options in a table at the
+end. Verify examples against the package in the checkout by running them. Site builds never run the
+examples, launch servers, or import the Python runtime.
 
 ### Example datasets
 
@@ -271,19 +237,14 @@ Python runtime, or Typst is required.
 
 Column descriptions open on hover, focus, or tap and close with Escape or an
 outside tap. Static descriptions and native title hints remain without JavaScript.
-The shared use-case selector connects diagrams to the homepage and Core Concepts.
-The shared viewer offers Data, Model, and Schema throughout the docs.
+The shared use-case selector remembers the choice across pages.
 
 ### Describe data anywhere
 
-Use the same three-view component for dataset descriptions across the docs:
+`DataViews` shows a dataset, its model, and its schema in one viewer:
 
 ```mdx
-import DataViews from '../../components/DataViews.astro';
-import { repeatPurchaseSchema } from '../../data/schema-examples';
-import { repeatPurchase } from '../../data/observations';
-
-<DataViews id="purchase-data" dataset={repeatPurchase} schema={repeatPurchaseSchema} headingLevel={3} />
+<DataViews id="claims" dataset={dataset} schema={schema} headingLevel={3} />
 ```
 
 Give every instance a page-unique `id`. `headingLevel` sets entity headings to
@@ -295,11 +256,6 @@ records with a collection column and relationship; primitive lists remain one
 column. A single flat record needs one entity and an empty relationships array.
 The renderer validates entity IDs and relationship anchors before building.
 
-Every leaf type example supplies its own dataset contract. Their source
-diagrams lead the example, followed by the schema, inspectable exact YAML
-records, and visual prediction trees. Duration examples describe actual
-timestamp sources and distinguish training-only endpoints from a derived
-prediction target. Column focus and hover share field highlighting with code.
 
 Core Concepts reuses the nested observation contracts in
 `src/data/observations.ts`, with original field meanings and no source-only join
@@ -355,8 +311,7 @@ JavaScript and all controls support the keyboard.
 
 `src/lib/values/tree.ts` owns the display projection; `ValueNode.astro` renders it
 recursively and `src/styles/values.css` owns prediction-specific styles. The leaf
-type references, retained type-example fixtures, and six Core Concepts prediction
-examples use this view. Results remain
+type references and Data flow use this view. Results remain
 static illustrations with their existing values and notes; no model executes
 during rendering. Source inputs and training answers remain inspectable YAML.
 
@@ -374,8 +329,7 @@ For a component, use `<Code code={source} lang="python" />`.
 `src/data/reference.mjs` owns the shared type, method, option, workflow, output, and
 contract explanations. Edit wording there to update every matching code note.
 Its `representations` group supplies the fixed type representations used by the
-model inspector; model-specific paths and learning context remain with that
-component. Static notes have `{ title, text }`; parameterized notes are functions
+model diagrams. Static notes have `{ title, text }`; parameterized notes are functions
 with named arguments.
 
 Other Astro components or MDX pages can import these same entries. For example,
@@ -417,31 +371,10 @@ and missing runs retain their real status; no authored page supplies an outcome.
 What a field learned is read with `model.profiled.learned("/field")`; show it in a short
 example. Only Group has helpers of its own, in a `Method | Returns | Purpose` table.
 
-Footguns connect a specific mistake to its consequence and an actionable check
-or remedy, with an inline Evidence or implementation link. Keep the bullet format
-consistent across types. Scope empirical lessons to the measured task and
-revision, including controls and unmet checks. An unmeasured experiment is a
-question, not a finding; API constraints and unsupported outputs can be explained
-from pinned implementation/tests without calling them learning results.
-
-Leaf reference pages omit dataset and scenario showcases. The existing
-type-example scenarios remain available to guides.
-Author schemas, known inputs, training answers, and complete illustrative
-prediction rows together in `src/data/examples/<type>.ts`. The shared contract
-and the answer helper live in `src/data/type-example.ts`. Preserve the shape that
-`predict` returns. Field names link
-schema and data notes through `contract` metadata on the shared code renderer.
-Keep the illustration label visible; these examples do not execute models.
-Inputs, training answers, and complete training records render as YAML with
-two-space indentation and soft wrapping; prediction rows use `ValueTree`.
-The model still returns a prediction table; this is a display format. Copying
-retains the complete record and its probabilities. YAML keys, including quoted
-keys and list-member keys, use the shared contextual notes and field highlighting.
-Text, Hash, and Period examples show how those inputs support other targets;
-they do not show generated text, identifiers, or timestamps. Group examples use
-known identities as context for downstream predictions. Ordinal writes native
-ordered labels or integer ranks. Duration can derive a numeric target from
-timestamp sources in the training record; use `answerNote` to explain that step.
+Each page opens with a short declaration that runs, before the first section. Predictions close Input
+values, so a reader sees what goes in and what comes out together. How a value becomes a vector and how a leaf
+learns are folded, with their headings left visible. Footguns names the two mistakes people make
+most, each with its remedy.
 
 The leaf type inventory, schema declarations, and workflow APIs follow the
 checked-out source. Recorded Evidence and benchmark runs retain their own revisions.
@@ -555,7 +488,8 @@ follow the record, pending results stay pending, and invalid
 selections fail. The complete raw record remains available alongside readable
 nested metric tables. No per-experiment result files are authored or maintained.
 
-`public/benchmarks/` holds the frozen comparative records and parameter counts.
+`public/benchmarks/` holds the frozen comparative records and parameter counts, and
+`inference.py`, which writes the record of `/benchmarks/inference/`.
 Keep named task cohorts, counting boundaries, dates, and source revisions
 attached to comparative claims. A presentation change creates no new
 measurement and must not relabel a historical run as current execution.

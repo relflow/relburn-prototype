@@ -1,20 +1,22 @@
 ---
-title: Training and learned state
-description: Understand what fitting learns, how evaluation uses it, and what saved models retain.
-tableOfContents:
-  maxHeadingLevel: 2
+title: Training & learned state
+description: Watch a model train, end a run at its best, use several cards, and see what a model has learned.
 ---
 
-import ConceptPage from '../../../components/ConceptPage.astro';
-import { training } from '../../../data/advanced/training';
+`fit` works with a preset alone. This page is for when you want to see or change more.
 
-<ConceptPage concept={training} />
+## Watch a run
 
-## Follow a run
+In a terminal or a notebook, `fit` shows one line that says how far the run is. Afterward,
+`model.history` holds a report of every epoch:
 
-In a terminal or a notebook, `fit` shows one line that says how far the run is. The
-report of every epoch stays in `model.history`: its losses, its seconds, and the
-metrics that `validate` would measure of the weights it ended with.
+```python
+model.fit("train.parquet", validate="validation.parquet", epochs=8)
+print(model.history[-1]["metrics"])
+```
+
+`log="runs/customer.jsonl"` writes the metrics of every step and epoch to a file. To act on them while the
+model trains, pass a function:
 
 ```python
 def watch(metrics: dict[str, object]) -> bool:
@@ -22,61 +24,66 @@ def watch(metrics: dict[str, object]) -> bool:
     return metrics["loss/train"] < 1e3
 
 
-model.fit(
-    "purchase/train/*.parquet",
-    validate="purchase/validation/*.parquet",
-    on_step=watch,
-    log="runs/purchase.jsonl",
-)
-print(model.history[-1]["metrics"])
+model.fit("train.parquet", on_step=watch)
 ```
 
-`log` appends the metrics of every step and epoch to a JSON Lines file. `on_epoch`
-is called with each epoch's report, and `callbacks` takes objects with several
-of these hooks: subclass `rf.Callback` to hear of the start, the steps, the
-epochs, the checkpoints, and the end.
+`on_epoch` hears of every epoch. For more, subclass `rf.Callback` and pass it in `callbacks`.
 
-## Train on several devices
+## End at the best epoch
 
-Distributed training gives several model replicas disjoint observations and
-combines their gradients:
+A run takes all its epochs and keeps its last weights. With validation rows, it can stop
+early and keep its best ones:
 
 ```python
 model.fit(
-    "purchase/train/*.parquet",
-    validate="purchase/validation/*.parquet",
-    batch_size=128,
-    accumulate=2,
-    device="cuda:0",
-    devices=2,
+    "train.parquet",
+    validate="validation.parquet",
+    epochs=30,
+    checkpoint=rf.Checkpoint(keep="best", patience=3),
 )
 ```
 
-This example requires two NVIDIA cards in one machine. Training across several
-machines is not supported.
+This one stops after three epochs without a better one. [Checkpoints](/advanced/checkpoints-and-state/)
+also carry on a run that was cut short.
 
-Each device receives up to 128 customer observations per training step. Two
-devices therefore process up to 256 customers together; two accumulated batches
-contribute up to 512 before an optimizer update. Partial tails can be smaller.
+## Train on several devices
 
-Those counts describe outer rows. They do not count the orders inside a
-customer, nor the number of supervised target positions. Branch caps and
-collection lengths independently determine the work inside each row.
+One machine with two NVIDIA cards can train on both:
 
-| Control | Scope |
+```python
+model.fit("train.parquet", batch_size=128, devices=2)
+```
+
+Each card gets its own rows: here 128, so a step learns from 256. Training across several machines
+is not supported.
+
+## Fit into memory
+
+On a card, `fit` finds how many rows fit into its memory at once. If that is less than `batch_size`,
+it adds up several smaller batches before each step, so the model learns from the same number of
+rows either way. `accumulate` sets the number of batches yourself.
+
+| Setting | What it changes |
 | --- | --- |
-| `batch_size` on `fit` | Outer observations per device. |
-| `devices` | Number of participating model replicas, or their names. |
-| `accumulate` | Number of batches each device adds up before an optimizer update. |
-| `workers` | Threads that turn rows into what the model reads, not the number of accelerators. |
-| `shuffle` | Rows each training row is shuffled among. |
-| Branch `length` | Retained records within each observation. |
+| `batch_size` | Rows per step on each device. |
+| `accumulate` | Batches to add up before a step. |
+| `workers` | Threads that prepare rows for the model. |
+| `shuffle` | How many rows each training row is shuffled among. |
+| A branch’s `length` | Records read of each list. This often matters most for memory. |
 
-Leave `accumulate` out on a card and `fit` finds how many rows fit into its memory
-at once. It tries two steps on the heaviest of the first batches, and halves the rows
-until they take no more than 80% of the memory. It then adds up as many batches as
-give `batch_size` rows a step, so a step learns from the same rows either way.
+## See what a model has learned
 
-New labels can arrive while several devices train. All of them agree on each
-label's place before the next step, so the replicas stay one model. See
-[online vocabulary](/advanced/online-vocabulary/) for what admission means.
+Besides its weights, a model keeps what it learned about your data: the labels of each
+Category, and the mean and the spread of each Number. Look them up by
+[address](/advanced/states-and-addresses/#addresses):
+
+```python
+model.profiled.learned("/plan")["labels"]
+model.profiled.learned("/orders/amount")["raw"]["mean"]
+```
+
+They come from the training rows alone. Validating, testing, and predicting use them and never change
+them. They are saved with the model.
+
+Calling `fit` again goes on from what the model knows, with new rows if you like. Creating the class again,
+as in `Customer(preset="small")`, starts from nothing.

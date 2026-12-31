@@ -1,107 +1,32 @@
 import type { Value } from '../../lib/values/types';
-import { prediction } from '../type-example.ts';
-import type { Concept } from './types';
-import { scenarios } from './scenarios.ts';
+import type { CaseId } from './types';
 
-const examples: Record<(typeof scenarios)[number]['id'], {
-  title: string; description: string; output: Record<string, Value>; takeaway: string;
-}> = {
+/** One target's answer as predict returns it. `present` is how likely there is a value at all. */
+function prediction(answer: number | { probability: number }): Record<string, Value> {
+  const present = 0.96;
+  if (typeof answer === 'number') return { value: answer, present };
+  // A Boolean's value is its likelier answer.
+  return { value: answer.probability >= 0.5, ...answer, present };
+}
+
+/** One illustrative row of model.predict(...) for each use case. */
+export const predictions: Record<CaseId, Record<string, Value>> = {
   tickets: {
-    title: 'Read a probability and a duration from one ticket',
-    description: 'The fitted TicketModel has two supervised heads. One estimates the probability of escalation; the other predicts hours to resolution in its original numeric units.',
-    output: {
-      escalated: prediction({ probability: 0.28 }),
-      hours_to_resolve: prediction(7.5),
-    },
-    takeaway: 'Different target types share the same input context and prediction row. A Boolean’s probability is the probability of True, not a preselected business action.',
+    escalated: prediction({ probability: 0.28 }),
+    hours_to_resolve: prediction(7.5),
   },
-  churn: {
-    title: 'Score cancellation for one supplied subscriber',
-    description: 'Usage months and support tickets are context. The requested output is the root churn_90d target, so their input-only fields do not reappear as decoded predictions.',
-    output: { churn_90d: prediction({ probability: 0.64 }) },
-    takeaway: 'The output follows the configured target, rather than copying every known input field. Choose an operating threshold using held-out outcomes and the intended intervention.',
-  },
+  churn: { churn_90d: prediction({ probability: 0.64 }) },
   demand: {
-    title: 'Return one forecast for each supplied future week',
-    description: 'The shared input supplies two horizon records with known weeks and promotion flags. Each receives its own numeric units_sold result, in the same collection order.',
-    output: {
-      horizon: [
-        { units_sold: prediction(23.5) },
-        { units_sold: prediction(18.2) },
-      ],
-    },
-    takeaway: 'The model fills the target in each supplied forecast slot. It does not generate the future-week list, and Number outputs remain continuous even when the source describes units sold.',
+    horizon: [{ units_sold: prediction(23.5) }, { units_sold: prediction(18.2) }],
   },
-  credit: {
-    title: 'Read the requested default probability',
-    description: 'The application, account list, and recent inquiries contribute context to default_12m. The Boolean decoder returns a probability beside its likelier value.',
-    output: { default_12m: prediction({ probability: 0.08 }) },
-    takeaway: 'probability is the model’s estimate for the named event. present says how likely there is an answer at all, and has a different meaning.',
-  },
-  maintenance: {
-    title: 'Score the asset, rather than every sensor row',
-    description: 'The shared schema places failure_30d at the asset root. Sensor readings and work orders inform that one target; the output does not invent a failure label for each reading.',
-    output: { failure_30d: prediction({ probability: 0.12 }) },
-    takeaway: 'Target placement determines output placement. A different per-reading task would require a target declared inside sensor_readings and matching training answers.',
-  },
+  credit: { default_12m: prediction({ probability: 0.08 }) },
+  maintenance: { failure_30d: prediction({ probability: 0.12 }) },
   claims: {
-    title: 'Keep payout and fraud results inside each claim',
-    description: 'The shared input contains one submitted claim, whose nested invoices supply context. Its numeric payout and Boolean fraud predictions stay together under the claims list.',
-    output: {
-      claims: [{
+    claims: [
+      {
         paid_amount: prediction(890),
         is_fraudulent: prediction({ probability: 0.06 }),
-      }],
-    },
-    takeaway: 'Nested mixed-type targets remain aligned with their supplied claim. The model returns fields for existing records; this schema does not generate additional claims or invoices.',
+      },
+    ],
   },
-};
-
-export const predictions: Concept = {
-  id: 'predictions',
-  title: 'Predictions',
-  description: 'Read typed predictions, field states, and aligned nested results.',
-  intro: [
-    'A fitted model returns an eager polars.DataFrame with one row per processed observation. Its columns follow the names and nesting of configured targets; repeated branches remain lists of records.',
-    'Each example assumes a model already trained for the selected schema and a Polars or Arrow input containing its known records. The tree visualizes one illustrative prediction row. Expand Returned fields to inspect its complete answer; these examples are not executed results or evidence of application quality.',
-  ],
-  principles: [
-    { title: 'Read each type’s answer', text: 'Every target returns its value and present, the probability that there is one. Each leaf type may add fields of its own, such as probability. Refer to each data type\'s documentation to learn more.' },
-    { title: 'Preserve the supplied collection structure', text: 'Targets inside branches produce aligned list records, including nested structures and structural nulls. Supply the requested records before inference; a nested target is not an instruction to generate a new collection.' },
-  ],
-  examples: scenarios.map((scenario): Concept['examples'][number] => {
-    const example = examples[scenario.id];
-    return {
-      caseId: scenario.id,
-      title: example.title,
-      description: example.description,
-      blocks: [
-        {
-          label: 'Predict from the known inputs', lang: 'python',
-          code: `import polars as pl
-
-# model is a fitted ${scenario.modelClass}.
-# inputs is a Polars frame or Arrow table matching that schema.
-results: pl.DataFrame = model.predict(inputs, batch_size=256)
-row = results.row(0, named=True)`,
-          note: 'predict returns an eager Polars frame. Extracting one named row is optional, for inspecting the application boundary; nested prediction fields retain their lists and records.',
-        },
-        {
-          kind: 'prediction', label: 'One illustrative prediction row',
-          value: example.output, inputs: scenario.inputs,
-          note: 'Illustrative values only. This row corresponds to the known-input record in the shared scenario; present is shown to make the complete answer visible.',
-        },
-      ],
-      takeaway: example.takeaway,
-    };
-  }),
-  takeaway: 'Read each target through its declared type and preserve the supplied collection alignment. How likely there is an answer, and how likely an answer is, are different things.',
-  links: [
-    { label: 'Export learned embeddings', href: '/advanced/embeddings/' },
-    { label: 'Choose prediction targets', href: '/concepts/targets/' },
-    { label: 'Train the model', href: '/advanced/training/' },
-    { label: 'Number output contract', href: '/data-types/number/' },
-    { label: 'Boolean output contract', href: '/data-types/boolean/' },
-    { label: 'Prediction API', href: '/api-map/#api-model-predict' },
-  ],
 };

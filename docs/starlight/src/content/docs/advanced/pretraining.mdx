@@ -1,0 +1,90 @@
+---
+title: Pretraining
+description: Let a model learn from rows without answers, and then teach it the answer you care about.
+---
+
+You often have far more rows than answers. A model can learn from those too, by filling in values
+that it has hidden from itself. Then it learns your target from the rows that have one.
+
+```python
+import relflow as rf
+
+
+class Asset(rf.Model):
+    temperature = rf.Number(task=rf.reconstruct(rate=0.15))
+    load = rf.Number
+
+
+model = Asset(preset="small")
+model.fit("unlabeled.parquet")
+
+model.update(rf.get("/temperature"), task=None)
+model.extend(rf.get("/"), failed=rf.Boolean(predict=True))
+model.fit("labeled.parquet")
+```
+
+The first `fit` hides 15% of the temperatures and learns to work them out from the load. The next two
+lines end that task and add a target. The second `fit` starts from what the first one learned.
+
+Train the same model on the labeled rows alone as well. Pretraining is worth it only if it
+beats that.
+
+## Choose what to reconstruct
+
+| Setting | What the model fills in |
+| --- | --- |
+| `rf.reconstruct(rate=0.15)` | 15% of the values, drawn anew in every epoch. |
+| `rf.reconstruct(query="needs_estimate")` | The values whose `needs_estimate` column is true. |
+| `rf.reconstruct(query="needs_estimate", rate=0.2)` | A fifth of those. |
+| `(rf.reconstruct(query="needs_estimate"), rf.reconstruct(rate=0.2))` | Those, and a fifth of all. |
+| `rf.reconstruct()` | Every value. |
+
+On a branch, or on the model, the task covers every leaf below it that can be a target. Two more
+settings are useful there: `ignore="hour"` leaves a field out, and `span=4` hides runs of four
+neighboring records.
+
+`query` names a Boolean column without nulls, in the same record as the field. Work out anything more
+involved in a [preprocessor](/advanced/data-modules/#prepare-rows).
+
+A field with both `hide` and `task` hides what either one picks, and learns from what the task picks.
+
+## Estimate only some values
+
+A query also works at prediction time. Here, some claims are settled and some are still pending, and
+the model estimates the amount of the pending ones:
+
+```python
+class Claim(rf.Model):
+    billed = rf.Number
+    amount = rf.Number(task=rf.reconstruct(query="pending"))
+
+
+model = Claim(preset="small")
+model.fit("claims.parquet")
+predictions = model.predict("new_claims.parquet", retain=["claim_id"])
+```
+
+For training, `pending` marks the claims that were pending when you would have asked, and `amount`
+holds what they came to. In new rows, a pending claim has no amount, and its prediction has
+`inferred` set to true. A settled claim gets a prediction too, with `inferred` set to false: use the amount you
+know instead.
+
+A task with a rate asks for nothing at prediction time. If you want an estimate for every row, use
+[`predict=True`](/concepts/targets/).
+
+## Learn several things at once
+
+Each target and each reconstructed field adds its own loss, and the model learns from their sum.
+`model.objectives` lists them. When they pull against each other, `fit(jacobian=True)` combines
+them so that no step works against any, at the cost of a backward pass for each.
+
+Lists of records have two tasks of their own, `rf.forecast` and `rf.contrast`. Both are in
+[chronological branches](/advanced/chronological-branches/).
+
+## Know what a score measures
+
+While pretraining, the validation loss says how well the model fills in values. It doesn’t
+say how well it will predict your target.
+
+A reconstruction can also use records that came later than the hidden one. When only the past should
+count, use a [causal branch](/advanced/chronological-branches/).

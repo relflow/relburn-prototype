@@ -3,7 +3,9 @@ title: Featureless modeling, shaped by your data
 description: relflow is a predictive modeling framework, intended for any predictive task.
 ---
 
+import { Code } from '@astrojs/starlight/components';
 import UseCases from '../../components/UseCases.astro';
+import firstModel from '../../data/first_model.py?raw';
 
 <div class="home-intro">
   <p class="home-lead">relflow is a predictive modeling framework, intended for any predictive task. relflow is different from other modeling approaches for relational learning:</p>
@@ -12,9 +14,19 @@ import UseCases from '../../components/UseCases.astro';
 - **[Featureless](/featureless/):** Learn features from typed values and nested records inside the model, without a separate feature engineering pipeline.
 - **[Modular](/modular/):** Compose models from fields and branches, and connect them to your own [data sources](/advanced/data-modules/).
 - **[Scalable](/scaling/):** Stream massive datasets through batched training and inference.
-- **[Deployable](/advanced/inference-and-deployment/):** Use the trained model for batch predictions and real-time serving.
+- **[Deployable](/advanced/serving/):** Use the trained model for batch predictions and real-time serving.
 
-As a result of the above unique aspects of relflow, our models are the SOTA: On the nine published RelArena tasks with over one million training observations, relflow beats TabPFN-3 on nine and TabPFN-3.5 on six.
+As a result of the above unique aspects of relflow, our models are the SOTA: On the nine published RelArena tasks with over one million training observations, relflow beats TabPFN-3.5 on nine and TabPFN-4 on eight in our own runs. See the [benchmarks](/benchmarks/).
+
+## See it work
+
+This is a complete program. It needs no data files, and runs in about a second:
+
+<Code code={firstModel} lang="python" title="first_model.py" />
+
+It learns from 100 past customers whether a customer leaves, and then gives two new ones a
+probability each. The first gets a low one, and the second a high one.
+[Your first model](/concepts/models/) goes through it line by line.
 
 ## Philosophy
 
@@ -32,8 +44,8 @@ relflow was built as open-source software and will always be free.
 
 <ol class="learning-path">
   <li><a href="/installation/">Install relflow.</a> Add the package to your Python project.</li>
-  <li><a href="/concepts/models/">Define your model.</a> Describe its typed fields and collections of related records.</li>
-  <li><a href="/concepts/targets/">Choose your predictions.</a> Learn a probability, a value, or several answers at different levels of a record.</li>
+  <li><a href="/concepts/models/">Build your first model.</a> Go through the example above, line by line.</li>
+  <li><a href="/concepts/data-types/">Choose a type for each column.</a> Then do the same with your own data.</li>
 </ol>
 
 Want to inspect the underlying capabilities? The [learning experiment library](/evidence/)

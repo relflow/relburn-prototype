@@ -1,0 +1,50 @@
+---
+title: States & addresses
+description: How a leaf tells missing, hidden, and unusable values apart, and how to name a leaf by its address.
+---
+
+import StateToken from '../../../components/StateToken.astro';
+
+Every leaf turns a value into one vector, as wide as the model. The standard relflow data leaves
+draw a distinction between two aspects of a value: its state, and its content.
+
+## State vs content
+
+The state of a value is one of these:
+
+| State | Meaning |
+| --- | --- |
+| <StateToken state="valued" /> | The data observed does exist, and is available for modeling purposes. |
+| <StateToken state="null" /> | The observation has no value for this field (`None`/null). |
+| <StateToken state="padded" /> | No record exists at this position of a list. The model never sees padding, as it reads lists at their own size; a [profile](/advanced/profiles/) counts it. |
+| <StateToken state="masked" /> | The data observed does exist, but is intentionally hidden for model training or reconstruction. |
+| <StateToken state="other" /> | The data observed is not `None`, but can’t be used either, such as a `NaN` in a Number, or a Vector with infinite values. |
+
+The state is part of the vector, so a model can learn what a missing value means.
+
+A target predicts both. Its state is learned with cross-entropy, and becomes `present`
+in a prediction. Its content has a loss of its own for each leaf type, which that type’s page
+describes.
+
+## Addresses
+
+An address says where a leaf sits in the model, written like a file path. `/` is the model itself.
+
+| Address | Names |
+| --- | --- |
+| `/plan` | The field `plan` of a row. |
+| `/orders` | The branch `orders`. |
+| `/orders/amount` | The amount of each order. |
+
+You need addresses to [look up what a field learned](/advanced/profiles/#read-what-a-field-learned)
+and to [change a model](/advanced/mutations/).
+
+## Read a value from another place
+
+A leaf reads the column of its own name, within the record it belongs to. `source` names another:
+
+| `source` | Reads |
+| --- | --- |
+| `"order_total"` | A column with another name. |
+| `"billing.total"` | A value inside a record. |
+| `"../signup"` | A column of the parent, from inside a branch. |

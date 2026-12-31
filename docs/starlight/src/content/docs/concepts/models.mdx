@@ -1,27 +1,86 @@
 ---
-title: Model trees
-description: Understand how nested branches and typed leaves organize data and context within a relflow model.
+title: Your first model
+description: Go through a complete relflow program, from the rows it learns from to the answers it gives.
 ---
 
-import FeaturelessExamples from '../../../components/FeaturelessExamples.astro';
+import { Code } from '@astrojs/starlight/components';
+import firstModel from '../../../data/first_model.py?raw';
+
+This program predicts whether a customer will leave, from their plan and their orders.
+
+<Code code={firstModel} lang="python" title="first_model.py" />
+
+## The data
+
+Each row is one customer, and holds everything known about them. Their orders are a list inside
+the row, so there are no counts or averages to work out first:
+
+```json
+{
+  "plan": "pro",
+  "orders": [{ "amount": 80.0, "category": "home" }],
+  "churned": false
+}
+```
+
+The example writes its rows in Python. [Your own data](/advanced/data-modules/) can be Parquet
+files, a data frame, or a query.
+
+## The model
+
+The two classes describe a row. relflow builds the network from them.
+
+| Line | What it says |
+| --- | --- |
+| `class Customer(rf.Model)` | A row is a customer. |
+| `plan = rf.Category` | The column `plan` holds a label. |
+| `orders = Order(length=32)` | The column `orders` holds a list. Read the last 32 records of it. |
+| `class Order(rf.Branch)` | Each record of that list has an amount and a category. |
+| `churned = rf.Boolean(predict=True)` | The column `churned` is the answer to learn. |
+
+The names are those of your columns. `Customer(preset="small")` makes a model that has learned
+nothing yet.
+
+## Training
+
+`model.fit` reads the rows and learns from them. It takes care of scaling numbers and of
+turning labels into something a network can read. `epochs=10` goes through the rows ten times,
+which suits a data set this tiny.
+
+## The answers
+
+`model.predict` takes new rows, without the answer, and returns a Polars data frame with a row
+for each. The program prints something close to this:
+
+```python
+{"value": False, "probability": 0.10, "present": 0.99}
+{"value": True, "probability": 0.91, "present": 0.99}
+```
+
+`probability` is how likely the customer is to leave, and `value` is the likelier answer.
+`present` says how likely it is that there is an answer at all, which matters for data
+with gaps.
+
+## Branches and leaves
 
 relflow models are novel neural architectures. These models have tree-like
 structures with nested collections of both **branches** and **leaves**.
 
 - **[Branches](/concepts/branches/)** are a tool to logically organize collections
-  of related data.
-- **[Leaves](/concepts/data-types/)** represent arbitrary, individual data points.
+  of related data, such as `orders`.
+- **[Leaves](/concepts/data-types/)** represent arbitrary, individual data points, such as `plan`.
   - The premise of relflow data leaves is that any data can be represented,
     exactly as it exists.
 
 ## Model presets
 
-We offer model-presets as opinionated model constructors with specifications for
+We offer model presets as opinionated model constructors with specifications for
 the dimensionality of a model, the number of attention heads, the number of
 layers, and much more. In this way, we hope to abstract away many of the
 complexities associated with building initial models.
 
-These pre-sets, though opinionated in nature, are the result of hyperparameter optimization and neural architecture search. These are the products of the maintainer’s efforts in evaluation of the
+These presets, though opinionated in nature, are the result of hyperparameter optimization and
+neural architecture search. These are the products of the maintainer’s efforts in evaluation of the
 relflow model factory against industry standard benchmarks for relational
 learning.
 
@@ -31,6 +90,4 @@ View our [benchmark scores here](/benchmarks/), as well as [our model size compa
 
 :::
 
-## Explore a use case
-
-<FeaturelessExamples id="models" />
+Next: [choose a type for each of your columns](/concepts/data-types/).

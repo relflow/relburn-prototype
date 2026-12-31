@@ -1,163 +1,111 @@
 ---
 title: Data modules
-description: Connect observations, splits, preprocessing, and batches to the model schema.
-tableOfContents:
-  maxHeadingLevel: 2
+description: Read your data from files, cloud storage, data frames, SQL, or a function of your own.
 ---
 
-import ConceptPage from '../../../components/ConceptPage.astro';
-import DataViews from '../../../components/DataViews.astro';
-import { dataModules } from '../../../data/advanced/data-modules';
-import { repeatPurchaseSchema } from '../../../data/schema-examples';
-import { repeatPurchase } from '../../../data/observations';
-
-<ConceptPage concept={dataModules} />
-
-## Choose the module you need
-
-Every model method takes a path, a frame, an Arrow object, or a function directly,
-and reads it by its type. Wrap it in `rf.Data` to say how much of it to read, or
-name one of the modules of `rf.Data` for what the data itself cannot say.
-
-| Your source or requirement | Start with | What you own |
-| --- | --- | --- |
-| Files, a folder, or a glob on this machine | The path, or `rf.Data.local(...)` | Prepared observations and split selection. |
-| Files in an object store | The URL, or `rf.Data.remote(...)` | The same, and credentials in the environment. For S3, those that `aws configure` saved do as well. |
-| A Polars frame, or a query over larger data | The frame, or `rf.Data.polars(...)` | A query that gives the same columns on every pass. |
-| An Arrow table or dataset, a pandas frame, or a list of mappings | The object, or `rf.Data.arrow(...)` | A stable schema. |
-| A DuckDB query | `rf.Data.duckdb(sql)` | An `ORDER BY`, where order matters. |
-| A function yielding mappings or Arrow batches | The function, or `rf.Data.generator(...)` | A callable that creates a new iterator. |
-
-Parquet is read a row group at a time, and only in the columns the schema needs.
-CSV, JSON Lines, Arrow IPC, and ORC files are read a file at a time. Files that need
-settings are a Polars scan, such as `pl.scan_csv("orders.csv", separator=";")`.
-
-## Keep one decision in each source record
-
-For repeat purchases, the decision is whether a customer buys again within
-30 days. Each source record contains that customer's known orders at one
-cutoff. Training and validation records also contain the completed outcome;
-prediction records omit it.
-
-<DataViews id="custom-module-purchase-data" dataset={repeatPurchase} schema={repeatPurchaseSchema} />
-
-## Make records with a function
-
-A function suits a source that relflow does not read itself. This example reads
-application-prepared JSON Lines files that are compressed. Each nonempty line is
-one complete mapping with the nested fields shown above. Opening the file inside
-the function makes every pass start with a fresh reader, including validation passes.
+Every method of a model takes your data as it is. Most of the time, a path is all you need:
 
 ```python
-import gzip
-import json
-from collections.abc import Iterator, Mapping
-
-import polars as pl
-import pyarrow as pa
-import relflow as rf
-
-
-class Order(rf.Branch):
-    """One order known at the customer's prediction cutoff."""
-
-    amount = rf.Number
-    category = rf.Category
-    days_ago = rf.Number
-
-
-class Customer(rf.Model):
-    """A customer history and its future-purchase target."""
-
-    days_since_signup = rf.Number
-    orders = Order(length=32, overflow="tail")
-    returns_in_30d = rf.Boolean(predict=True)
-
-
-training_schema: pa.Schema = pa.schema([
-    ("customer_id", pa.string()),
-    ("days_since_signup", pa.float64()),
-    ("orders", pa.list_(pa.struct([
-        ("amount", pa.float64()),
-        ("category", pa.string()),
-        ("days_ago", pa.float64()),
-    ]))),
-    ("returns_in_30d", pa.bool_()),
-])
-request_schema: pa.Schema = training_schema.remove(
-    training_schema.get_field_index("returns_in_30d")
-)
-
-
-def records(path: str) -> Iterator[Mapping[str, object]]:
-    """Read complete observation mappings, afresh on every call."""
-    with gzip.open(path, "rt", encoding="utf-8") as stream:
-        for line in stream:
-            if line.strip():
-                yield json.loads(line)
-
-
-train = rf.Data.generator(lambda: records("data/train.jsonl.gz"), schema=training_schema)
-valid = rf.Data.generator(lambda: records("data/validation.jsonl.gz"), schema=training_schema)
-requests = rf.Data.generator(lambda: records("data/requests.jsonl.gz"), schema=request_schema)
-
-model = Customer(preset="small")
-model.fit(train, validate=valid, batch_size=128, learning_rate=1e-3, epochs=8)
-predictions: pl.DataFrame = model.predict(requests, retain=["customer_id"])
+model.fit("customers/*.parquet")
 ```
 
-The function yields mappings, not batches of mappings. The Arrow schema fixes the
-physical types, including empty order lists, before the model schema chooses
-their learned representations. Without one, the columns are those of the first
-records. The prediction split intentionally has a different source schema because
-it omits the answer. `customer_id` is retained for matching results and is
-outside the model's input schema.
+relflow reads files in pieces, and only the columns that the model names. They don’t have to fit in
+memory.
 
-## Separate chunks, shuffle, and model batches
+## Choose a source
 
-| Setting | Meaning |
+| Your data | Pass |
 | --- | --- |
-| `rf.Data(..., chunk=4096)` | Read at most 4,096 rows from the source at a time. |
-| `rf.Data(..., readers=16)` | Read up to 16 files or row groups at once. |
-| `fit(shuffle=8192)` | Shuffle each training row among 8,192. |
-| `fit(batch_size=128)` | Put up to 128 outer observations in a model batch per device. |
-| `Order(length=32, overflow="tail")` | Keep the latest 32 orders inside each already ordered customer observation. |
+| Files on this machine | `"customers/*.parquet"` |
+| Files in the cloud | `"s3://shop/customers/*.parquet"` |
+| A Polars or pandas frame, or an Arrow table | `frame` |
+| A list of dictionaries | `rows` |
+| A query over larger data | `pl.scan_csv("customers.csv", separator=";")` |
+| A DuckDB query | `rf.Data.duckdb("SELECT * FROM 'customers.parquet'")` |
+| Anything else | [A function that yields rows](#read-with-a-function) |
 
-A chunk is not a model batch. Shuffling mixes observations; it does not shuffle
-orders between customers. A branch cap bounds the retained history, but the
-source must separately bound any larger candidate history it reads.
+Parquet is the fastest. CSV, JSON Lines, Arrow IPC, and ORC files work too. For cloud storage, relflow
+takes the credentials from the environment, and for S3 also those that `aws configure` saved.
 
-`rf.Data(..., sample=...)` says how much of a source a pass reads: a share of its
-rows as a float, or a number of them as an integer. Training then reads as much
-in every epoch, and measures as much before the first. `sample=100_000` bounds the
-epochs of a source that has no end.
+## One row for each prediction
 
-## Return a fresh Arrow stream from a connector
+A row holds everything about the one thing you predict for, with its lists inside:
 
-If a connector already emits Arrow, avoid converting it to Python rows. Pass a
-function that yields record batches. This example reads an Arrow IPC stream and
-scopes both file and reader to one pass:
-
-```python
-from collections.abc import Iterator
-
-import pyarrow as pa
-
-
-def training_batches() -> Iterator[pa.RecordBatch]:
-    with pa.OSFile("exports/train.arrow", "rb") as stream:
-        with pa.ipc.open_stream(stream) as reader:
-            yield from reader
-
-
-model.fit(training_batches, validate="exports/validation.parquet")
+```json
+{
+  "customer_id": "c-17",
+  "plan": "pro",
+  "orders": [
+    { "amount": 64.0, "category": "home" },
+    { "amount": 28.0, "category": "books" }
+  ],
+  "churned": false
+}
 ```
 
-Pass the callable itself. An iterator can be read only once, and training reads
-its data in every epoch, so relflow refuses one. Keep the schema stable across
-batches and passes: missing fields and changing list element types are schema
-drift, not automatic schema mutation.
+If your orders are in a table of their own, gather them first. In Polars:
 
-Continue with [data flow](/concepts/data-flow/) for processors,
-[profiles](/advanced/profiles/) for what relflow measures of a source, or the
-[API map](/api-map/?section=data) for every option of `rf.Data`.
+```python
+orders = pl.read_parquet("orders.parquet").sort("ordered_at")
+lists = orders.group_by("customer_id", maintain_order=True).agg(
+    pl.struct("amount", "category").alias("orders")
+)
+customers = pl.read_parquet("customers.parquet").join(lists, on="customer_id", how="left")
+```
+
+Keep only what was known when you would have made the prediction.
+
+## Prepare rows
+
+To clean or change rows, give the model a preprocessor. It takes a Polars frame and returns
+one:
+
+```python
+@rf.preprocess
+def tidy(frame: pl.DataFrame) -> pl.DataFrame:
+    return frame.with_columns(pl.col("plan").str.to_lowercase())
+
+
+model = Customer(preset="small", preprocess=tidy)
+```
+
+It runs before training and before every prediction, so new rows are treated as the training rows
+were. It sees a piece of the data at a time, so don’t compute totals over all rows in it.
+
+A saved model remembers the name of the function and not its code. Keep it in a module that you
+can import wherever you load the model. A [postprocessor](/api-map/#api-rf-postprocess) does the same for
+predictions.
+
+## Read with a function
+
+For a source that relflow doesn’t know, write a function that yields one dictionary for each row:
+
+```python
+def records(path):
+    with gzip.open(path, "rt") as lines:
+        for line in lines:
+            yield json.loads(line)
+
+
+model.fit(lambda: records("customers.jsonl.gz"))
+```
+
+Pass the function itself. relflow calls it again for every pass over the data, so it has to
+start from the beginning each time.
+
+The first rows decide the types of the columns. If they may hold only empty lists or nulls, say what
+the types are with `rf.Data.generator(function, schema=...)`, which takes an Arrow schema. A function can
+also yield Arrow record batches, which is faster.
+
+## Read less, or faster
+
+Wrap the data in `rf.Data` to say how it is read:
+
+| Setting | What it does |
+| --- | --- |
+| `rf.Data(path, sample=0.1)` | Reads a tenth of the rows. A whole number reads that many. |
+| `rf.Data(path, readers=16)` | Reads up to 16 files at once. |
+| `rf.Data(path, chunk=4096)` | Reads at most 4,096 rows at a time. |
+
+`fit` shuffles rows while it trains, each among 16,384 others unless `shuffle` says otherwise. It never
+reorders the records inside a list.
