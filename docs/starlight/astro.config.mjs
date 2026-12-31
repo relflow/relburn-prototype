@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { hostedURLs } from './src/lib/site/build.mjs';
+import { repository } from './src/lib/site/repository.mjs';
 
 const address = new URL(process.env.RELFLOW_DOCS_URL || 'https://www.relflow.ai/');
 const revision = process.env.RELFLOW_DOCS_REVISION;
@@ -35,7 +36,7 @@ export default defineConfig({
       ...(revision
         ? {
             editLink: {
-              baseUrl: `https://github.com/relflow/relflow/blob/${revision}/docs/starlight/`,
+              baseUrl: `${repository}/blob/${revision}/docs/starlight/`,
             },
           }
         : {}),

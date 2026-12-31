@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY = "https://github.com/relflow/relflow"
 
 
 class Page(HTMLParser):
@@ -37,7 +38,7 @@ class Page(HTMLParser):
                 self.links.append(value)
 
 
-def validate(directory: Path, site_url: str, revision: str) -> None:
+def validate(directory: Path, site_url: str, revision: str, repository: str = REPOSITORY) -> None:
     """Check per-page canonical URLs, local files/fragments, and source revisions."""
     origin = urlsplit(site_url)
     errors = []
@@ -70,10 +71,10 @@ def validate(directory: Path, site_url: str, revision: str) -> None:
             elif url.fragment and destination in pages and unquote(url.fragment) not in pages[destination].ids:
                 errors.append(f"{relative}: local fragment has no matching element: {target}")
         for target in page.links:
-            marker = "https://github.com/relflow/relflow/blob/"
-            if target.startswith(marker) and "/docs/starlight/" in target:
-                if not target.startswith(f"{marker}{revision}/docs/starlight/"):
-                    errors.append(f"{relative}: documentation source link differs from checkout: {target}")
+            marker = f"{repository}/blob/"
+            own = target.startswith(marker) and "/docs/starlight/" in target
+            if own and not target.startswith(f"{marker}{revision}/docs/starlight/"):
+                errors.append(f"{relative}: documentation source link differs from checkout: {target}")
     if not (directory / "index.html").is_file():
         errors.append("Static documentation build has no index.html")
     if errors:
@@ -123,14 +124,23 @@ def publish(root: Path = ROOT, *, environ: Mapping[str, str] | None = None) -> P
     expected = environment.get("READTHEDOCS_GIT_COMMIT_HASH", revision)
     if expected != revision:
         raise ValueError(f"Read the Docs revision {expected!r} does not match checkout {revision!r}")
-    environment.update(RELFLOW_DOCS_URL=site_url, RELFLOW_DOCS_REVISION=revision, ASTRO_TELEMETRY_DISABLED="1")
+    # Source links lead to the repository that is built, which alone is sure to hold this revision.
+    repository = environment.get("READTHEDOCS_GIT_CLONE_URL", "").removesuffix("/").removesuffix(".git")
+    if not repository.startswith("https://github.com/"):
+        repository = REPOSITORY
+    environment.update(
+        RELFLOW_DOCS_URL=site_url,
+        RELFLOW_DOCS_REVISION=revision,
+        RELFLOW_DOCS_REPOSITORY=repository,
+        ASTRO_TELEMETRY_DISABLED="1",
+    )
     # A hosted version shows the evidence recorded in its own checkout, whatever the environment names.
     environment.pop("RELFLOW_EVIDENCE_PUBLICATION", None)
 
     site = root / "docs/starlight"
     for command in (["npm", "run", "check"], ["npm", "test"], ["npm", "run", "build"]):
         subprocess.run(command, cwd=site, env=environment, check=True)
-    validate(site / "dist", site_url, revision)
+    validate(site / "dist", site_url, revision, repository)
     shutil.copytree(site / "dist", destination, dirs_exist_ok=True)
     print(f"Published validated documentation for {site_url} to {destination}")
     return destination

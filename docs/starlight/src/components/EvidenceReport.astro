@@ -10,6 +10,7 @@ import EvidenceComparison from './EvidenceComparison.astro';
 import EvidenceTypes from './EvidenceTypes.astro';
 import { criterionLabel } from '../evidence/criteria';
 import { capabilityFor, description, modeling, question } from '../evidence/catalog';
+import { repository } from '../lib/site/repository.mjs';
 
 interface Props {
   entry: EvidenceEntry;
@@ -318,8 +319,7 @@ const reproduce = `python evidence/run.py ${entry.id}${seeds > 1 ? ` --seeds ${s
           )
         }
         <p class="detail-intro">
-          Use a checkout of the <a
-            href={`https://github.com/relflow/relflow/tree/${entry.sourceRevision}`}
+          Use a checkout of the <a href={`${repository}/tree/${entry.sourceRevision}`}
             >source revision shown for this experiment</a
           > and the relflow version it was measured with. The source owns the full budget, seed, data
           generation, model settings, and controls.

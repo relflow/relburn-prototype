@@ -4,9 +4,8 @@ import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import pytest
-
 import docs.publish as publishing
+import pytest
 
 
 @pytest.fixture
@@ -75,7 +74,7 @@ def renderer(project: Path, monkeypatch: pytest.MonkeyPatch) -> list[dict]:
             f'<link rel="canonical" href="{site_url}">'
             + f'<script src="{prefix}assets/site.js"></script>'
             + f'<a href="{site_url}guide/#details">Guide</a>'
-            + f'<a href="https://github.com/relflow/relflow/blob/{revision}/docs/starlight/src/content/docs/index.mdx">View source</a>'
+            + f'<a href="{config["RELFLOW_DOCS_REPOSITORY"]}/blob/{revision}/docs/starlight/src/content/docs/index.mdx">View source</a>'
         )
         (site / "guide").mkdir(exist_ok=True)
         (site / "guide/index.html").write_text(
@@ -121,6 +120,21 @@ def test_publish_uses_checkout_revision_when_service_does_not_supply_one(project
     revision = environment.pop("READTHEDOCS_GIT_COMMIT_HASH")
     publishing.publish(project, environ=environment)
     assert renderer[0]["RELFLOW_DOCS_REVISION"] == revision
+
+
+@pytest.mark.parametrize(
+    ("clone", "repository"),
+    [
+        ("https://github.com/someone/fork.git", "https://github.com/someone/fork"),
+        ("git@github.com:someone/fork.git", publishing.REPOSITORY),
+        (None, publishing.REPOSITORY),
+    ],
+)
+def test_source_links_lead_to_the_repository_that_is_built(project, environment, renderer, clone, repository):
+    if clone:
+        environment["READTHEDOCS_GIT_CLONE_URL"] = clone
+    destination = publishing.publish(project, environ=environment)
+    assert f'href="{repository}/blob/' in (destination / "index.html").read_text()
 
 
 def test_publish_accepts_a_prepared_empty_output_directory(project, environment, renderer):
@@ -237,12 +251,18 @@ def test_publish_does_not_copy_stale_output_after_build_failure(project, environ
         '<link rel="canonical" href="https://relflow.readthedocs.io/latest/"><script src="missing.js"></script>',
         '<link rel="canonical" href="https://relflow.readthedocs.io/">',
         '<link rel="canonical" href="https://relflow.readthedocs.io/latest/wrong-page/">',
-        '<link rel="canonical" href="https://relflow.readthedocs.io/latest/">'
-        '<a href="guide/#missing">Absent fragment</a>',
-        '<link rel="canonical" href="https://relflow.readthedocs.io/latest/">'
-        '<a href="/installation/">Escaped version</a>',
-        '<link rel="canonical" href="https://relflow.readthedocs.io/latest/">'
-        '<a href="https://github.com/relflow/relflow/blob/main/docs/starlight/src/content/docs/index.mdx">Source</a>',
+        (
+            '<link rel="canonical" href="https://relflow.readthedocs.io/latest/">'
+            '<a href="guide/#missing">Absent fragment</a>'
+        ),
+        (
+            '<link rel="canonical" href="https://relflow.readthedocs.io/latest/">'
+            '<a href="/installation/">Escaped version</a>'
+        ),
+        (
+            '<link rel="canonical" href="https://relflow.readthedocs.io/latest/">'
+            '<a href="https://github.com/relflow/relflow/blob/main/docs/starlight/src/content/docs/index.mdx">Source</a>'
+        ),
     ],
 )
 def test_publish_copies_nothing_when_rendered_assets_or_canonical_prefix_fail_validation(

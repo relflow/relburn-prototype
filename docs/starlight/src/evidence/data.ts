@@ -6,6 +6,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { tags, type Tags } from './catalog.ts';
 import { readReview, type Review } from './metadata.ts';
+import { repository } from '../lib/site/repository.mjs';
 
 export type MetricValue =
   string | number | boolean | null | MetricValue[] | { [key: string]: MetricValue };
@@ -385,7 +386,7 @@ function links(markdown: string, sourcePath: string, revision: string): string {
       const pathname = decodeURIComponent(local.pathname).replace(/^\//, '');
       const experiment = pages.get(pathname.replace(/\.py$/, ''));
       if (experiment) return `${label}(/evidence/${experiment}/)`;
-      return `${label}(https://github.com/relflow/relflow/blob/${revision}/${pathname})`;
+      return `${label}(${repository}/blob/${revision}/${pathname})`;
     },
   );
 }
@@ -521,7 +522,7 @@ export const evidenceEntries: EvidenceEntry[] = declared.map((entry) => {
     requirements: requirements as string[],
     sourcePath,
     sourceRevision,
-    sourceUrl: `https://github.com/relflow/relflow/blob/${sourceRevision}/${sourcePath}`,
+    sourceUrl: `${repository}/blob/${sourceRevision}/${sourcePath}`,
     sourceSha256: selected.sha256,
     source: selected.source,
     ...content,

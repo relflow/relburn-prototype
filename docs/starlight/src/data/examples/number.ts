@@ -143,4 +143,3 @@ class ServiceJob(rf.Model):
     takeaway: 'Several answers can learn from shared context. Evaluate time and cost separately; a useful result on one target does not establish quality on the other.',
   },
 ];
-

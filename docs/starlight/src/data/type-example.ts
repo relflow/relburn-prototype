@@ -30,4 +30,3 @@ export function prediction(answer: Value): Record<string, Value> {
   const value = 'value' in answer ? answer.value : Number(answer.probability) >= 0.5;
   return { value, ...answer, present };
 }
-

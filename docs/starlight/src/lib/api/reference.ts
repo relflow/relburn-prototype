@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { apiCatalog } from '../../data/api-map';
+import { repository } from '../site/repository.mjs';
 
 interface Location {
   file: string;
@@ -70,7 +71,7 @@ if (!/^[a-f0-9]{40}$/.test(apiRevision))
   throw new Error('API source revision must be a full Git SHA.');
 
 export function sourceURL(source: Location): string {
-  return `https://github.com/relflow/relflow/blob/${apiRevision}/${source.file}#L${source.line}`;
+  return `${repository}/blob/${apiRevision}/${source.file}#L${source.line}`;
 }
 
 export function apiSlug(name: string): string {
@@ -121,6 +122,6 @@ export const apiSections = apiCatalog.map((section) => ({
 export const apiEntries = apiSections.flatMap(({ entries }) => entries);
 export type ApiReference = (typeof apiEntries)[number];
 export const apiSources = {
-  schema: `https://github.com/relflow/relflow/tree/${apiRevision}/python/relflow`,
-  fields: `https://github.com/relflow/relflow/tree/${apiRevision}/src/leaftypes`,
+  schema: `${repository}/tree/${apiRevision}/python/relflow`,
+  fields: `${repository}/tree/${apiRevision}/src/leaftypes`,
 };

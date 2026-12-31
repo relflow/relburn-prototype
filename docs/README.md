@@ -57,6 +57,7 @@ The publisher builds Starlight, validates the hosted site, and copies it into
 `READTHEDOCS_OUTPUT/html`.
 `READTHEDOCS_CANONICAL_URL` supplies the complete version URL;
 `READTHEDOCS_GIT_COMMIT_HASH`, when supplied, must match the checkout.
+Source links lead to the repository in `READTHEDOCS_GIT_CLONE_URL`.
 Site pages, assets, search, and navigation stay inside that version path.
 
 The canonical public host is `www.relflow.ai`. The `latest` version follows
