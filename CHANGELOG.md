@@ -14,6 +14,9 @@ releases](https://github.com/relflow/relflow/releases).
   targets too, each answer in a column of its own, such as `churn.probability`.
 - **Predicting long lists on a card** no longer fails where `batch_size` rows are too many for its memory. It halves them
   until they fit, and goes on with that many.
+- **`fit` with more rows than a card has room for** trains fewer at once, as it was meant to. It could fail with "Memory
+  location was never initialized" instead. A larger batch that it tried first no longer leaves memory behind, which could
+  make the next one look too large.
 - `rf.Data.remote` reads S3 with the keys and the region that `aws configure` saved where the environment has none, and
   says so at once if they come from a single sign-on, which it cannot use.
 - **Serving** answers with status 500 where the server fails, as when a postprocessor raises, and logs the exception

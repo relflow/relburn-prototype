@@ -30,8 +30,12 @@ fn free() -> MutexGuard<'static, Vec<StreamId>> {
 
 impl DeviceStream {
     pub fn borrow() -> Self {
-        let free = free().pop();
-        Self(free.unwrap_or_else(StreamId::allocate))
+        free().pop().map_or_else(Self::fresh, Self)
+    }
+
+    /// A stream that nothing has computed on.
+    pub fn fresh() -> Self {
+        Self(StreamId::allocate())
     }
 
     /// Run `work` on this stream.
@@ -44,6 +48,13 @@ impl DeviceStream {
         }
         let _before = Restored(LENT.replace(true));
         self.0.executes(work)
+    }
+
+    /// Lend this stream to nobody after now. Each page of its memory stays as large as the largest allocation it was
+    /// asked for, so what computes less there may take far more than it needs: half of a batch took 375 MiB on the
+    /// stream that had predicted all of it, and 243 on a new one (cubecl 0.11.4).
+    pub fn retire(self) {
+        mem::forget(self);
     }
 }
 
@@ -60,9 +71,8 @@ pub fn lent<T>(device: &Device, work: impl FnOnce() -> T) -> T {
 }
 
 /// [`lent`], for work to try again in smaller parts where the card runs out of memory. The card then gets back all that
-/// nothing uses, and the stream is lent to nobody after that: each page of its memory would stay as large as the largest
-/// allocation it was asked for. Half of a batch took 375 MiB on the stream that had predicted all of it, and 243 on a
-/// new one (cubecl 0.11.4).
+/// nothing uses, and the stream [retires](DeviceStream::retire), with all that are free, so that the next try has a new
+/// one.
 pub fn tried<T>(device: &Device, work: impl FnOnce() -> Result<T>) -> Result<T> {
     if *device == Device::flex() {
         return work();
@@ -73,9 +83,10 @@ pub fn tried<T>(device: &Device, work: impl FnOnce() -> Result<T>) -> Result<T> 
         None => work(),
     };
     if done.as_ref().is_err_and(|error| error.downcast_ref::<OutOfMemory>().is_some()) {
-        mem::forget(stream);
+        stream.into_iter().for_each(DeviceStream::retire);
+        free().clear();
         #[cfg(feature = "gpu")]
-        crate::nn::gpu::release(device)?;
+        crate::nn::gpu::recover(device)?;
     }
     done
 }

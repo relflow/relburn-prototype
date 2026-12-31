@@ -34,7 +34,8 @@ impl std::error::Error for OutOfMemory {}
 
 /// What a device's failure says, at a read or a flush: an allocation that failed as [`OutOfMemory`], anything else
 /// in the device's words. Burn passes CubeCL's errors on as text, so the words of `IoError::OutOfMemory` and
-/// `IoError::BufferTooBig`, each before its size, are all there is to recognise them by.
+/// `IoError::BufferTooBig`, each before its size, are all there is to recognise them by. Where many buffers got no
+/// memory, the read may tell of work that needed one of them instead, and not of the allocation.
 pub fn failed(error: impl fmt::Display) -> anyhow::Error {
     let said = error.to_string();
     // Whether the words are there, and the size after them.
@@ -44,6 +45,8 @@ pub fn failed(error: impl fmt::Display) -> anyhow::Error {
     };
     let full = after("out of device memory allocating ").map(OutOfMemory::Full);
     let short = full.or_else(|| after("can't allocate buffer of size: ").map(OutOfMemory::TooBig));
+    let without = ["Memory location was never initialized", "the reservation behind it failed"];
+    let short = short.or_else(|| without.iter().any(|words| said.contains(words)).then_some(OutOfMemory::Full(None)));
     match short {
         Some(short) => anyhow::Error::new(short),
         None => anyhow::anyhow!(said),
@@ -108,6 +111,11 @@ mod tests {
         let error = failed(said);
         assert_eq!(error.downcast_ref::<OutOfMemory>(), Some(&OutOfMemory::TooBig(Some(7_864_320_000))));
         assert_eq!(error.to_string(), "one buffer of 7864320000 bytes is more than the card allocates at once");
+        // Of a training step that was too large, the first thing read may be work that needed a buffer without memory.
+        let said = "The bytes were never written (failure #207, still claiming 141 buffer(s))\nCaused by:\n  An IO \
+                    error happened\nCaused by:\n  couldn't find resource for that handle: Memory location was never \
+                    initialized\nNo backtrace available";
+        assert_eq!(failed(said).downcast_ref::<OutOfMemory>(), Some(&OutOfMemory::Full(None)));
         let error = failed("compiling 'elemwise_fuse' for sm_86: libdevice.10.bc was not found");
         assert!(error.downcast_ref::<OutOfMemory>().is_none());
         let error = doing(error, || unreachable!("only an allocation that failed is told what was being done"));

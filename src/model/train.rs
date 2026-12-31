@@ -281,8 +281,8 @@ impl Begun {
         fit: &Fit,
         listener: &mut dyn Listener,
     ) -> Result<Trained> {
+        let fit = &self.settled(train, fit, listener).map_err(|error| at_once(error, fit))?;
         stream::lent(&fit.device, || {
-            let fit = &self.settled(train, fit, listener).map_err(|error| at_once(error, fit))?;
             let Self { network, values, state, best, saver } = self;
             let start = state.as_ref().map_or(&values, |state| &state.live);
             let run = Run::new(network, start, validate, fit, saver.as_ref()).and_then(|mut run| {
