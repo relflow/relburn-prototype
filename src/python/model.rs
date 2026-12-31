@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use super::connect::Source;
 use super::profile::Profile;
 use super::{json, raise, unlocked};
-use crate::data::load::{self, Request, SampleSize};
+use crate::data::load::{Request, SampleSize};
 use crate::data::mask::DrawKey;
 use crate::leaftypes::helpers::vocabulary::Sparse;
 use crate::model::fit::{Fit, SplitSamples};
@@ -512,7 +512,7 @@ impl Predictor {
 
     /// Predict a source in its own order, a batch at a time. `keep` names columns to carry along.
     fn stream(&self, py: Python, source: &Source, keep: Vec<String>, rows: usize) -> PyResult<Predictions> {
-        let open = || load::requests(&self.0.encoder, &source.0, &keep, rows);
+        let open = || self.0.requests(&source.0, &keep, rows);
         let requests = Mutex::new(Some(Box::new(unlocked(py, open)?) as Box<_>));
         Ok(Predictions { predictor: self.0.clone(), keep, requests })
     }

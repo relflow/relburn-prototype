@@ -91,6 +91,32 @@ pub fn customers_without(list: &str, count: usize, seed: u64) -> RecordBatch {
     parse(columns(), &rows)
 }
 
+/// Every number of some predictions.
+pub fn numbers(rows: &RecordBatch) -> Vec<f32> {
+    fn walk(value: &serde_json::Value, found: &mut Vec<f32>) {
+        match value {
+            serde_json::Value::Number(number) => found.push(number.as_f64().unwrap() as f32),
+            serde_json::Value::Array(items) => items.iter().for_each(|item| walk(item, found)),
+            serde_json::Value::Object(fields) => fields.values().for_each(|field| walk(field, found)),
+            _ => {}
+        }
+    }
+    let mut written = arrow::json::ArrayWriter::new(Vec::new());
+    written.write(rows).unwrap();
+    written.finish().unwrap();
+    let mut found = Vec::new();
+    walk(&serde_json::from_slice(&written.into_inner()).unwrap(), &mut found);
+    found
+}
+
+/// Hold some numbers to others, each to within `rough` of its size, or of 1 where it is smaller.
+pub fn alike(want: &[f32], got: &[f32], rough: f32) {
+    assert_eq!(want.len(), got.len());
+    for (a, b) in want.iter().zip(got) {
+        assert!((a - b).abs() < rough * a.abs().max(1.0), "{b} for {a}");
+    }
+}
+
 pub fn source(batch: RecordBatch) -> Source {
     Source::new(Arc::new(Memory { schema: batch.schema(), batches: vec![batch] }))
 }

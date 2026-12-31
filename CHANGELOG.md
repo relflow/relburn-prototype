@@ -12,6 +12,8 @@ releases](https://github.com/relflow/relflow/releases).
 - **Parquet holds every prediction.** Lists longer than their branch's `length`, and those with null records, were
   refused. Vectors inside of a branch are plain lists in Parquet, as pyarrow cannot read others that are null. CSV holds
   targets too, each answer in a column of its own, such as `churn.probability`.
+- **Predicting long lists on a card** no longer fails where `batch_size` rows are too many for its memory. It halves them
+  until they fit, and goes on with that many.
 - `rf.Data.remote` reads S3 with the keys and the region that `aws configure` saved where the environment has none, and
   says so at once if they come from a single sign-on, which it cannot use.
 - **Serving** answers with status 500 where the server fails, as when a postprocessor raises, and logs the exception

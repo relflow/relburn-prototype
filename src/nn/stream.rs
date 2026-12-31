@@ -6,9 +6,13 @@
 //! computes on a new thread every time. So what computes here borrows a stream and gives it back, and the next one to
 //! compute finds its memory there.
 
+use anyhow::Result;
 use burn::tensor::{Device, StreamId};
 use std::cell::Cell;
+use std::mem;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use crate::nn::read::OutOfMemory;
 
 thread_local! {
     /// Whether this thread is on a lent stream.
@@ -53,6 +57,27 @@ impl Drop for DeviceStream {
 /// one. On the CPU, which keeps nothing for a stream, `work` runs as it is.
 pub fn lent<T>(device: &Device, work: impl FnOnce() -> T) -> T {
     if *device == Device::flex() { work() } else { borrowed(work) }
+}
+
+/// [`lent`], for work to try again in smaller parts where the card runs out of memory. The card then gets back all that
+/// nothing uses, and the stream is lent to nobody after that: each page of its memory would stay as large as the largest
+/// allocation it was asked for. Half of a batch took 375 MiB on the stream that had predicted all of it, and 243 on a
+/// new one (cubecl 0.11.4).
+pub fn tried<T>(device: &Device, work: impl FnOnce() -> Result<T>) -> Result<T> {
+    if *device == Device::flex() {
+        return work();
+    }
+    let stream = (!LENT.get()).then(DeviceStream::borrow);
+    let done = match &stream {
+        Some(stream) => stream.run(work),
+        None => work(),
+    };
+    if done.as_ref().is_err_and(|error| error.downcast_ref::<OutOfMemory>().is_some()) {
+        mem::forget(stream);
+        #[cfg(feature = "gpu")]
+        crate::nn::gpu::release(device)?;
+    }
+    done
 }
 
 fn borrowed<T>(work: impl FnOnce() -> T) -> T {

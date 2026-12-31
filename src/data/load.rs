@@ -15,7 +15,7 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::thread::{self, JoinHandle};
 use std::{iter, vec};
 
-use crate::connect::{Connector, Scan, slices};
+use crate::connect::{Connector, Scan};
 use crate::data::encode::{self, Batch, BatchEncoder};
 use crate::data::frame::{Fault, Frame};
 use crate::data::mask::DrawKey;
@@ -409,22 +409,32 @@ impl Request {
 }
 
 /// A source in its own order, encoded for prediction a few chunks ahead of the model. `keep` names columns to carry
-/// along, and `rows` caps the rows of a request.
-pub fn requests(
+/// along, and `rows` says the most rows of a request, asked anew for each.
+pub fn requests<F: Fn() -> usize + Clone + Send + 'static>(
     encoder: &Arc<BatchEncoder>,
     source: &Source,
     keep: &[String],
-    rows: usize,
-) -> Result<impl Iterator<Item = Result<Request>> + Send + use<>> {
-    ensure!(rows > 0, "batch_size must be positive");
+    rows: F,
+) -> Result<impl Iterator<Item = Result<Request>> + Send + use<F>> {
     let mut fields = addresses(&encoder.schema, false);
     fields.extend(keep.iter().map(|name| format!("/{name}")));
     let parts = (0..source.connector.parts()?).collect();
     let reads = source.read(parts, source.scan(fields), true);
-    let chunks = reads.map_ok(move |batch| slices(batch, rows)).flatten_ok();
+    let chunks = reads.map_ok(move |batch| cut(batch, rows.clone())).flatten_ok();
     let encoder = encoder.clone();
     let encode = move |chunk: Result<RecordBatch>| Request::new(&encoder, chunk?);
     Ok(parallel(chunks, threads(), encode))
+}
+
+/// A batch in parts, each of the most rows that `rows` says when it is cut.
+fn cut(batch: RecordBatch, rows: impl Fn() -> usize) -> impl Iterator<Item = RecordBatch> {
+    let mut start = 0;
+    iter::from_fn(move || {
+        let count = rows().min(batch.num_rows() - start);
+        let part = (count > 0).then(|| batch.slice(start, count));
+        start += count;
+        part
+    })
 }
 
 #[cfg(test)]
@@ -458,6 +468,18 @@ mod tests {
 
     fn list(item: Arrow) -> Arrow {
         Arrow::List(Arc::new(Field::new("item", item, true)))
+    }
+
+    #[test]
+    fn a_batch_is_cut_by_what_there_is_room_for_at_the_time() {
+        let values: arrow::array::ArrayRef = Arc::new(Float64Array::from(vec![0.0; 10]));
+        let batch = RecordBatch::try_from_iter([("a", values)]).unwrap();
+        let room = std::cell::Cell::new(4);
+        let mut parts = cut(batch, || room.get());
+        assert_eq!(parts.next().unwrap().num_rows(), 4);
+        room.set(5);
+        let rest: Vec<usize> = parts.map(|part| part.num_rows()).collect();
+        assert_eq!(rest, [5, 1]);
     }
 
     #[test]

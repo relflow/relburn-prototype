@@ -156,9 +156,9 @@ It was measured on one RTX 3090 with NVIDIA's driver 580, which speaks CUDA 13.0
   cache = true
   ```
 
-A fit on a card finds how many rows it can train at once: [Training](#training) says how. Running out of the
-card's memory raises `MemoryError`, which says how many rows were held at once and what to lower, and the process
-carries on.
+A fit on a card finds how many rows it can train at once: [Training](#training) says how. `predict` starts with
+`batch_size` rows, and halves them where the card has no room for that many. Running out of the card's memory all the
+same raises `MemoryError`, which says what to lower, and the process carries on.
 
 **In containers and on rented cards**, a fresh machine compiles every kernel again, for two to six minutes, and pays for
 the card while it does. Keep what the first fit compiled, CubeCL's kernels and what NVIDIA's driver made of them, and
