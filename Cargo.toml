@@ -13,14 +13,6 @@ publish = false
 name = "relflow"
 crate-type = ["cdylib", "rlib"]
 
-[[example]]
-name = "curve"
-required-features = ["serve"]
-
-[[example]]
-name = "profile"
-required-features = ["serve"]
-
 [features]
 default = ["cloud"]
 # Read Parquet from s3://, gs://, az:// and https:// as well as local files.
@@ -118,6 +110,13 @@ debug = "line-tables-only"
 inherits = "release"
 debug = false
 strip = "debuginfo"
+
+# For CI, whose machines have 16 GB: linking a dozen test programs with fat LTO at once takes more.
+[profile.ci]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+debug = false
 
 [profile.dev]
 opt-level = 1

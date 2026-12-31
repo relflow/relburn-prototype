@@ -30,7 +30,7 @@ license-files = ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.txt"]
 dependencies = ["numpy>=2", "polars>=2", "pyarrow>=20", "pyyaml>=6", "rich>=13"]
 
 [project.optional-dependencies]
-dev = ["duckdb", "pytest", "ruff"]
+dev = ["duckdb", "pre-commit", "pytest"]
 
 [project.scripts]
 relflow = "relflow.cli:main"
@@ -49,8 +49,8 @@ features = ["python", "serve"]
 # What a source package needs is what builds, tests and explains the code. The rest records how it was made, or sets up a
 # machine to develop it on.
 exclude = [
-    { path = "scripts/compat/**/*", format = "sdist" },
-    { path = "scripts/gpu-env.sh", format = "sdist" },
+    { path = ".pre-commit-config.yaml", format = "sdist" },
+    { path = "scripts/check.py", format = "sdist" },
     { path = "cubecl.toml", format = "sdist" },
     { path = ".gitignore", format = "sdist" },
 ]

@@ -33,7 +33,7 @@ const TOKENS: usize = 30_522;
 /// The table every `Text` field shares, as a saved model names it.
 const TABLE: &str = "wordpiece";
 
-/// bert-base-uncased's tokenizer, as `scripts/wordpiece.py` wrote it from all-MiniLM-L6-v2's.
+/// bert-base-uncased's tokenizer, made from all-MiniLM-L6-v2's as `assets/README.md` tells.
 static TOKENIZER: LazyLock<Result<Tokenizer, String>> = LazyLock::new(|| {
     let read = tokenizers::from_bytes(include_bytes!("../../assets/wordpiece.json"));
     read.map_err(|error| error.to_string())

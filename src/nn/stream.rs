@@ -89,7 +89,7 @@ mod tests {
     }
 
     /// Threads that come and go share a few streams, and so a few streams' memory on a card: one here, and as many more
-    /// as other tests borrow meanwhile. scripts/compat/check.py measures the card.
+    /// as other tests borrow meanwhile. scripts/check.py measures the card.
     #[test]
     fn threads_that_end_leave_their_stream_to_the_next() {
         let of_a_thread = || std::thread::spawn(|| borrowed(StreamId::current)).join().unwrap().value;

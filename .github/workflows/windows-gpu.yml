@@ -52,4 +52,4 @@ jobs:
       - name: Install
         run: python -m pip install -q (Get-Item dist/*.whl).FullName
       - name: Test
-        run: python scripts/compat/check.py cuda:0 20000 memory
+        run: python scripts/check.py cuda:0 20000 memory

@@ -13,4 +13,10 @@ case, accents stripped) and pre-tokenizer (split at spaces and punctuation).
   [bert-base-uncased](https://huggingface.co/google-bert/bert-base-uncased).
 - **Licence.** Apache License 2.0, as for both models and this crate.
 - **Changes.** Upgraded to the "2.0" form that `tokenizers` 1.0 reads, and without the truncation and padding at 128
-  tokens that MiniLM's file sets. `scripts/wordpiece.py` writes it, with `tokenizers` 1.0.0.
+  tokens that MiniLM's file sets. `tokenizers` 1.0.0 wrote it from MiniLM's file, in Python:
+
+  ```python
+  tokenizer = tokenizers.Tokenizer.from_file("tokenizer.json")
+  tokenizer.truncation = tokenizer.padding = None
+  Path("assets/wordpiece.json").write_text(tokenizer.to_str() + "\n")
+  ```
